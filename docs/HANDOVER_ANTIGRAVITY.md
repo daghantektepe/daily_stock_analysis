@@ -217,4 +217,23 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
   - `src/agent/llm_adapter.py` (`_resolve_ollama_num_ctx()`) ve `.env.example` güncellendi; `ollama/*` ve `ollama_chat/*` çağrılarında varsayılan `num_ctx=8192` enjekte ediliyor (`0`/`off` ile kapatılabilir).
   - İzole `AGENT_MODE=true` + `AGENT_ARCH=multi` + `ollama/qwen3:8b` (`THYAO.IS,AAPL,NVDA`, `agent_ab_test_8k.db`) testinde `ollama ps` **`6.2 GB` / `100% GPU` / `CONTEXT 8192`** doğrulandı: `NVDA`'daki `4096`-ctx `max_steps=6` döngüsü ortadan kalktı (`3+2+1` adımda `puan=48`, `İzle` tamamlandı) ve `AAPL` (`3+2+1` adımda `puan=65`, `Al`, `ideal_buy=351.97`, `stop_loss=349.04`, `take_profit=360.83`) temiz bitti; `THYAO.IS` ise ikinci koşunun 3. adımında `CUDA error: out of memory` verdi (`8 GB` masaüstü GPU'da WDDM paylaşımı nedeniyle `8192` sınıra yakın; gerekirse `OLLAMA_NUM_CTX=6144` düşürülebilir). `.env` üretim ayarı **`GENERATION_BACKEND=gemini_cli` + `AGENT_MODE=false`** olarak korundu.
 
+### 2026-11-28 — Claude: Antigravity incelemesi ve Canlı Kural Tarayıcı (Faz 5, aşama 1)
+
+**Antigravity incelemesi** (`a45344c..c7ae092`, 18 commit):
+- **Testler:** Tam backend 6124/6124 geçti; frontend 112 dosya, 1131 test geçti; lint ve build temiz. Önceki ortama bağlı hatalar gerçekten giderilmiş.
+- **Dondurulmuş kod ve emir yolları:** Dondurulmuş parmak izleri sağlam. Emir yolu değişiklikleri güvenli: Binance adaptörüne yalnızca hata kaydı eklenmiş; `run_broker_dry_run_reconciliation` emir göndermiyor, yalnızca kuru çalıştırma yapıyor.
+- **Araştırma v5:** Kontrol grubuyla yapılmış ve dürüstçe "değer katmıyor" sonucuna varmış.
+
+**Canlı kural tarayıcı** (`docs/live-scanner.md`):
+- **Akış:** TARA → FİLTRELE → BOYUTLA → SANAL İŞLEM → KAYDET → ÖZSERMAYE. Yalnızca doğrulanmış günlük trend topluluğu kuralı (`current_targets`) uygulanır, yalnızca `CRYPTO_TREND_ASSETS` için ve yalnızca ağırlık değiştiğinde. Canlı alış-satış fiyatı ve %0,1 komisyon kullanılır.
+- **Risk kilitleri:** kayıp sigortası (−%25), 6 saat bekleme, filtre gerekçeleri. Saatlik kırılım kuralı yalnızca gözlenir.
+- **Veri erişimi:** Binance REST ve WebSocket ana adres engelliyse (HTTP 451) resmî aynaya düşer. `BinanceClient` bu yedeği yalnızca imzasız GET isteklerinde kullanır.
+- **Doğrulama:**
+  - Gerçek Binance verisiyle tur 5,7 sn (WebSocket), sonraki turlar 0,2 sn.
+  - 28 Kasım: BTC 59.362 dolar, ETH 1.646 dolar; tüm coin'ler ortalamaların altında, kural %100 nakitte, işlem yok.
+  - Testler: `tests/test_live_scanner.py` 16/16; `LiveScannerPage.test.tsx` 3/3.
+- **Sıradaki:** `ANTIGRAVITY_PLAN.md` Faz 5 (G5.1–G5.4).
+- **Ek düzeltme ve not:**
+  - `src/services/decision_signal_extractor.py` dosyasında eksik `List` import'u eklendi. Bu, `9be3cf8`'den beri CI `backend-gate`'teki kritik flake8 F821 kontrolünü kırıyordu.
+  - `tests/test_intelligence_service.py::test_fetch_enabled_sources_is_fail_open` tek başına geçiyor, ama `-n 4` paralel koşuda ara sıra kalıyor. G2.2 tamamen kapanmadı.
 

@@ -26,6 +26,7 @@ from api.v1.endpoints import (
     intelligence,
     paper_trading,
     portfolio,
+    scanner,
     stocks,
     system_config,
     usage,
@@ -129,6 +130,12 @@ router.include_router(
     bridges.router,
     prefix="/bridges",
     tags=["Bridges"]
+)
+
+router.include_router(
+    scanner.router,
+    prefix="/scanner",
+    tags=["Live Scanner"]
 )
 
 router.include_router(

@@ -23,6 +23,10 @@ import requests
 
 BINANCE_SPOT_MAINNET_URL = "https://api.binance.com"
 BINANCE_SPOT_TESTNET_URL = "https://testnet.binance.vision"
+# Binance's official public market-data mirror (read-only, no keys). Used when
+# api.binance.com refuses the caller's region (HTTP 451/403) or is unreachable.
+BINANCE_PUBLIC_DATA_URL = "https://data-api.binance.vision"
+_MIRROR_STATUS_CODES = frozenset({403, 451})
 
 
 class BinanceBrokerError(RuntimeError):
@@ -63,6 +67,7 @@ class BinanceClient:
         self.timeout = float(timeout)
         self.base_url = BINANCE_SPOT_TESTNET_URL if self.testnet else BINANCE_SPOT_MAINNET_URL
         self.session = session or requests.Session()
+        self.public_data_url = BINANCE_SPOT_MAINNET_URL
 
     @classmethod
     def from_config(cls, config: Any = None) -> "BinanceClient":
@@ -126,7 +131,7 @@ class BinanceClient:
                 "or explicitly set BINANCE_LIVE_TRADING_CONFIRMED=true."
             )
 
-        base = BINANCE_SPOT_MAINNET_URL if market_data_mainnet else self.base_url
+        base = self.public_data_url if market_data_mainnet else self.base_url
         url = f"{base}{path}"
         headers: Dict[str, str] = {"Accept": "application/json"}
         req_params = dict(params or {})
@@ -144,10 +149,20 @@ class BinanceClient:
             full_url = url
             req_kwargs = {"headers": headers, "params": req_params or None, "timeout": self.timeout}
 
+        use_mirror = market_data_mainnet and upper_method == "GET" and not signed and base != BINANCE_PUBLIC_DATA_URL
         try:
             resp = self.session.request(upper_method, full_url, **req_kwargs)
         except requests.RequestException as exc:
-            raise BinanceBrokerError(f"Binance network error ({upper_method} {path}): {exc}") from exc
+            if not use_mirror:
+                raise BinanceBrokerError(f"Binance network error ({upper_method} {path}): {exc}") from exc
+            resp = None
+        if use_mirror and (resp is None or resp.status_code in _MIRROR_STATUS_CODES):
+            # Public read-only data only: switch this client to the official mirror.
+            self.public_data_url = BINANCE_PUBLIC_DATA_URL
+            try:
+                resp = self.session.request(upper_method, f"{BINANCE_PUBLIC_DATA_URL}{path}", **req_kwargs)
+            except requests.RequestException as exc:
+                raise BinanceBrokerError(f"Binance network error ({upper_method} {path}): {exc}") from exc
 
         if resp.status_code >= 400:
             raise BinanceBrokerError(f"Binance {upper_method} {path} -> HTTP {resp.status_code}: {resp.text[:300]}")

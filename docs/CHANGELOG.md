@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 新增实时规则扫描器（`src/services/live_scanner.py`、`src/services/live_scanner_feed.py`、`scripts/live_scanner.py`、`GET /api/v1/scanner/terminal`、`POST /api/v1/scanner/scan`、Web `/scanner`）：扫描→过滤→仓位→模拟成交→日志→权益六段流水线；仅对 `CRYPTO_TREND_ASSETS` 执行已验证的日线趋势集成规则（与 `crypto_trend_strategy.current_targets` 同一函数，仅在趋势权重变化时按变化部分调仓），以实时买卖价加 0.1% 手续费模拟成交并记录滑点；过滤条件含陈旧报价、点差、24h 成交额、未验证资产、冷却期与 -25% 回撤熔断（仅禁止新增买入）；1h 突破规则仅作观察并在 24 小时后统计结果；Binance WebSocket（bookTicker）与 REST 均在主域名受限（HTTP 451）时回退至官方公共数据镜像；跨进程周期锁防止重复成交；绝不调用签名/下单接口。新增配置 `LIVE_SCANNER_WATCH_ASSETS`、`LIVE_SCANNER_CAPITAL`、`LIVE_SCANNER_INTERVAL_SECONDS`、`LIVE_SCANNER_MAX_SPREAD_BPS`、`LIVE_SCANNER_FEE_BPS`；文档 `docs/live-scanner.md`
+- [改进] `BinanceClient` 公共行情请求在 `api.binance.com` 返回 451/403 或不可达时自动切换至 `data-api.binance.vision`（仅限未签名 GET，下单路径不变）
 - [Quant/Agent] Add multi-universe signal walk-forward (`bist_liquid`, `us_sectors`) and default Ollama `OLLAMA_NUM_CTX=8192` tool context:
   - Extend `src/quant/signal_walkforward.py` (`SIGNAL_WALKFORWARD_UNIVERSES`, `load_signal_walkforward_prices()`) and `scripts/run_signal_walkforward.py` (`--universe`, `--benchmark`) to validate `us_etf` (`SPY`), `us_sectors` (`SPY`), and `bist_liquid` (joined with cached `XU100.IS` benchmark from `bist_usd_reference`) without altering `library.py` or `research_v3.py` (`tests/test_signal_walkforward.py`).
   - Add `_resolve_ollama_num_ctx()` (`OLLAMA_NUM_CTX`, default `8192`, `0`/`off` opt-out) in `src/agent/llm_adapter.py` and document it in `.env.example` so 18-tool `ollama/*` Agent calls avoid Ollama's truncating `4096` default while staying 100% GPU on 8 GB cards (`tests/test_agent_litellm_route_resolution.py`).

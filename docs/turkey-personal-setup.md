@@ -504,6 +504,16 @@ python scripts/run_ai_strategy_council.py reevaluate
 - **Nerede görünür:** Sonuç web'deki sanal defter kartında "Konsey v2: geçti/kaldı" rozeti ve kalınan kontrollerle gösterilir. Kartta artık Rf=0 Sharpe değil, BIL üstü Sharpe yer alır.
 - **Yeni tüzükler:** `convene` ile kurulan yeni tüzükler v2 ile değerlendirilir. CLI'lara giden istemde bu kriterler açıkça yazar.
 
+### 7.6 Canlı kural tarayıcı (kripto, sanal)
+
+Doğrulanmış kripto trend kuralını canlı Binance fiyatlarıyla sanal olarak uygular. Akış: tara → filtrele → boyutla → sanal işlem → kayıt → özsermaye. Her karar gerekçesiyle kaydedilir. Gerçek emir göndermez; API anahtarı gerekmez.
+
+```powershell
+.venv\Scripts\python.exe scripts\live_scanner.py run
+```
+
+Web'de **Canlı Tarayıcı** (`/scanner`) sayfasından izlenir. Ayrıntılar, ayarlar ve gerçek paraya giden aşamalı yol: `docs/live-scanner.md`.
+
 ## 8. Sonraki adımlar
 
 - 2–3 gün klasik modla çalıştırıp Türkçe raporları değerlendir; sorunlu ifadeleri not al (prompt iyileştirmesi için).

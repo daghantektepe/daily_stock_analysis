@@ -1,0 +1,84 @@
+# Canlı Kural Tarayıcı (Kripto)
+
+Programın kendi kendine işlem yapan kısmının ilk aşaması. Binance'in canlı fiyatlarını izler. Doğrulanmış bir kurala göre **sanal** alım-satım yapar ve her kararı gerekçesiyle kaydeder. Gerçek emir göndermez.
+
+## Ne yapar?
+
+Her turda (varsayılan 60 saniye) şu adımlar çalışır:
+
+1. **TARA:** İzleme listesindeki her coin için canlı alış/satış fiyatı alınır. Fiyatlar WebSocket'ten gelir; bağlantı yoksa REST kullanılır. Ayrıca 24 saatlik hacim, tamamlanmış günlük kapanışlar ve saatlik mumlar okunur.
+2. **FİLTRELE:** İşlemi engelleyen her durum yazılı bir gerekçe olarak kaydedilir:
+   - fiyat yok ya da 3 dakikadan eski;
+   - alış-satış farkı 20 bps'den geniş (`LIVE_SCANNER_MAX_SPREAD_BPS`);
+   - 24 saatlik hacim 50 milyon USDT'nin altında;
+   - kural bu coin için doğrulanmamış (yalnızca izlenir);
+   - trend verisi yok.
+3. **BOYUTLA:** Yalnızca doğrulanmış kural kullanılır (aşağıda). Pozisyon yalnızca trend ağırlığı değiştiğinde ve değişen kısım kadar ayarlanır. Fiyat oynaması tek başına işlem yaptırmaz.
+4. **İŞLE (sanal):** Alım canlı satış fiyatından (ask), satım canlı alış fiyatından (bid) yapılır. %0,1 Binance komisyonu düşülür (`LIVE_SCANNER_FEE_BPS`). Gerçekleşen fiyat farkı her işlemde ölçülür.
+5. **KAYDET:** İşlemler, karar değişiklikleri, gözlemler ve uyarılar `data/live_scanner/events.jsonl` dosyasına yazılır.
+6. **ÖZSERMAYE:** 15 dakikada bir bir nokta kaydedilir ve BTC al-tut ile kıyaslanır.
+
+### Risk kilitleri
+
+- **Kayıp sigortası:** Özsermaye zirvesinden %25 düşerse yeni alım durur. Çıkışlar her zaman serbesttir.
+- **Bekleme süresi:** Aynı coin'de bir işlemden sonra 6 saat boyunca yeni alım yapılmaz.
+- **Çıkış önceliği:** Trend biterse pozisyon, fark geniş olsa bile kapatılır; sistem kötü bir pozisyonda takılı kalmaz.
+- **Çakışma kilidi:** Komut satırı döngüsü ve web'deki "Şimdi tara" aynı anda çalışamaz. Bu sayede aynı işlem iki kez yapılmaz.
+
+## Hangi kural işlem yapar?
+
+| Kural | Durum | Kanıt |
+| :--- | :--- | :--- |
+| **Trend topluluğu** (`crypto_trend_strategy.current_targets`): Bir coin'deki pay, son tamamlanmış günlük kapanışın 50/100/150/200/250 günlük ortalamalardan kaçının üstünde olduğuna eşittir. | **Doğrulanmış, işlem yapar.** Yalnızca `CRYPTO_TREND_ASSETS` (varsayılan BTC, ETH). | Turnuva, örneklem dışı 2022+: `CRYPTO_5SMA_ENSEMBLE` CAGR %+17,8, BIL üstü Sharpe 0,31, en büyük düşüş −%30,6. `CRYPTO_BTC_200SMA` %+24,8, 0,46, −%32,2. |
+| **Saatlik kırılım + hacim:** Son saatlik mum önceki 24 mumun zirvesini, 2 katı hacimle aşar. | **Gözlem, işlem yapmaz.** | Kanıt yok. Her sinyal kaydedilir ve 24 saat sonraki getirisi ölçülür. 30 sonuç birikmeden işlem kuralı olarak değerlendirilmez. |
+
+Sanal defter, günlük kripto trend defteriyle (`scripts/crypto_trend.py`) aynı kural fonksiyonunu kullanır. Tarayıcının farkı uygulama tarafındadır: canlı fiyat, gerçek alış-satış farkı, komisyon ve kayıt.
+
+**Dürüst beklenti:** Bu kural sık işlem yapmaz; yılda birkaç kez pozisyon değiştirir. Uzun düşüşlerde nakitte bekler, yalnızca güçlü kripto yükselişlerinde kazandırır. 28 Kasım 2026 itibarıyla BTC ve ETH tüm ortalamaların altında; kural %100 nakitte.
+
+## Çalıştırma (Windows)
+
+Komutlar ayrı satırlarda ve `.venv` ile çalıştırılır.
+
+```powershell
+.venv\Scripts\python.exe scripts\live_scanner.py run
+```
+
+- `run`: Sürekli tarar; Ctrl+C ile durur.
+- `once`: Tek tur yapar ve karar tablosunu yazar.
+- `status`: Defteri ve son olayları gösterir; yalnızca okur.
+- `reset --yes`: Defteri arşivleyip sıfırdan başlatır.
+
+**Web:** Menüde **Canlı Tarayıcı** (`/scanner`). Sayfa 10 saniyede bir yenilenir. "Şimdi tara" düğmesi REST ile tek bir tur çalıştırır.
+
+**Veri erişimi:** Binance ana adresi (`api.binance.com`, `stream.binance.com`) bazı bölgelerde engellidir (HTTP 451). Bu durumda Binance'in resmî herkese açık veri aynası (`data-api.binance.vision`, `data-stream.binance.vision`) kendiliğinden kullanılır. API anahtarı gerekmez.
+
+## Ayarlar (`.env`)
+
+| Ayar | Varsayılan | Açıklama |
+| :--- | :--- | :--- |
+| `CRYPTO_TREND_ASSETS` | `BTC-USD,ETH-USD` | İşlem yapılan coin'ler (doğrulanmış kuralın evreni; günlük kripto defteriyle ortak) |
+| `LIVE_SCANNER_WATCH_ASSETS` | `BTC-USD,ETH-USD,SOL-USD,BNB-USD,XRP-USD` | Taranan coin'ler; işlem evreni dışındakiler yalnızca izlenir |
+| `LIVE_SCANNER_CAPITAL` | `10000` | Sanal başlangıç sermayesi (USDT) |
+| `LIVE_SCANNER_INTERVAL_SECONDS` | `60` | Tur aralığı (en az 10 saniye) |
+| `LIVE_SCANNER_MAX_SPREAD_BPS` | `20` | Bundan geniş alış-satış farkında yeni giriş yapılmaz |
+| `LIVE_SCANNER_FEE_BPS` | `10` | Sanal komisyon (Binance spot taker %0,1) |
+
+## Gerçek paraya giden yol (kapılar)
+
+Hedef, kendi kendine işlem yapan bir program. Bu hedefe ancak aşağıdaki kapılar sırayla geçilerek gidilir. Her kapı için kullanıcının açık kararı gerekir. Hiçbir kapı kod tarafından kendiliğinden açılmaz.
+
+| Aşama | Durum | Geçiş koşulu |
+| :--- | :--- | :--- |
+| **1. Canlı fiyatla sanal işlem** (bu sürüm) | ✅ Hazır | En az 60 gün kesintisiz çalışma. Gerçek ortalama fiyat farkı + komisyon, geçmiş testin varsaydığı %0,15'i aşmamalı. Sanal sonuç, geçmiş testin aynı süreli dağılımının %5 diliminin altına düşmemeli. |
+| **2. Binance Testnet aynası** | ⏳ Yapılmadı | Aşama 1 geçilmeli. Aynı kararlar Binance Testnet'e gerçek emir olarak gönderilir (`BINANCE_TESTNET=true`). Testnet dolumları sanal dolumlarla karşılaştırılır. |
+| **3. Küçük gerçek para** | ⏳ Yapılmadı | Aşama 2'de en az 30 testnet dolumu birikmeli. Gerekenler: para çekme izni kapalı, IP kısıtlı ayrı bir API anahtarı; sabit sermaye tavanı (ör. 500 USDT); günlük kayıp sınırı; `BINANCE_LIVE_TRADING_CONFIRMED=true`. Kararı kullanıcı verir. |
+| **4. Ölçekleme** | — | En az 6 ay gerçek sonuç ve geçmiş testle tutarlılık. |
+
+Hisse tarafında (Alpaca, BIST) aynı ilke geçerli: 120 günlük ileri sınav (14 Mayıs 2027) ve yapay zekâ sinyallerinin endeks üstü olduğunun kanıtlanması tamamlanmadan otomatik emir açılmaz.
+
+## Ne yapmaz?
+
+- Binance'e ya da başka bir aracı kuruma emir göndermez. İmzalı uçları ve emir fonksiyonlarını hiç çağırmaz; bu bir testle denetlenir.
+- `BINANCE_AUTO_EXECUTE`, `ALPACA_AUTO_EXECUTE` ve `ALPACA_PAPER` ayarlarını okumaz ve değiştirmez. Web sayfası bunları yalnızca bilgi olarak gösterir.
+- Yapay zekâ modelini fiyat döngüsüne koymaz. Kararlar deterministik kurallarla verilir.

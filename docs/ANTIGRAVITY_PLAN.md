@@ -173,6 +173,22 @@ Bunlar ancak belirtilen koşul sağlanınca başlar:
 
 ---
 
+## 6.5 Faz 5 — Canlı kural tarayıcı: aşamalı otomasyon (Kasım 2026 →)
+
+Kullanıcının nihai hedefi kendi kendine işlem yapan bir program. Yol `docs/live-scanner.md`'deki kapılardır. Claude 28 Kasım 2026'da 1. aşamayı (canlı fiyatla sanal işlem) teslim etti: `src/services/live_scanner.py`, `live_scanner_feed.py`, `scripts/live_scanner.py`, `/scanner`.
+
+| # | Görev | Kabul |
+| :--- | :--- | :--- |
+| G5.1 | **Windows'ta sürekli çalıştırma.** `scripts/windows/start.ps1`'e isteğe bağlı üçüncü pencere: `-WithScanner` bayrağı `live_scanner.py run` başlatır. Bilgisayar uykudan dönünce döngü kendini sürdürür (WebSocket yeniden bağlanır). | `start.ps1 -WithScanner` ile pencere açılır; `/scanner`'da "Son tur … sn önce" 3 dakikadan eski olmaz. PowerShell 5.1 uyumlu. |
+| G5.2 | **60 günlük ölçüm.** Haftalık rapora tek satır: tarayıcı özsermayesi ve BTC al-tut, işlem sayısı, ort. fiyat farkı + komisyon, kayıp sigortası durumu, gözlem kuralı n/30. | 60 gün kesintisiz kayıt. Gerçekleşen maliyet ≤ %0,15/işlem. Sonuç `HANDOVER_ANTIGRAVITY.md`'ye yazılır. |
+| G5.3 | **Binance Testnet aynası** (G5.2 geçilince, kullanıcı onayıyla). Yeni ayar `LIVE_SCANNER_EXECUTION=paper|testnet` (varsayılan `paper`). `testnet` modunda aynı kararlar `BinanceBrokerAdapter.submit_paper_order(confirmed=True)` ile yalnızca testnet'e gider. Dolumlar sanal dolumlarla karşılaştırılır. | Testnet kapalıysa (`BINANCE_TESTNET=false`) mod reddedilir. Test: ana ağa emir yolu yok. `.env.example` ve doküman güncellenir. |
+| G5.4 | **Gerçek para kararı.** Kod yazılmaz; yalnızca rapor hazırlanır. | En az 30 testnet dolumu ve geçmiş testle tutarlılık. Karar kullanıcıya aittir; para çekme kapalı, IP kısıtlı ayrı anahtar ve sermaye tavanı önkoşuldur. |
+
+Yasaklar:
+- Gözlem kuralları (`RULES[...]["evidence"] == "observational"`) 30 sonuç ve önceden kayıtlı bir değerlendirme olmadan işleme alınmaz.
+- Yapay zekâ modeli fiyat döngüsüne konmaz.
+- `live_scanner*.py` içinde imzalı uç ve emir fonksiyonu kullanılamaz; bunu `tests/test_live_scanner.py::test_scanner_never_touches_order_endpoints` denetler. G5.3 bu testi değiştirmek yerine ayrı ve açık bir yürütme modülü ekler.
+
 ## 7. Her görev için "bitti" tanımı
 
 1. Değişiklik yalnızca görevin gerektirdiği dosyalarla sınırlıdır; ilgisiz yeniden düzenleme yapılmaz.
@@ -207,6 +223,9 @@ Bunlar ancak belirtilen koşul sağlanınca başlar:
 | G3.1 Kayma ölçümü (aylık) | ⏳ | — | Kullanıcı kararıyla ertelendi (`ALPACA_PAPER=true`, `ALPACA_AUTO_EXECUTE=false` kilitli) |
 | G3.2 Kontrol noktaları | ⏳ | `bd16ade` | `1/120` gün (`2026-11-24`) kayda geçti; ara noktalar: 21 Ara, 6 Oca, 19 Şub, 2 Nis |
 | G3.4 Kapı kararı | ⏳ | — | 14 Mayıs 2027 |
+| G5.1 Tarayıcıyı Windows'ta sürekli çalıştır | ⏳ | — | `start.ps1 -WithScanner` |
+| G5.2 60 günlük tarayıcı ölçümü | ⏳ | — | 28 Kasım 2026'da başladı (kural şu an %100 nakitte) |
+| G5.3 Binance Testnet aynası | ⏳ | — | G5.2'ye ve kullanıcı onayına bağlı |
 | G4.1 Araştırma v5 (Min-Corr vs 1/vol kontrol) | ✅ | `eb8180e` | `research_v5.py` + `research_v5_lab.py` (N=32): her iki aday 5/5 kapı geçti ancak 5/25 bps Sharpe farkı `+0.00/-0.04 < +0.05` olduğundan elendi; `v3_trp` korundu |
 
 ---

@@ -1231,6 +1231,14 @@ class Config:
     crypto_trend_enabled: bool = False
     crypto_trend_assets: List[str] = field(default_factory=lambda: ["BTC-USD", "ETH-USD"])
     crypto_trend_capital: float = 10000.0
+    # Live rule-based crypto scanner (scripts/live_scanner.py) — paper execution only
+    live_scanner_watch_assets: List[str] = field(
+        default_factory=lambda: ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"]
+    )
+    live_scanner_capital: float = 10000.0
+    live_scanner_interval_seconds: int = 60
+    live_scanner_max_spread_bps: float = 20.0
+    live_scanner_fee_bps: float = 10.0
     # Quant allocation paper books: PAA Crash-Shield & Meta-Portfolio A (scripts/quant_paper.py)
     quant_paper_enabled: bool = False
     quant_paper_strategies: List[str] = field(default_factory=lambda: ["paa", "meta_a", "v3_trp"])
@@ -2347,6 +2355,23 @@ class Config:
             ] or ["BTC-USD", "ETH-USD"],
             crypto_trend_capital=parse_env_float(
                 os.getenv('CRYPTO_TREND_CAPITAL'), 10000.0, field_name='CRYPTO_TREND_CAPITAL', minimum=100.0,
+            ),
+            live_scanner_watch_assets=[
+                item.strip().upper()
+                for item in (os.getenv('LIVE_SCANNER_WATCH_ASSETS') or 'BTC-USD,ETH-USD,SOL-USD,BNB-USD,XRP-USD').split(',')
+                if item.strip()
+            ] or ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"],
+            live_scanner_capital=parse_env_float(
+                os.getenv('LIVE_SCANNER_CAPITAL'), 10000.0, field_name='LIVE_SCANNER_CAPITAL', minimum=100.0,
+            ),
+            live_scanner_interval_seconds=parse_env_int(
+                os.getenv('LIVE_SCANNER_INTERVAL_SECONDS'), 60, field_name='LIVE_SCANNER_INTERVAL_SECONDS', minimum=10,
+            ),
+            live_scanner_max_spread_bps=parse_env_float(
+                os.getenv('LIVE_SCANNER_MAX_SPREAD_BPS'), 20.0, field_name='LIVE_SCANNER_MAX_SPREAD_BPS', minimum=0.0,
+            ),
+            live_scanner_fee_bps=parse_env_float(
+                os.getenv('LIVE_SCANNER_FEE_BPS'), 10.0, field_name='LIVE_SCANNER_FEE_BPS', minimum=0.0,
             ),
             quant_paper_enabled=parse_env_bool(os.getenv('QUANT_PAPER_ENABLED'), default=False),
             quant_paper_strategies=[
