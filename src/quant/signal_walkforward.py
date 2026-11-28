@@ -29,7 +29,13 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from src.quant.data_loader import DEFAULT_CACHE_DIR, US_ETF_UNIVERSE, load_universe_closes
+from src.quant.data_loader import (
+    BIST_LIQUID_UNIVERSE,
+    DEFAULT_CACHE_DIR,
+    US_ETF_UNIVERSE,
+    US_SECTOR_FACTOR_UNIVERSE,
+    load_universe_closes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -290,10 +296,59 @@ def _split_six_month_slices(trades: Sequence[Dict[str, Any]]) -> List[Dict[str, 
     return out
 
 
+SIGNAL_WALKFORWARD_UNIVERSES: Dict[str, Dict[str, Any]] = {
+    "us_etf": {
+        "tickers": US_ETF_UNIVERSE,
+        "benchmark": "SPY",
+        "reference_universe": None,
+    },
+    "us_sectors": {
+        "tickers": US_SECTOR_FACTOR_UNIVERSE,
+        "benchmark": "SPY",
+        "reference_universe": None,
+    },
+    "bist_liquid": {
+        "tickers": BIST_LIQUID_UNIVERSE,
+        "benchmark": "XU100.IS",
+        "reference_universe": ("bist_usd_reference", ("TRY=X", "XU100.IS")),
+    },
+}
+
+
+def load_signal_walkforward_prices(
+    universe: str = "us_etf",
+    *,
+    start_date: str = "2017-01-01",
+) -> Tuple[pd.DataFrame, str]:
+    """Load cached daily close matrix and default benchmark column for a universe."""
+    key = (universe or "us_etf").strip().lower()
+    spec = SIGNAL_WALKFORWARD_UNIVERSES.get(key)
+    if spec is None:
+        supported = ", ".join(sorted(SIGNAL_WALKFORWARD_UNIVERSES))
+        raise ValueError(f"Unsupported signal walk-forward universe {universe!r}; expected one of: {supported}")
+
+    frame = load_universe_closes(key, spec["tickers"], start_date=start_date)
+    if frame is None:
+        frame = pd.DataFrame()
+    else:
+        frame = frame.copy()
+
+    benchmark = str(spec["benchmark"])
+    ref_spec = spec.get("reference_universe")
+    if ref_spec and not frame.empty and benchmark not in frame.columns:
+        ref_name, ref_tickers = ref_spec
+        ref_frame = load_universe_closes(ref_name, ref_tickers, start_date=start_date)
+        if ref_frame is not None and not ref_frame.empty and benchmark in ref_frame.columns:
+            frame[benchmark] = ref_frame[benchmark].reindex(frame.index)
+
+    return frame, benchmark
+
+
 def run_signal_walkforward(
     *,
     prices: Optional[pd.DataFrame] = None,
-    benchmark_col: str = "SPY",
+    universe: str = "us_etf",
+    benchmark_col: Optional[str] = None,
     is_end_date: str = "2021-12-31",
     oos_start_date: str = "2022-01-01",
     cost_bps: float = 10.0,
@@ -304,15 +359,28 @@ def run_signal_walkforward(
     write_report: bool = True,
 ) -> Dict[str, Any]:
     """Run causal walk-forward validation (2018-2021 IS + 2022+ OOS 6-month slices)."""
+    normalized_universe = (universe or "us_etf").strip().lower()
+    default_benchmark = str(
+        SIGNAL_WALKFORWARD_UNIVERSES.get(normalized_universe, {}).get("benchmark", "SPY")
+    )
+    effective_benchmark = benchmark_col or default_benchmark
+
     frame = prices
     if frame is None:
-        frame = load_universe_closes("us_etf", US_ETF_UNIVERSE, start_date="2017-01-01")
-    if frame is None or frame.empty or benchmark_col not in frame.columns:
-        raise RuntimeError(f"Walk-forward fiyat verisi ({benchmark_col}) yüklenemedi.")
+        frame, loaded_benchmark = load_signal_walkforward_prices(
+            normalized_universe,
+            start_date="2017-01-01",
+        )
+        if benchmark_col is None:
+            effective_benchmark = loaded_benchmark
+    if frame is None or frame.empty or effective_benchmark not in frame.columns:
+        raise RuntimeError(
+            f"Walk-forward fiyat verisi ({normalized_universe} / {effective_benchmark}) yüklenemedi."
+        )
 
     all_trades = generate_causal_signal_trades(
         frame,
-        benchmark_col=benchmark_col,
+        benchmark_col=effective_benchmark,
         cost_bps=cost_bps,
     )
     in_sample = [t for t in all_trades if "2018-01-01" <= t["signal_date"] <= is_end_date]
@@ -320,7 +388,8 @@ def run_signal_walkforward(
 
     payload: Dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "benchmark": benchmark_col,
+        "universe": normalized_universe,
+        "benchmark": effective_benchmark,
         "cost_bps_one_way": float(cost_bps),
         "acceptance_gate": asdict(gate),
         "in_sample": summarize_walkforward_trades(in_sample, gate=gate),
@@ -348,8 +417,8 @@ def format_signal_walkforward_markdown(payload: Dict[str, Any]) -> str:
     lines = [
         "# Hisse Sinyali Walk-Forward ve %80 Kabul Kapısı Doğrulama Raporu",
         "",
-        f"> **Oluşturulma:** {payload.get('generated_at')} · **Kıyas Endeksi:** `{payload.get('benchmark')}` · "
-        f"**Tek Yön Maliyet:** {payload.get('cost_bps_one_way')} bps",
+        f"> **Oluşturulma:** {payload.get('generated_at')} · **Evren:** `{payload.get('universe', 'us_etf')}` · "
+        f"**Kıyas Endeksi:** `{payload.get('benchmark')}` · **Tek Yön Maliyet:** {payload.get('cost_bps_one_way')} bps",
         "",
         f"## Örneklem Dışı (OOS 2022+) Kararı: `{oos.get('verdict')}`",
         "",

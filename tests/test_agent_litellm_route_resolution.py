@@ -332,3 +332,51 @@ def test_llm_adapter_sets_skip_mcp_handler_for_function_tools_when_mcp_absent() 
             temperature=0.3,
         )
     assert mock_comp.call_args.kwargs.get("_skip_mcp_handler") is True
+
+
+def test_llm_adapter_injects_ollama_num_ctx_default_and_respects_overrides(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from src.agent.llm_adapter import _resolve_ollama_num_ctx
+
+    fn_tools = [{"type": "function", "function": {"name": "get_daily", "parameters": {}}}]
+    fake_resp = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="{}", tool_calls=[]))],
+        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1, total_tokens=2),
+    )
+
+    monkeypatch.delenv("OLLAMA_NUM_CTX", raising=False)
+    assert _resolve_ollama_num_ctx() == 8192
+
+    config = _config(agent_litellm_model="ollama/qwen3:8b")
+    adapter = LLMToolAdapter(config)
+    adapter._router = None
+    with patch("src.agent.llm_adapter.importlib.util.find_spec", return_value=None), \
+         patch("src.agent.llm_adapter.litellm.completion", return_value=fake_resp) as mock_comp:
+        adapter._call_litellm_model([{"role": "user", "content": "hi"}], fn_tools, "ollama/qwen3:8b", temperature=0.3)
+    assert mock_comp.call_args.kwargs.get("num_ctx") == 8192
+
+    monkeypatch.setenv("OLLAMA_NUM_CTX", "4096")
+    with patch("src.agent.llm_adapter.importlib.util.find_spec", return_value=None), \
+         patch("src.agent.llm_adapter.litellm.completion", return_value=fake_resp) as mock_comp:
+        adapter._call_litellm_model([{"role": "user", "content": "hi"}], fn_tools, "ollama/qwen3:8b", temperature=0.3)
+    assert mock_comp.call_args.kwargs.get("num_ctx") == 4096
+
+    monkeypatch.setenv("OLLAMA_NUM_CTX", "0")
+    assert _resolve_ollama_num_ctx() is None
+    with patch("src.agent.llm_adapter.importlib.util.find_spec", return_value=None), \
+         patch("src.agent.llm_adapter.litellm.completion", return_value=fake_resp) as mock_comp:
+        adapter._call_litellm_model([{"role": "user", "content": "hi"}], fn_tools, "ollama/qwen3:8b", temperature=0.3)
+    assert "num_ctx" not in mock_comp.call_args.kwargs
+
+    monkeypatch.delenv("OLLAMA_NUM_CTX", raising=False)
+    non_ollama_cfg = _config(
+        agent_litellm_model="openai/gpt-4o",
+        openai_api_keys=["sk-test-12345"],
+        openai_base_url=None,
+    )
+    non_ollama_adapter = LLMToolAdapter(non_ollama_cfg)
+    non_ollama_adapter._router = None
+    with patch("src.agent.llm_adapter.importlib.util.find_spec", return_value=None), \
+         patch("src.agent.llm_adapter.litellm.completion", return_value=fake_resp) as mock_comp:
+        non_ollama_adapter._call_litellm_model([{"role": "user", "content": "hi"}], fn_tools, "openai/gpt-4o", temperature=0.3)
+    assert "num_ctx" not in mock_comp.call_args.kwargs

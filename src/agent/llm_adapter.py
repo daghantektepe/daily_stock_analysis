@@ -9,6 +9,7 @@ interface consumed by the AgentExecutor, via LiteLLM.
 import importlib.util
 import json
 import logging
+import os
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -64,6 +65,24 @@ def _should_skip_litellm_mcp_handler(tools: Iterable[Any]) -> bool:
     if has_mcp_tool:
         return False
     return importlib.util.find_spec("mcp") is None
+
+
+_DEFAULT_OLLAMA_NUM_CTX = 8192
+
+
+def _resolve_ollama_num_ctx() -> Optional[int]:
+    """Return Ollama context window override (defaults to 8192 so 18-tool prompts fit 100% GPU)."""
+    raw = os.getenv("OLLAMA_NUM_CTX", "").strip()
+    if not raw:
+        return _DEFAULT_OLLAMA_NUM_CTX
+    if raw.lower() in {"0", "off", "false", "none", "disable", "disabled"}:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("[LLMAdapter] Invalid OLLAMA_NUM_CTX=%r; falling back to %d", raw, _DEFAULT_OLLAMA_NUM_CTX)
+        return _DEFAULT_OLLAMA_NUM_CTX
+    return value if value > 0 else None
 
 
 def _resolve_litellm_exception(name: str) -> type[BaseException]:
@@ -744,6 +763,11 @@ class LLMToolAdapter:
             self._get_temperature() if temperature is None else temperature,
             model_list=recovery_model_list,
         )
+        wire_model = resolve_litellm_wire_model(model, recovery_model_list)
+        if wire_model.startswith(("ollama/", "ollama_chat/")) and "num_ctx" not in call_kwargs:
+            ollama_num_ctx = _resolve_ollama_num_ctx()
+            if ollama_num_ctx is not None:
+                call_kwargs["num_ctx"] = ollama_num_ctx
         diagnostics_level = normalize_prompt_cache_diagnostics_level(
             getattr(self._config, "llm_prompt_cache_diagnostics_level", "off")
         )

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [Quant/Agent] Add multi-universe signal walk-forward (`bist_liquid`, `us_sectors`) and default Ollama `OLLAMA_NUM_CTX=8192` tool context:
+  - Extend `src/quant/signal_walkforward.py` (`SIGNAL_WALKFORWARD_UNIVERSES`, `load_signal_walkforward_prices()`) and `scripts/run_signal_walkforward.py` (`--universe`, `--benchmark`) to validate `us_etf` (`SPY`), `us_sectors` (`SPY`), and `bist_liquid` (joined with cached `XU100.IS` benchmark from `bist_usd_reference`) without altering `library.py` or `research_v3.py` (`tests/test_signal_walkforward.py`).
+  - Add `_resolve_ollama_num_ctx()` (`OLLAMA_NUM_CTX`, default `8192`, `0`/`off` opt-out) in `src/agent/llm_adapter.py` and document it in `.env.example` so 18-tool `ollama/*` Agent calls avoid Ollama's truncating `4096` default while staying 100% GPU on 8 GB cards (`tests/test_agent_litellm_route_resolution.py`).
 - [Fix] Harden sniper currency-clause parsing and bypass missing optional `mcp` import in LiteLLM tool-calling:
   - Improve `parse_sniper_value()` (`src/utils/sniper_points.py`) to strip ISO dates (`YYYY-MM-DD`), percentage deltas (`%0.6`, `2%`), and trailing secondary clauses after `;`, prioritizing currency-tagged prices (`TL/TRY/USD/EUR/dolar/$/₺/€`) so localized Turkish/English strings like `"480,13 USD; ... %2 altındaki"` and `"304,00 USD: 2026-11-23 ..."` extract the exact level (`tests/test_storage.py`).
   - Set `_skip_mcp_handler=True` in `LLMToolAdapter._call_litellm_model()` (`src/agent/llm_adapter.py`) via `_should_skip_litellm_mcp_handler()` when passing regular OpenAI `function` tools and optional package `mcp` is absent (`litellm 1.108.3`), unblocking `AGENT_MODE=true` / `AGENT_ARCH=multi` local Ollama tool-calling without adding dependencies (`tests/test_agent_litellm_route_resolution.py`).

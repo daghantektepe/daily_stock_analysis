@@ -206,4 +206,15 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
   - İzole kopya DB üzerinde `THYAO.IS`, `AAPL`, `NVDA` koşturuldu: `THYAO.IS` (`60s`, `watch 52`, `plan_quality=minimal`) ve `AAPL` (`174s`, `watch 58`, `plan_quality=partial`, `diagnostic_summary` tam) tamamlanırken, `NVDA` `max_steps=6` sınırına takılarak fail etti; `RiskAgent` ise eksik alt-ajan kanıtı nedeniyle `no_risk_evidence` geçildi.
   - **Karar:** Tekil `gemini_cli` modu tüm test hisselerinde `plan_quality='complete'` ürettiği için `.env` varsayılanı şimdilik **`GENERATION_BACKEND=gemini_cli` + `AGENT_MODE=false`** bırakıldı; Pazartesi (`2026-11-30`) kapanışlarıyla `2026-11-27`'de üretilen `12` yönlü sinyalin `1g/3g/5g/10g` sonuçları izlenecek.
 
+### 2026-11-28 — Çoklu Evren Walk-Forward (`bist_liquid`, `us_sectors`) ve `OLLAMA_NUM_CTX=8192`
+
+- **Çoklu Evren Sinyal Walk-Forward Doğrulaması (`src/quant/signal_walkforward.py`, `scripts/run_signal_walkforward.py`):**
+  - `--universe` (`us_etf`, `us_sectors`, `bist_liquid`) ve `--benchmark` desteği eklendi (`bist_liquid` önbelleği `closes_bist_usd_reference.csv` içindeki `XU100.IS` ile eşleştiriliyor).
+  - **BIST (`bist_liquid` vs `XU100.IS`, 10 bps):** IS (`2018–2021`) `N=204`, `precision_10d=54.9%`, `Net PF=1.39`, `MaxDD=-15.76%`; OOS (`2022+`) `N=363` (`459` sinyal), `precision_10d=53.99%` (`CI90=[49.6%, 58.4%]`), `endeks geçme=47.49%`, `Net PF=1.35`, `MaxDD=-33.81%` → **`UNPROVEN`**.
+  - **ABD Sektör (`us_sectors` vs `SPY`, 10 bps):** IS `N=120`, `precision_10d=63.33%`, `Net PF=1.57`, `MaxDD=-7.55%`; OOS (`2022+`) `N=145` (`280` sinyal), `precision_10d=50.34%` (`CI90=[43.4%, 57.2%]`), `endeks geçme=43.93%`, `Net PF=1.02`, `MaxDD=-8.65%` → **`UNPROVEN`**.
+  - **Sonuç:** Üç evrende (`us_etf`, `us_sectors`, `bist_liquid`) OOS kararının `UNPROVEN` kalması `SIGNAL_RELIABILITY_GATE_ENABLED=true` ve `ALPACA_AUTO_EXECUTE=false` kilitlerinin korunmasını ampirik olarak doğruluyor.
+- **Yerel Ollama Bağlam Penceresi (`OLLAMA_NUM_CTX=8192`):**
+  - `src/agent/llm_adapter.py` (`_resolve_ollama_num_ctx()`) ve `.env.example` güncellendi; `ollama/*` ve `ollama_chat/*` çağrılarında varsayılan `num_ctx=8192` enjekte ediliyor (`0`/`off` ile kapatılabilir).
+  - İzole `AGENT_MODE=true` + `AGENT_ARCH=multi` + `ollama/qwen3:8b` (`THYAO.IS,AAPL,NVDA`, `agent_ab_test_8k.db`) testinde `ollama ps` **`6.2 GB` / `100% GPU` / `CONTEXT 8192`** doğrulandı: `NVDA`'daki `4096`-ctx `max_steps=6` döngüsü ortadan kalktı (`3+2+1` adımda `puan=48`, `İzle` tamamlandı) ve `AAPL` (`3+2+1` adımda `puan=65`, `Al`, `ideal_buy=351.97`, `stop_loss=349.04`, `take_profit=360.83`) temiz bitti; `THYAO.IS` ise ikinci koşunun 3. adımında `CUDA error: out of memory` verdi (`8 GB` masaüstü GPU'da WDDM paylaşımı nedeniyle `8192` sınıra yakın; gerekirse `OLLAMA_NUM_CTX=6144` düşürülebilir). `.env` üretim ayarı **`GENERATION_BACKEND=gemini_cli` + `AGENT_MODE=false`** olarak korundu.
+
 

@@ -21,29 +21,67 @@ DEFAULT_LOCAL_SIGNAL_WALKFORWARD_REPORT = Path("data") / "reports" / "SIGNAL_WAL
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Hisse Sinyali Walk-Forward (OOS) ve %80 Kabul Kapısı Doğrulaması")
+    parser.add_argument(
+        "--universe",
+        type=str,
+        choices=["us_etf", "us_sectors", "bist_liquid"],
+        default="us_etf",
+        help="Değerlendirilecek fiyat evreni (varsayılan: us_etf)",
+    )
+    parser.add_argument(
+        "--benchmark",
+        type=str,
+        default=None,
+        help="Opsiyonel kıyas endeksi kolonu (varsayılan: SPY veya bist_liquid için XU100.IS)",
+    )
     parser.add_argument("--cost-bps", type=float, default=10.0, help="Tek yön komisyon+kayma (bps, varsayılan 10)")
-    parser.add_argument("--output-json", type=str, default=str(DEFAULT_SIGNAL_WALKFORWARD_JSON))
+    parser.add_argument(
+        "--output-json",
+        type=str,
+        default=None,
+        help="JSON çıktı yolu (varsayılan: us_etf için data/quant_cache/signal_walkforward.json)",
+    )
     parser.add_argument(
         "--output-md",
         type=str,
         default=None,
-        help="Markdown rapor yolu (varsayılan: data/reports/SIGNAL_WALKFORWARD_REPORT.md; --publish ile docs/)",
+        help="Markdown rapor yolu (varsayılan: data/reports/SIGNAL_WALKFORWARD*_REPORT.md; --publish ile docs/)",
     )
     parser.add_argument(
         "--publish",
         action="store_true",
-        help="Raporu git tarafından izlenen docs/SIGNAL_WALKFORWARD_REPORT.md dosyasına da yaz",
+        help="Raporu git tarafından izlenen docs/ altına da yaz",
     )
     args = parser.parse_args()
 
-    md_target = (
-        Path(args.output_md)
-        if args.output_md
-        else (DEFAULT_SIGNAL_WALKFORWARD_REPORT if args.publish else DEFAULT_LOCAL_SIGNAL_WALKFORWARD_REPORT)
+    json_target = (
+        Path(args.output_json)
+        if args.output_json
+        else (
+            DEFAULT_SIGNAL_WALKFORWARD_JSON
+            if args.universe == "us_etf"
+            else Path("data") / "quant_cache" / f"signal_walkforward_{args.universe}.json"
+        )
     )
+    if args.output_md:
+        md_target = Path(args.output_md)
+    elif args.publish:
+        md_target = (
+            DEFAULT_SIGNAL_WALKFORWARD_REPORT
+            if args.universe == "us_etf"
+            else Path("docs") / f"SIGNAL_WALKFORWARD_{args.universe.upper()}_REPORT.md"
+        )
+    else:
+        md_target = (
+            DEFAULT_LOCAL_SIGNAL_WALKFORWARD_REPORT
+            if args.universe == "us_etf"
+            else Path("data") / "reports" / f"SIGNAL_WALKFORWARD_{args.universe.upper()}_REPORT.md"
+        )
     payload = run_signal_walkforward(
+        universe=args.universe,
+        benchmark_col=args.benchmark,
         cost_bps=args.cost_bps,
-        json_path=Path(args.output_json),
+        json_path=json_target,
         report_path=md_target,
     )
     oos = payload["out_of_sample"]

@@ -89,3 +89,50 @@ def test_80pct_acceptance_gate_requires_sample_ci_pf_and_dd() -> None:
     res_strong = summarize_walkforward_trades(strong_trades, gate=gate)
     assert res_strong["verdict"] == "PROVEN"
     assert res_strong["failed_checks"] == []
+
+
+def test_signal_walkforward_universes_and_bist_benchmark_merge(monkeypatch) -> None:
+    import pandas as pd
+    import src.quant.signal_walkforward as wf
+
+    assert wf.SIGNAL_WALKFORWARD_UNIVERSES["us_etf"]["benchmark"] == "SPY"
+    assert wf.SIGNAL_WALKFORWARD_UNIVERSES["us_sectors"]["benchmark"] == "SPY"
+    assert wf.SIGNAL_WALKFORWARD_UNIVERSES["bist_liquid"]["benchmark"] == "XU100.IS"
+
+    dates = pd.bdate_range("2017-01-02", periods=600)
+    bist_df = pd.DataFrame(
+        {"THYAO.IS": [100.0 + i * 0.2 for i in range(len(dates))]},
+        index=dates,
+    )
+    ref_df = pd.DataFrame(
+        {
+            "TRY=X": [3.5 + i * 0.01 for i in range(len(dates))],
+            "XU100.IS": [1000.0 + i * 1.5 for i in range(len(dates))],
+        },
+        index=dates,
+    )
+
+    def _fake_loader(name, tickers, start_date="2017-01-01"):
+        if name == "bist_liquid":
+            return bist_df
+        if name == "bist_usd_reference":
+            return ref_df
+        raise AssertionError(f"Unexpected universe lookup: {name}")
+
+    monkeypatch.setattr(wf, "load_universe_closes", _fake_loader)
+    merged, bench = wf.load_signal_walkforward_prices("bist_liquid")
+    assert bench == "XU100.IS"
+    assert "THYAO.IS" in merged.columns
+    assert "XU100.IS" in merged.columns
+    assert merged["XU100.IS"].iloc[-1] == ref_df["XU100.IS"].iloc[-1]
+
+    result = wf.run_signal_walkforward(
+        prices=merged,
+        universe="bist_liquid",
+        save_outputs=False,
+    )
+    assert result["universe"] == "bist_liquid"
+    assert result["benchmark"] == "XU100.IS"
+    md = wf.format_signal_walkforward_markdown(result)
+    assert "`bist_liquid`" in md
+    assert "`XU100.IS`" in md
