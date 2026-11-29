@@ -54,6 +54,41 @@ export interface ScannerObservationStats {
   enough_evidence: boolean;
 }
 
+export interface ScannerStage1Gate {
+  days_running: number;
+  min_days: number;
+  fills: number;
+  avg_cost_bps?: number | null;
+  max_cost_bps: number;
+  status: 'not_started' | 'collecting' | 'no_fills' | 'fail_cost' | 'pass' | string;
+}
+
+export interface ScannerForwardProgress {
+  strategy_key: string;
+  label: string;
+  frozen_date?: string | null;
+  fingerprint?: string | null;
+  forward_days: number;
+  min_trading_days: number;
+  forward_return_pct?: number | null;
+  last_date?: string | null;
+}
+
+export interface ScannerWalkforwardVerdict {
+  universe: string;
+  benchmark?: string | null;
+  verdict: string;
+  directional_samples: number;
+  precision_10d_pct?: number | null;
+  profit_factor_net?: number | null;
+}
+
+export interface ScannerProofGates {
+  scanner_stage1?: ScannerStage1Gate;
+  frozen_forward?: ScannerForwardProgress[];
+  walkforward_oos?: ScannerWalkforwardVerdict[];
+}
+
 export interface ScannerTerminalResponse {
   ok: boolean;
   mode: string;
@@ -82,6 +117,7 @@ export interface ScannerTerminalResponse {
   locks: Record<string, boolean | string>;
   settings?: { interval_seconds?: number; max_spread_bps?: number; fee_bps?: number; trade_assets?: string[] };
   transport?: string | null;
+  proof_gates?: ScannerProofGates;
 }
 
 export const scannerApi = {

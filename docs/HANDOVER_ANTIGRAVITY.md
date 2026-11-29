@@ -237,3 +237,24 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
   - `src/services/decision_signal_extractor.py` dosyasında eksik `List` import'u eklendi. Bu, `9be3cf8`'den beri CI `backend-gate`'teki kritik flake8 F821 kontrolünü kırıyordu.
   - `tests/test_intelligence_service.py::test_fetch_enabled_sources_is_fail_open` tek başına geçiyor, ama `-n 4` paralel koşuda ara sıra kalıyor. G2.2 tamamen kapanmadı.
 
+### 2026-11-29 — Claude: Antigravity'nin tarayıcı taslağı birleştirildi (`antigravity-scanner-wip`)
+
+**Ne oldu:** Antigravity ile Claude aynı özelliği (canlı tarayıcı + 6 aşamalı terminal) aynı anda yazdı. Antigravity'nin commit edilmemiş taslağı E:\'de `git pull` sırasında stash'e alındı. Kaybolmaması için `antigravity-scanner-wip` dalına kaydedildi (`590757c`). **Bu dal birleştirilmeyecek;** başvuru için duruyor.
+
+**Neden doğrudan birleştirilmedi:**
+- İki sürüm de API'de aynı `/api/v1/scanner` önekini kullanıyor; birlikte kayıt edilemezler.
+- Taslak sanal işlem yapmıyor, defter tutmuyor; yalnızca PASS/FILTERED etiketi koyuyor. PASS kuralları (saatlik MA5/MA20 kurulumu, 2×/3× ATR stop/hedef, R/R ≥ 1,5) geriye dönük test edilmemiş.
+- `run_forward_validation(update=False)` çağrısı var, ama fonksiyonun `update` parametresi yok. `TypeError` sessizce yutulduğu için 120 günlük sınav paneli hep boş kalırdı.
+- Her istekte `run_forward_validation` (strateji dondurabilir) ve `evaluate_signal_outcomes` (veri indirir, veritabanına yazar) çalışıyordu. Sayfa yenileme yolunda bunlar olmamalı.
+- `api.binance.com` engelliyse yedek adres yoktu.
+
+**Taşınan parçalar** (`feat/cli-mcp-quant-tournament`):
+- **Kanıt kapıları paneli:** `src/services/scanner_proof_gates.py`, `/scanner` sayfasında "Gerçek paraya giden kapılar" bölümü. Yalnızca JSON okur. Üç kapıyı gösterir: tarayıcının Aşama 1 kapısı (60 gün, maliyet ≤ 15 bps; taslakta yoktu), dondurulmuş stratejilerin 120 günlük ilerlemesi (kayıt dosyası + sanal defter) ve walk-forward sonuç dosyaları. `GET /api/v1/scanner/terminal` yanıtına `proof_gates` alanı eklendi.
+- **Elenme nedenleri özeti** (varlık tablosu altında), komut paletinde `/scanner` girişi, üst barda sayfa başlığı (zh/en/tr).
+
+**Taşınmayanlar ve nedeni:**
+- Hisse izleme listesinin MA5/MA20 taraması: kanıtsız. Gerekirse önce bir araştırma laboratuvarında ön kayıtlı test edilmeli; `/screening` sayfası zaten var.
+- Sunucudan web sayfasına WebSocket fiyat aktarımı (`/scanner/ws`, `vite.config.ts` `ws: true`): Tur 60 saniyede bir dönüyor, sayfa 10 saniyede bir yenileniyor; saniyelik fiyat aktarımı karara bir şey katmıyor.
+
+**Kural:** Bundan sonra aynı özelliğe başlamadan önce bu notu ve `ANTIGRAVITY_PLAN.md`'deki durum tablosunu okuyun. Tarayıcıyla ilgili iş `src/services/live_scanner*.py`, `scanner_proof_gates.py`, `api/v1/endpoints/scanner.py` ve `LiveScannerPage.tsx` üzerinden yürür.
+

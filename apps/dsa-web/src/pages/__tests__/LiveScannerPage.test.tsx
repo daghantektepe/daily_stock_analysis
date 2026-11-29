@@ -89,6 +89,33 @@ describe('LiveScannerPage', () => {
     expect(screen.getByText('Kayıp sigortası DEVREDE: yeni alım yok')).toBeInTheDocument();
   });
 
+  it('groups filter reasons and shows read-only proof gate progress', async () => {
+    vi.mocked(scannerApi.getTerminal).mockResolvedValue({
+      ...BASE,
+      rows: [
+        { ...BASE.rows[1], asset: 'XRP-USD', filters: ['geniş fiyat farkı 22.1 bps'] },
+        { ...BASE.rows[1], asset: 'BNB-USD', filters: ['geniş fiyat farkı 31.0 bps', 'düşük hacim (12M USDT)'] },
+      ],
+      proof_gates: {
+        scanner_stage1: { days_running: 3, min_days: 60, fills: 2, avg_cost_bps: 10.4, max_cost_bps: 15, status: 'collecting' },
+        frozen_forward: [
+          { strategy_key: 'paa', label: 'PAA', fingerprint: '87e22a6b3559', forward_days: 6, min_trading_days: 120, forward_return_pct: 0.3 },
+        ],
+        walkforward_oos: [],
+      },
+    });
+    renderPage();
+    const summary = await screen.findByTestId('scanner-filter-summary');
+    expect(summary).toHaveTextContent('geniş fiyat farkı ×2');
+    expect(summary).toHaveTextContent('düşük hacim ×1');
+    const gates = screen.getByTestId('scanner-proof-gates');
+    expect(screen.getByTestId('scanner-stage1-progress')).toHaveTextContent('3/60 gün · 2 dolum · maliyet 10.4 bps');
+    expect(gates).toHaveTextContent('Ölçülüyor');
+    expect(gates).toHaveTextContent('paa 6/120 gün');
+    expect(gates).toHaveTextContent('87e22a6b3559');
+    expect(gates).toHaveTextContent('run_signal_walkforward.py çalıştırılmadı');
+  });
+
   it('explains how to start when there is no state and runs a scan on demand', async () => {
     vi.mocked(scannerApi.getTerminal).mockResolvedValue({
       ...BASE, ok: false, message: 'Tarayıcı henüz çalışmadı.', rows: [], counts: {},

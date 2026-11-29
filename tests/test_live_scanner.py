@@ -282,10 +282,48 @@ def test_empty_snapshot_explains_how_to_start(tmp_path: Path) -> None:
 
 def test_scanner_never_touches_order_endpoints() -> None:
     root = Path(__file__).resolve().parents[1]
-    for rel in ("src/services/live_scanner.py", "src/services/live_scanner_feed.py", "scripts/live_scanner.py"):
+    for rel in ("src/services/live_scanner.py", "src/services/live_scanner_feed.py", "src/services/scanner_proof_gates.py",
+                "scripts/live_scanner.py"):
         text = (root / rel).read_text(encoding="utf-8")
         for forbidden in ("place_market_order", "submit_paper_order", "submit_paper_orders", "_sign_params", "signed=True"):
             assert forbidden not in text, f"{rel} references {forbidden}"
+
+
+def test_proof_gates_are_read_only_and_report_progress(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+
+    from src.services import scanner_proof_gates as pg
+
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    assert pg.scanner_stage1_gate(None, 10.0, now)["status"] == "not_started"
+    state = {"created_at": "2026-11-28T00:00:00+00:00", "trades": [{"slippage_bps": 1.0}, {"slippage_bps": 3.0}]}
+    gate = pg.scanner_stage1_gate(state, 10.0, now)
+    assert (gate["days_running"], gate["fills"], gate["avg_cost_bps"], gate["status"]) == (3, 2, 12.0, "collecting")
+    assert pg.scanner_stage1_gate({**state, "trades": [{"slippage_bps": 9.0}]}, 10.0, now)["status"] == "fail_cost"
+    assert pg.scanner_stage1_gate({**state, "created_at": "2026-09-01T00:00:00+00:00"}, 10.0, now)["status"] == "pass"
+
+    reg = tmp_path / "forward_validation.json"
+    reg.write_text(json.dumps({"strategies": {"paa": {"frozen_date": "2026-11-20", "fingerprint": {"sha256": "87e22a6b3559ff"}}}}))
+    history = [{"nav": 9995.0}, {"nav": 10010.0}, {"nav": 10050.0}]
+    (tmp_path / "quant_paa.json").write_text(json.dumps({"label": "PAA", "initial_capital": 10000.0, "history": history}))
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    (fw,) = pg.frozen_forward_progress(reg)
+    assert (fw["fingerprint"], fw["forward_days"], fw["forward_return_pct"]) == ("87e22a6b3559", 2, 0.5)
+    assert pg.frozen_forward_progress(tmp_path / "missing.json") == []
+
+    (tmp_path / "signal_walkforward_latest.json").write_text(json.dumps(
+        {"universe": "us_etf", "out_of_sample": {"verdict": "FAIL", "directional_samples": 41}}))
+    assert pg.walkforward_verdicts(tmp_path)[0] == {
+        "universe": "us_etf", "benchmark": None, "verdict": "FAIL", "directional_samples": 41,
+        "precision_10d_pct": None, "profit_factor_net": None,
+    }
+    before["signal_walkforward_latest.json"] = (tmp_path / "signal_walkforward_latest.json").read_bytes()
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before  # nothing written
+
+    # Freezing strategies or scoring signals has side effects; the poll path must never do it.
+    source = (Path(__file__).resolve().parents[1] / "src/services/scanner_proof_gates.py").read_text(encoding="utf-8")
+    for forbidden in ("run_forward_validation", "evaluate_signal_outcomes", "freeze(", "requests"):
+        assert forbidden not in source
 
 
 def test_stream_message_parsing_and_rest_fallback() -> None:

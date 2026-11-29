@@ -9,6 +9,7 @@ import {
   Gauge,
   Home,
   MessageSquareQuote,
+  Radar,
   Search,
   Settings2,
   Sparkles,
@@ -35,6 +36,14 @@ type QuickActionItem = {
 };
 
 const QUICK_ROUTES: QuickActionItem[] = [
+  {
+    id: 'route-scanner',
+    label: 'Canlı Kural Tarayıcı (Kripto, sanal)',
+    description: 'Canlı Binance fiyatıyla doğrulanmış trend kuralı, elenme gerekçeleri ve kanıt kapıları',
+    to: '/scanner',
+    keywords: 'scanner terminal tarayıcı canlı websocket kripto binance filter kanıt',
+    icon: Radar,
+  },
   {
     id: 'route-discover',
     label: 'Fırsat Bulucu (ABD Yüksek Alfa + PEAD + Form 4 + BIST)',

@@ -51,6 +51,13 @@ Komutlar ayrı satırlarda ve `.venv` ile çalıştırılır.
 
 **Web:** Menüde **Canlı Tarayıcı** (`/scanner`). Sayfa 10 saniyede bir yenilenir. "Şimdi tara" düğmesi REST ile tek bir tur çalıştırır.
 
+Sayfanın altındaki **Gerçek paraya giden kapılar** bölümü üç kapının ilerlemesini gösterir:
+- tarayıcının Aşama 1 kapısı: çalışılan gün sayısı, dolum sayısı ve gerçekleşen maliyet (fiyat farkı + komisyon);
+- hisse tarafında dondurulmuş stratejilerin 120 günlük ileri sınav ilerlemesi;
+- yapay zekâ sinyallerinin walk-forward sonuçları.
+
+Bu bölüm yalnızca dosya okur. Strateji dondurmaz, sinyal puanlamaz ve internete bağlanmaz. Kapının geçildiğini göstermesi hiçbir şeyi kendiliğinden açmaz.
+
 **Veri erişimi:** Binance ana adresi (`api.binance.com`, `stream.binance.com`) bazı bölgelerde engellidir (HTTP 451). Bu durumda Binance'in resmî herkese açık veri aynası (`data-api.binance.vision`, `data-stream.binance.vision`) kendiliğinden kullanılır. API anahtarı gerekmez.
 
 ## Ayarlar (`.env`)

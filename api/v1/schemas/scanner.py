@@ -34,3 +34,4 @@ class ScannerTerminalResponse(BaseModel):
     events: List[Dict[str, Any]] = Field(default_factory=list)
     locks: Dict[str, Any] = Field(default_factory=dict)
     transport: Optional[str] = None
+    proof_gates: Dict[str, Any] = Field(default_factory=dict, description="Read-only progress of the gates before real orders")

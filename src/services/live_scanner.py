@@ -33,6 +33,7 @@ from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tupl
 import pandas as pd
 
 from src.services.crypto_trend_strategy import DEFAULT_ASSETS, TrendConfig, current_targets
+from src.services.scanner_proof_gates import build_proof_gates
 
 logger = logging.getLogger(__name__)
 
@@ -611,6 +612,7 @@ def terminal_snapshot(state: Optional[Dict[str, Any]], events: List[Dict[str, An
         return {
             "ok": False, "mode": "paper", "message": "Tarayıcı henüz çalışmadı. `python scripts/live_scanner.py once` ya da web'deki 'Şimdi tara' ile başlatın.",
             "rules": RULES, "settings": asdict(settings), "events": events, "locks": _locks(),
+            "proof_gates": build_proof_gates(None, settings.fee_bps),
         }
     last = state.get("last_cycle") or {}
     trades = state.get("trades") or []
@@ -646,6 +648,7 @@ def terminal_snapshot(state: Optional[Dict[str, Any]], events: List[Dict[str, An
         "settings": asdict(settings),
         "events": events,
         "locks": _locks(),
+        "proof_gates": build_proof_gates(state, settings.fee_bps),
     }
 
 

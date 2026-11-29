@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, Lock, Radar, RefreshCw, ShieldAlert } from 'lucide-react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { getParsedApiError, type ParsedApiError } from '../api/error';
-import { scannerApi, type ScannerEvent, type ScannerRow, type ScannerTerminalResponse } from '../api/scanner';
+import {
+  scannerApi,
+  type ScannerEvent,
+  type ScannerProofGates,
+  type ScannerRow,
+  type ScannerTerminalResponse,
+} from '../api/scanner';
 import { ApiErrorAlert, AppPage, Badge, Button, PageHeader, SectionCard, StatCard } from '../components/common';
 
 const POLL_MS = 10_000;
@@ -43,6 +49,75 @@ const fmtPct = (value?: number | null): string =>
 const fmtPrice = (value?: number | null): string => {
   if (value === null || value === undefined) return '—';
   return value >= 100 ? fmtNum(value, 2) : fmtNum(value, value >= 1 ? 4 : 6);
+};
+
+const STAGE1_STATUS: Record<string, { label: string; variant: 'success' | 'danger' | 'default' | 'warning' | 'info' }> = {
+  not_started: { label: 'Başlamadı', variant: 'default' },
+  collecting: { label: 'Ölçülüyor', variant: 'info' },
+  no_fills: { label: 'Süre doldu, dolum yok', variant: 'warning' },
+  fail_cost: { label: 'Maliyet sınırı aşıldı', variant: 'danger' },
+  pass: { label: 'Geçti · karar sizde', variant: 'success' },
+};
+
+// Filter reasons carry live numbers ("geniş fiyat farkı 22.1 bps"); group by the text before the first number.
+const filterBucket = (reason: string): string => reason.split(/[\d(:]/)[0].trim() || reason;
+
+const ProofGatesCard: React.FC<{ gates: ScannerProofGates }> = ({ gates }) => {
+  const stage1 = gates.scanner_stage1;
+  const stage1Meta = STAGE1_STATUS[stage1?.status ?? 'not_started'] ?? STAGE1_STATUS.not_started;
+  const forward = gates.frozen_forward ?? [];
+  const walkforward = gates.walkforward_oos ?? [];
+  return (
+    <SectionCard title="Gerçek paraya giden kapılar" subtitle="Yalnızca okunur · hiçbir kapı kendiliğinden açılmaz">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3" data-testid="scanner-proof-gates">
+        <div className="rounded-lg border border-border/50 bg-background/40 px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground">Aşama 1 · Tarayıcı canlı sanal</p>
+            <Badge variant={stage1Meta.variant} size="sm">{stage1Meta.label}</Badge>
+          </div>
+          <p className="mt-1 font-mono text-[11px] text-secondary-text" data-testid="scanner-stage1-progress">
+            {stage1?.days_running ?? 0}/{stage1?.min_days ?? 60} gün · {stage1?.fills ?? 0} dolum · maliyet{' '}
+            {stage1?.avg_cost_bps === null || stage1?.avg_cost_bps === undefined ? '—' : `${stage1.avg_cost_bps.toFixed(1)} bps`} /
+            sınır {stage1?.max_cost_bps ?? 15} bps
+          </p>
+          <p className="mt-1 text-[11px] text-secondary-text">Sonraki adım: Binance Testnet aynası (onayınızla).</p>
+        </div>
+        <div className="rounded-lg border border-border/50 bg-background/40 px-3 py-2">
+          <p className="text-xs font-semibold text-foreground">Hisse · dondurulmuş stratejiler (120 gün)</p>
+          {forward.length === 0 ? (
+            <p className="mt-1 text-[11px] text-secondary-text">Dondurulmuş strateji kaydı yok.</p>
+          ) : (
+            <ul className="mt-1 space-y-0.5">
+              {forward.map((fw) => (
+                <li key={fw.strategy_key} className="font-mono text-[11px] text-secondary-text">
+                  <span className="text-foreground">{fw.strategy_key}</span> {fw.forward_days}/{fw.min_trading_days} gün ·{' '}
+                  {fmtPct(fw.forward_return_pct)} · {fw.fingerprint ?? '—'}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-[11px] text-secondary-text">Kesin karar günlük adımdaki ileri sınav raporunda.</p>
+        </div>
+        <div className="rounded-lg border border-border/50 bg-background/40 px-3 py-2">
+          <p className="text-xs font-semibold text-foreground">AI sinyalleri · walk-forward (örneklem dışı)</p>
+          {walkforward.length === 0 ? (
+            <p className="mt-1 text-[11px] text-secondary-text">
+              Sonuç dosyası yok: <code>scripts/run_signal_walkforward.py</code> çalıştırılmadı.
+            </p>
+          ) : (
+            <ul className="mt-1 space-y-0.5">
+              {walkforward.map((wf) => (
+                <li key={wf.universe} className="font-mono text-[11px] text-secondary-text">
+                  <span className="text-foreground">{wf.universe}</span> {wf.verdict} · n={wf.directional_samples} · isabet{' '}
+                  {wf.precision_10d_pct === null || wf.precision_10d_pct === undefined ? '—' : `%${wf.precision_10d_pct}`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </SectionCard>
+  );
 };
 
 const PipelineStage: React.FC<{ label: string; value?: number; hint: string; tone?: string }> = ({ label, value, hint, tone }) => (
@@ -138,6 +213,16 @@ const LiveScannerPage: React.FC = () => {
     [data],
   );
   const locks = data?.locks ?? {};
+  const filterSummary = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of data?.rows ?? []) {
+      for (const reason of row.filters ?? []) {
+        const key = filterBucket(reason);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [data]);
 
   return (
     <AppPage>
@@ -252,6 +337,14 @@ const LiveScannerPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            {filterSummary.length > 0 ? (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="scanner-filter-summary">
+                <span className="text-[11px] text-secondary-text">Elenme nedenleri:</span>
+                {filterSummary.map(([reason, count]) => (
+                  <Badge key={reason} variant="default" size="sm">{reason} ×{count}</Badge>
+                ))}
+              </div>
+            ) : null}
           </SectionCard>
 
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
@@ -315,6 +408,8 @@ const LiveScannerPage: React.FC = () => {
           </SectionCard>
         </>
       )}
+
+      {data?.proof_gates ? <ProofGatesCard gates={data.proof_gates} /> : null}
     </AppPage>
   );
 };
