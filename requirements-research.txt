@@ -1,5 +1,5 @@
 # Research-only extras: not needed to run the app, Docker image or CI gate.
-# Engine cross-check: python scripts/crosscheck_crypto_trend.py
+# Engine cross-check: python scripts/crosscheck_engines.py
 # numba is pinned because vectorbt 0.27.2 fails to compile with numba 0.68.
 vectorbt==0.27.2
 numba==0.61.2

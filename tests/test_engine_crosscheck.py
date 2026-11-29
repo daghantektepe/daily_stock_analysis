@@ -78,3 +78,33 @@ def test_crosscheck_detects_a_broken_engine(monkeypatch) -> None:
         result = xc.run_crosscheck(_synthetic_prices(), start="2019-10-01")
     assert not result["checks"]["sleeve_match"]["pass"]
     assert not result["pass"]
+
+
+def _synthetic_etf_prices(days: int = 1100, seed: int = 11) -> pd.DataFrame:
+    from src.quant.data_loader import US_ETF_UNIVERSE
+
+    rng = np.random.default_rng(seed)
+    idx = pd.bdate_range("2019-01-01", periods=days)
+    regime = np.where((np.arange(days) // 150) % 2 == 0, 0.0006, -0.0004)
+    return pd.DataFrame(
+        {sym: 100.0 * np.exp(np.cumsum(regime * (i % 3) + rng.normal(0, 0.01, days)))
+         for i, sym in enumerate(US_ETF_UNIVERSE)},
+        index=idx,
+    )
+
+
+def test_equity_crosscheck_matches_engines_and_leaves_real_books_alone(tmp_path, monkeypatch) -> None:
+    pytest.importorskip("vectorbt")
+    import src.quant.paper_book as paper_book
+
+    # Any write to the default book folder would land here instead of data/strategy_paper.
+    monkeypatch.setattr(paper_book, "DEFAULT_BOOK_DIR", tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        result = xc.run_equity_crosscheck("paa", _synthetic_etf_prices(), start="2020-06-01")
+    assert result["engines"]["paper_book_engine"]["trades"] > 10
+    assert result["checks"]["tournament_match"]["pass"], result["checks"]
+    assert result["checks"]["book_match"]["pass"], result["checks"]
+    assert list(tmp_path.iterdir()) == []
+    markdown = xc.format_equity_crosscheck_markdown([result])
+    assert "paa" in markdown and "KALDI" not in markdown

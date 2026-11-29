@@ -46,10 +46,10 @@ Yukarıdaki sonuçlar projenin kendi yazdığı iki motordan gelir. Motorda bir 
 .venv\Scripts\python.exe -m pip install -r requirements-research.txt
 ```
 ```powershell
-.venv\Scripts\python.exe scripts\crosscheck_crypto_trend.py
+.venv\Scripts\python.exe scripts\crosscheck_engines.py --only crypto
 ```
 
-Komut `data/quant_cache/engine_crosscheck_crypto.md` ve `.json` yazar. Karşılaştırmalardan biri sınırı aşarsa çıkış kodu 1 olur. `--start` ve `--end` ile dönem seçilir. `requirements-research.txt` yalnızca araştırma içindir; uygulama, Docker ve CI bu paketleri kurmaz.
+Komut `data/quant_cache/engine_crosscheck_crypto.md` ve `.json` yazar. `--only` verilmezse dondurulmuş hisse stratejileri de kontrol edilir (`docs/turkey-personal-setup.md` §7.3). Karşılaştırmalardan biri sınırı aşarsa çıkış kodu 1 olur. `--start` ve `--end` ile dönem seçilir. `requirements-research.txt` yalnızca araştırma içindir; uygulama, Docker ve CI bu paketleri kurmaz.
 
 **29 Kasım 2026 sonucu** (maliyet %0,15/yön):
 
@@ -58,11 +58,11 @@ Komut `data/quant_cache/engine_crosscheck_crypto.md` ve `.json` yazar. Karşıla
 | Dilim motoru (tarayıcı / sanal defter) | %16,74 | 0,651 | −%30,5 | %84,5 |
 | vectorbt, aynı dilimler | %16,74 | 0,651 | −%30,5 | %84,5 |
 | Turnuva motoru | %17,71 | 0,67 | −%30,6 | %65,0 |
-| vectorbt, günlük dengeleme (kayma maliyeti dahil) | %17,59 | 0,671 | −%30,6 | %65,0 |
+| vectorbt, günlük dengeleme (kayma maliyeti dahil) | %17,57 | 0,67 | −%30,6 | %65,0 |
 | vectorbt, dilimler, işlem 1 gün gecikmeli | %10,79 | 0,484 | −%33,2 | %98,4 |
 
 - **Dilim motoru doğru:** vectorbt ile birebir aynı (aynı 554 işlem).
-- **Turnuva motoru yaklaşık doğru:** Yalnızca sinyal değişiminde maliyet keser; günlük dengelemenin maliyetini saymaz. Etkisi küçük: yılda 0,12 puan iyimserlik.
+- **Turnuva motoru yaklaşık doğru:** Yalnızca sinyal değişiminde maliyet keser; günlük dengelemenin maliyetini saymaz. Etkisi küçük: yılda 0,14 puan iyimserlik.
 - **Gecikme duyarlılığı:** Bir gün geç işlem 2022 sonrasında CAGR'ı 6 puan düşürmüş, 2018–2021'de 14 puan artırmış. Yön dönemden döneme değişiyor; bu bir kural değil, zamanlama gürültüsü. Yine de sonuçların işlem zamanlamasına bu kadar duyarlı olması, tek dönemlik sonuçlara temkinli bakmak için bir neden.
 
 ## Çalıştırma (Windows)

@@ -467,6 +467,27 @@ python scripts/quant_forward.py alpaca-reconcile
 - **Kilitler ve sinyal kapısı:** Zamanlanmış görev hiçbir zaman emir göndermez. `ALPACA_PAPER=true` ve `ALPACA_AUTO_EXECUTE=false` değişmez. Hisselerde fail-closed güvenilirlik kapısını açmak için `.env` içinde `SIGNAL_RELIABILITY_GATE_ENABLED=true` kullanılabilir (varsayılan `false`); hisse yönlü sinyallerin %80 kabul kapısını `python scripts/run_signal_walkforward.py --cost-bps 10` (`data/reports/SIGNAL_WALKFORWARD_REPORT.md`) ile çevrimdışı doğrulayabilirsin.
 - **Hata payı:** 120 günlük bir Sharpe tahmininin hata payı ±1,4 civarındadır. Kapıyı geçmek kanıtın başlangıcıdır, garantisi değil.
 
+**Motor sağlaması (vectorbt).** Geçmiş test ve ileri sınav beklentisi turnuva motorundan gelir; sanal defter ise ayrı bir motordur (aylık dengeleme, %1 bant). İkisi de bağımsız bir kütüphaneyle kontrol edilir. Komut gerçek defterlere ve dondurulmuş koda dokunmaz; defteri geçici bir klasörde geçmişte yeniden oynatır:
+
+```bash
+pip install -r requirements-research.txt
+```
+
+```bash
+python scripts/crosscheck_engines.py --only equity
+```
+
+29 Kasım 2026 sonucu (2022-01 → 2026-11, 5 bps/yön, yıllık getiri %):
+
+| Strateji | Turnuva motoru | vectorbt (aynı ağırlıklar) | Sanal defter | vectorbt (defterin kararları) | Defter − turnuva |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| paa | 10,75 | 10,69 | 10,74 | 10,74 | −0,01 |
+| meta_a | 11,05 | 11,00 | 9,83 | 9,83 | **−1,22** |
+| v3_trp | 6,31 | 6,26 | 5,97 | 5,97 | −0,34 |
+
+- **Hesap hatası yok:** Turnuva motoru vectorbt'den en fazla 0,06 puan, sanal defter (aynı kararlarla) 0,00 puan sapıyor.
+- **meta_a için model farkı:** Hedef ağırlıkları 2022'den beri 208 kez ay ortasında değişiyor; defter bunları ancak ay başında uyguluyor. Sonuç olarak defter, turnuva motorunun beklentisinden yılda yaklaşık 1,2 puan geride; 120 günlük sınavda bu yaklaşık −0,6 puan eder. Bu, sınavın meta_a'ya karşı hafifçe zorlaştırılmış olduğu anlamına gelir. Sınav kuralları ve dondurulmuş ayarlar ortada değiştirilmez; meta_a'nın sonucu yorumlanırken bu fark hesaba katılmalı.
+
 ### 7.4 BIST stratejileri dolar bazında
 
 TL getirisi lira değer kaybını da içerir. 2022–2026'da USD/TRY yaklaşık 13,4'ten 50,6'ya çıktı (yıllık ~%31). Bu yüzden TL'de %50 kazandıran bir strateji dolar bazında çok daha az kazanmış olabilir.
