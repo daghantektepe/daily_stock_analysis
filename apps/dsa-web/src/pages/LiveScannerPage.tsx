@@ -54,7 +54,7 @@ const fmtPrice = (value?: number | null): string => {
 const STAGE1_STATUS: Record<string, { label: string; variant: 'success' | 'danger' | 'default' | 'warning' | 'info' }> = {
   not_started: { label: 'Başlamadı', variant: 'default' },
   collecting: { label: 'Ölçülüyor', variant: 'info' },
-  no_fills: { label: 'Süre doldu, dolum yok', variant: 'warning' },
+  waiting_fills: { label: 'Süre doldu, dolum bekleniyor', variant: 'warning' },
   fail_cost: { label: 'Maliyet sınırı aşıldı', variant: 'danger' },
   pass: { label: 'Geçti · karar sizde', variant: 'success' },
 };
@@ -76,7 +76,7 @@ const ProofGatesCard: React.FC<{ gates: ScannerProofGates }> = ({ gates }) => {
             <Badge variant={stage1Meta.variant} size="sm">{stage1Meta.label}</Badge>
           </div>
           <p className="mt-1 font-mono text-[11px] text-secondary-text" data-testid="scanner-stage1-progress">
-            {stage1?.days_running ?? 0}/{stage1?.min_days ?? 60} gün · {stage1?.fills ?? 0} dolum · maliyet{' '}
+            {stage1?.days_running ?? 0}/{stage1?.min_days ?? 60} gün · {stage1?.fills ?? 0}/{stage1?.min_fills ?? 10} dolum · maliyet{' '}
             {stage1?.avg_cost_bps === null || stage1?.avg_cost_bps === undefined ? '—' : `${stage1.avg_cost_bps.toFixed(1)} bps`} /
             sınır {stage1?.max_cost_bps ?? 15} bps
           </p>

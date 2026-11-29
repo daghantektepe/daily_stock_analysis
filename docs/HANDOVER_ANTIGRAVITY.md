@@ -249,7 +249,7 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 - `api.binance.com` engelliyse yedek adres yoktu.
 
 **Taşınan parçalar** (`feat/cli-mcp-quant-tournament`):
-- **Kanıt kapıları paneli:** `src/services/scanner_proof_gates.py`, `/scanner` sayfasında "Gerçek paraya giden kapılar" bölümü. Yalnızca JSON okur. Üç kapıyı gösterir: tarayıcının Aşama 1 kapısı (60 gün, maliyet ≤ 15 bps; taslakta yoktu), dondurulmuş stratejilerin 120 günlük ilerlemesi (kayıt dosyası + sanal defter) ve walk-forward sonuç dosyaları. `GET /api/v1/scanner/terminal` yanıtına `proof_gates` alanı eklendi.
+- **Kanıt kapıları paneli:** `src/services/scanner_proof_gates.py`, `/scanner` sayfasında "Gerçek paraya giden kapılar" bölümü. Yalnızca JSON okur. Üç kapıyı gösterir: tarayıcının Aşama 1 kapısı (60 gün ve en az 10 dolum, maliyet ≤ 15 bps; taslakta yoktu), dondurulmuş stratejilerin 120 günlük ilerlemesi (kayıt dosyası + sanal defter) ve walk-forward sonuç dosyaları. `GET /api/v1/scanner/terminal` yanıtına `proof_gates` alanı eklendi.
 - **Elenme nedenleri özeti** (varlık tablosu altında), komut paletinde `/scanner` girişi, üst barda sayfa başlığı (zh/en/tr).
 
 **Taşınmayanlar ve nedeni:**

@@ -34,7 +34,7 @@ Her turda (varsayılan 60 saniye) şu adımlar çalışır:
 
 Sanal defter, günlük kripto trend defteriyle (`scripts/crypto_trend.py`) aynı kural fonksiyonunu kullanır. Tarayıcının farkı uygulama tarafındadır: canlı fiyat, gerçek alış-satış farkı, komisyon ve kayıt.
 
-**Dürüst beklenti:** Bu kural sık işlem yapmaz; yılda birkaç kez pozisyon değiştirir. Uzun düşüşlerde nakitte bekler, yalnızca güçlü kripto yükselişlerinde kazandırır. 28 Kasım 2026 itibarıyla BTC ve ETH tüm ortalamaların altında; kural %100 nakitte.
+**Dürüst beklenti:** Ağırlık %20'lik adımlarla değişir. 2018–2025 geçmişinde BTC ve ETH'de toplam yılda 70–131 kez küçük ayarlama yapılmış; 60 günlük bir dönemde ortanca 14 işlem. Uzun düşüşlerde nakitte bekler, yalnızca güçlü kripto yükselişlerinde kazandırır; yatay piyasada ortalamaların etrafında gidip gelerek maliyet öder. 28 Kasım 2026 itibarıyla BTC ve ETH tüm ortalamaların altında; kural %100 nakitte.
 
 ## Çalıştırma (Windows)
 
@@ -77,7 +77,7 @@ Hedef, kendi kendine işlem yapan bir program. Bu hedefe ancak aşağıdaki kap�
 
 | Aşama | Durum | Geçiş koşulu |
 | :--- | :--- | :--- |
-| **1. Canlı fiyatla sanal işlem** (bu sürüm) | ✅ Hazır | En az 60 gün kesintisiz çalışma. Gerçek ortalama fiyat farkı + komisyon, geçmiş testin varsaydığı %0,15'i aşmamalı. Sanal sonuç, geçmiş testin aynı süreli dağılımının %5 diliminin altına düşmemeli. |
+| **1. Canlı fiyatla sanal işlem** (bu sürüm) | ✅ Hazır | En az 60 gün kesintisiz çalışma **ve** en az 10 sanal dolum (kural nakitte beklerse süre uzar; geçmişte 60 günlük dönemlerin %71'inde 10 dolum oluşmuş). Gerçek ortalama fiyat farkı + komisyon, geçmiş testin varsaydığı %0,15'i aşmamalı; maliyet kararı 10 dolum birikmeden verilmez. Sanal sonuç, geçmiş testin aynı süreli dağılımının %5 diliminin altına düşmemeli. |
 | **2. Binance Testnet aynası** | ⏳ Yapılmadı | Aşama 1 geçilmeli. Aynı kararlar Binance Testnet'e gerçek emir olarak gönderilir (`BINANCE_TESTNET=true`). Testnet dolumları sanal dolumlarla karşılaştırılır. |
 | **3. Küçük gerçek para** | ⏳ Yapılmadı | Aşama 2'de en az 30 testnet dolumu birikmeli. Gerekenler: para çekme izni kapalı, IP kısıtlı ayrı bir API anahtarı; sabit sermaye tavanı (ör. 500 USDT); günlük kayıp sınırı; `BINANCE_LIVE_TRADING_CONFIRMED=true`. Kararı kullanıcı verir. |
 | **4. Ölçekleme** | — | En az 6 ay gerçek sonuç ve geçmiş testle tutarlılık. |

@@ -57,10 +57,11 @@ export interface ScannerObservationStats {
 export interface ScannerStage1Gate {
   days_running: number;
   min_days: number;
+  min_fills: number;
   fills: number;
   avg_cost_bps?: number | null;
   max_cost_bps: number;
-  status: 'not_started' | 'collecting' | 'no_fills' | 'fail_cost' | 'pass' | string;
+  status: 'not_started' | 'collecting' | 'waiting_fills' | 'fail_cost' | 'pass' | string;
 }
 
 export interface ScannerForwardProgress {

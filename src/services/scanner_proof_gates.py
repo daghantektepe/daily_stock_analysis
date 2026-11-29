@@ -17,6 +17,8 @@ from typing import Any, Dict, List, Optional
 logger = logging.getLogger(__name__)
 
 STAGE1_MIN_DAYS = 60
+# 2018-2025 history of the BTC+ETH trend rule: median 14 weight changes per 60 days, >=10 in 71% of windows.
+STAGE1_MIN_FILLS = 10
 STAGE1_MAX_COST_BPS = 15.0
 FORWARD_REGISTRY_PATH = Path("data") / "strategy_paper" / "forward_validation.json"
 WALKFORWARD_DIR = Path("data") / "quant_cache"
@@ -34,27 +36,28 @@ def _read_json(path: Path) -> Optional[Dict[str, Any]]:
 
 
 def scanner_stage1_gate(state: Optional[Dict[str, Any]], fee_bps: float, now: Optional[datetime] = None) -> Dict[str, Any]:
-    """Stage 1 of docs/live-scanner.md: 60 days live, realized spread + fee within the backtest cost."""
+    """Stage 1 of docs/live-scanner.md: 60 days live AND enough fills, realized spread + fee within the backtest cost."""
     now = now or datetime.now(timezone.utc)
+    base = {"min_days": STAGE1_MIN_DAYS, "min_fills": STAGE1_MIN_FILLS, "max_cost_bps": STAGE1_MAX_COST_BPS}
     if not state or not state.get("created_at"):
-        return {"days_running": 0, "min_days": STAGE1_MIN_DAYS, "fills": 0, "avg_cost_bps": None,
-                "max_cost_bps": STAGE1_MAX_COST_BPS, "status": "not_started"}
+        return {**base, "days_running": 0, "fills": 0, "avg_cost_bps": None, "status": "not_started"}
     created = datetime.fromisoformat(str(state["created_at"]))
     if created.tzinfo is None:
         created = created.replace(tzinfo=timezone.utc)
     days = max(0, (now - created).days)
     fills = [t for t in state.get("trades") or [] if t.get("slippage_bps") is not None]
     avg_cost = round(sum(float(t["slippage_bps"]) for t in fills) / len(fills) + fee_bps, 2) if fills else None
-    if avg_cost is not None and avg_cost > STAGE1_MAX_COST_BPS:
+    enough_fills = len(fills) >= STAGE1_MIN_FILLS
+    # The cost verdict waits for the minimum sample so one bad fill cannot fail the gate.
+    if enough_fills and avg_cost is not None and avg_cost > STAGE1_MAX_COST_BPS:
         status = "fail_cost"
     elif days < STAGE1_MIN_DAYS:
         status = "collecting"
-    elif not fills:
-        status = "no_fills"
+    elif not enough_fills:
+        status = "waiting_fills"
     else:
         status = "pass"
-    return {"days_running": days, "min_days": STAGE1_MIN_DAYS, "fills": len(fills), "avg_cost_bps": avg_cost,
-            "max_cost_bps": STAGE1_MAX_COST_BPS, "status": status}
+    return {**base, "days_running": days, "fills": len(fills), "avg_cost_bps": avg_cost, "status": status}
 
 
 def frozen_forward_progress(registry_path: Path = FORWARD_REGISTRY_PATH) -> List[Dict[str, Any]]:

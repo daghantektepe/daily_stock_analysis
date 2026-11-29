@@ -299,8 +299,18 @@ def test_proof_gates_are_read_only_and_report_progress(tmp_path: Path) -> None:
     state = {"created_at": "2026-11-28T00:00:00+00:00", "trades": [{"slippage_bps": 1.0}, {"slippage_bps": 3.0}]}
     gate = pg.scanner_stage1_gate(state, 10.0, now)
     assert (gate["days_running"], gate["fills"], gate["avg_cost_bps"], gate["status"]) == (3, 2, 12.0, "collecting")
-    assert pg.scanner_stage1_gate({**state, "trades": [{"slippage_bps": 9.0}]}, 10.0, now)["status"] == "fail_cost"
-    assert pg.scanner_stage1_gate({**state, "created_at": "2026-09-01T00:00:00+00:00"}, 10.0, now)["status"] == "pass"
+    assert gate["min_fills"] == 10
+    old_start = "2026-09-01T00:00:00+00:00"  # 91 days before ``now``
+    cheap = [{"slippage_bps": 2.0}] * 10
+    expensive = [{"slippage_bps": 9.0}] * 10
+    # One expensive fill is not a verdict: the cost check waits for the minimum sample.
+    assert pg.scanner_stage1_gate({**state, "trades": [{"slippage_bps": 9.0}]}, 10.0, now)["status"] == "collecting"
+    # 60 days elapsed while the rule sat in cash: the gate must not pass without fills.
+    assert pg.scanner_stage1_gate({"created_at": old_start, "trades": []}, 10.0, now)["status"] == "waiting_fills"
+    assert pg.scanner_stage1_gate({"created_at": old_start, "trades": cheap[:9]}, 10.0, now)["status"] == "waiting_fills"
+    assert pg.scanner_stage1_gate({**state, "trades": expensive}, 10.0, now)["status"] == "fail_cost"
+    assert pg.scanner_stage1_gate({**state, "trades": cheap}, 10.0, now)["status"] == "collecting"
+    assert pg.scanner_stage1_gate({"created_at": old_start, "trades": cheap}, 10.0, now)["status"] == "pass"
 
     reg = tmp_path / "forward_validation.json"
     reg.write_text(json.dumps({"strategies": {"paa": {"frozen_date": "2026-11-20", "fingerprint": {"sha256": "87e22a6b3559ff"}}}}))

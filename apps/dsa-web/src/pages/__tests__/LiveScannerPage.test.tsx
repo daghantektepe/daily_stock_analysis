@@ -97,7 +97,7 @@ describe('LiveScannerPage', () => {
         { ...BASE.rows[1], asset: 'BNB-USD', filters: ['geniş fiyat farkı 31.0 bps', 'düşük hacim (12M USDT)'] },
       ],
       proof_gates: {
-        scanner_stage1: { days_running: 3, min_days: 60, fills: 2, avg_cost_bps: 10.4, max_cost_bps: 15, status: 'collecting' },
+        scanner_stage1: { days_running: 3, min_days: 60, min_fills: 10, fills: 2, avg_cost_bps: 10.4, max_cost_bps: 15, status: 'collecting' },
         frozen_forward: [
           { strategy_key: 'paa', label: 'PAA', fingerprint: '87e22a6b3559', forward_days: 6, min_trading_days: 120, forward_return_pct: 0.3 },
         ],
@@ -109,7 +109,7 @@ describe('LiveScannerPage', () => {
     expect(summary).toHaveTextContent('geniş fiyat farkı ×2');
     expect(summary).toHaveTextContent('düşük hacim ×1');
     const gates = screen.getByTestId('scanner-proof-gates');
-    expect(screen.getByTestId('scanner-stage1-progress')).toHaveTextContent('3/60 gün · 2 dolum · maliyet 10.4 bps');
+    expect(screen.getByTestId('scanner-stage1-progress')).toHaveTextContent('3/60 gün · 2/10 dolum · maliyet 10.4 bps');
     expect(gates).toHaveTextContent('Ölçülüyor');
     expect(gates).toHaveTextContent('paa 6/120 gün');
     expect(gates).toHaveTextContent('87e22a6b3559');
