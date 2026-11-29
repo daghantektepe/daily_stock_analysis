@@ -32,9 +32,38 @@ Her turda (varsayılan 60 saniye) şu adımlar çalışır:
 | **Trend topluluğu** (`crypto_trend_strategy.current_targets`): Bir coin'deki pay, son tamamlanmış günlük kapanışın 50/100/150/200/250 günlük ortalamalardan kaçının üstünde olduğuna eşittir. | **Doğrulanmış, işlem yapar.** Yalnızca `CRYPTO_TREND_ASSETS` (varsayılan BTC, ETH). | Turnuva, örneklem dışı 2022+: `CRYPTO_5SMA_ENSEMBLE` CAGR %+17,8, BIL üstü Sharpe 0,31, en büyük düşüş −%30,6. `CRYPTO_BTC_200SMA` %+24,8, 0,46, −%32,2. |
 | **Saatlik kırılım + hacim:** Son saatlik mum önceki 24 mumun zirvesini, 2 katı hacimle aşar. | **Gözlem, işlem yapmaz.** | Kanıt yok. Her sinyal kaydedilir ve 24 saat sonraki getirisi ölçülür. 30 sonuç birikmeden işlem kuralı olarak değerlendirilmez. |
 
+Turnuvadaki %+17,8, günlük yeniden dengelenen hedef ağırlık modelinden gelir. Tarayıcı ve sanal defter dengeleme yapmayan dilim modelini kullanır; aynı dönemde bu model CAGR %+16,7, Sharpe 0,65, en büyük düşüş −%30,5 verir (aşağıdaki motor sağlaması).
+
 Sanal defter, günlük kripto trend defteriyle (`scripts/crypto_trend.py`) aynı kural fonksiyonunu kullanır. Tarayıcının farkı uygulama tarafındadır: canlı fiyat, gerçek alış-satış farkı, komisyon ve kayıt.
 
 **Dürüst beklenti:** Ağırlık %20'lik adımlarla değişir. 2018–2025 geçmişinde BTC ve ETH'de toplam yılda 70–131 kez küçük ayarlama yapılmış; 60 günlük bir dönemde ortanca 14 işlem. Uzun düşüşlerde nakitte bekler, yalnızca güçlü kripto yükselişlerinde kazandırır; yatay piyasada ortalamaların etrafında gidip gelerek maliyet öder. 28 Kasım 2026 itibarıyla BTC ve ETH tüm ortalamaların altında; kural %100 nakitte.
+
+## Motor sağlaması (bağımsız kütüphane ile)
+
+Yukarıdaki sonuçlar projenin kendi yazdığı iki motordan gelir. Motorda bir hata (geleceğe bakma, eksik maliyet) her iki sonucu da sessizce şişirebilir. Bu yüzden aynı kural bağımsız bir kütüphanede (vectorbt) yeniden kurulup karşılaştırılır:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-research.txt
+```
+```powershell
+.venv\Scripts\python.exe scripts\crosscheck_crypto_trend.py
+```
+
+Komut `data/quant_cache/engine_crosscheck_crypto.md` ve `.json` yazar. Karşılaştırmalardan biri sınırı aşarsa çıkış kodu 1 olur. `--start` ve `--end` ile dönem seçilir. `requirements-research.txt` yalnızca araştırma içindir; uygulama, Docker ve CI bu paketleri kurmaz.
+
+**29 Kasım 2026 sonucu** (maliyet %0,15/yön):
+
+| Motor | 2022-01 → 2026-11 CAGR | Sharpe | En büyük düşüş | 2018–2021 CAGR |
+| :--- | ---: | ---: | ---: | ---: |
+| Dilim motoru (tarayıcı / sanal defter) | %16,74 | 0,651 | −%30,5 | %84,5 |
+| vectorbt, aynı dilimler | %16,74 | 0,651 | −%30,5 | %84,5 |
+| Turnuva motoru | %17,71 | 0,67 | −%30,6 | %65,0 |
+| vectorbt, günlük dengeleme (kayma maliyeti dahil) | %17,59 | 0,671 | −%30,6 | %65,0 |
+| vectorbt, dilimler, işlem 1 gün gecikmeli | %10,79 | 0,484 | −%33,2 | %98,4 |
+
+- **Dilim motoru doğru:** vectorbt ile birebir aynı (aynı 554 işlem).
+- **Turnuva motoru yaklaşık doğru:** Yalnızca sinyal değişiminde maliyet keser; günlük dengelemenin maliyetini saymaz. Etkisi küçük: yılda 0,12 puan iyimserlik.
+- **Gecikme duyarlılığı:** Bir gün geç işlem 2022 sonrasında CAGR'ı 6 puan düşürmüş, 2018–2021'de 14 puan artırmış. Yön dönemden döneme değişiyor; bu bir kural değil, zamanlama gürültüsü. Yine de sonuçların işlem zamanlamasına bu kadar duyarlı olması, tek dönemlik sonuçlara temkinli bakmak için bir neden.
 
 ## Çalıştırma (Windows)
 

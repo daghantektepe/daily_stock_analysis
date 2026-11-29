@@ -258,3 +258,10 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 
 **Kural:** Bundan sonra aynı özelliğe başlamadan önce bu notu ve `ANTIGRAVITY_PLAN.md`'deki durum tablosunu okuyun. Tarayıcıyla ilgili iş `src/services/live_scanner*.py`, `scanner_proof_gates.py`, `api/v1/endpoints/scanner.py` ve `LiveScannerPage.tsx` üzerinden yürür.
 
+
+### 2026-11-29 — Claude: Aşama 1 dolum şartı ve motor sağlaması (vectorbt)
+
+- **Aşama 1 kapısı** artık 60 gün **ve** en az 10 sanal dolum ister; maliyet kararı 10 dolumdan önce verilmez (`src/services/scanner_proof_gates.py`). Eşik ölçümden geldi: 2018–2025'te BTC+ETH kuralı 60 günde ortanca 14 ağırlık değişikliği yapmış. Belgelerdeki "yılda birkaç kez işlem" ifadesi yanlıştı, düzeltildi (yılda 70–131 küçük ayarlama).
+- **Motor sağlaması:** `scripts/crosscheck_crypto_trend.py` aynı 5-SMA kuralını vectorbt ile bağımsız olarak kurar ve iki iç motorla karşılaştırır. Sonuçlar ve yorum `docs/live-scanner.md` "Motor sağlaması" bölümünde. Özet: dilim motoru vectorbt ile birebir aynı; turnuva motoru günlük dengeleme maliyetini saymadığı için yılda 0,12 puan iyimser. Kod hatası bulunmadı.
+- **Bağımlılık:** `requirements-research.txt` (`vectorbt==0.27.2`, `numba==0.61.2`). numba 0.68 ile vectorbt 0.27.2 derlenmiyor, bu yüzden sabitlendi. Ana `requirements.txt`'ye eklenmedi; CI'da vectorbt gerektiren iki test atlanır (`tests/test_engine_crosscheck.py`).
+- **Öneri:** Aynı sağlamayı dondurulmuş hisse stratejileri (paa, meta_a, v3_trp) için de yapmak. Dondurulmuş koda dokunulmaz; yalnızca ağırlık matrisleri vectorbt'de yeniden çalıştırılır.
