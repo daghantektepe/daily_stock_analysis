@@ -1,6 +1,6 @@
 # Antigravity Devir Notu — Program Durumu ve Yapılacaklar
 
-**Tarih:** 23 Kasım 2026 · **Hazırlayan:** Claude (bulut oturumu)
+**İlk sürüm:** 23 Kasım 2026 · **Son güncelleme:** 29 Kasım 2026 · **Hazırlayan:** Claude (bulut oturumu)
 **Dal:** `feat/cli-mcp-quant-tournament`
 **Kurulum:** Kullanıcı `E:\daily_stock_analysis` üzerinde Windows PowerShell 5.1 kullanıyor.
 
@@ -10,12 +10,32 @@ Bu not `docs/CLAUDE_HANDOVER.md`'nin devamıdır. O dosyanın 3. bölümü, v1.0
 
 ---
 
+## 0. Önce bunu oku (29 Kasım 2026 durumu)
+
+**Son commit'ler** (`feat/cli-mcp-quant-tournament`):
+
+| Commit | İçerik |
+| :--- | :--- |
+| `65b9a1b` | Canlı kural tarayıcı + `/scanner` web terminali (Faz 5, aşama 1) |
+| `459f078` | Antigravity'nin taslağından kanıt kapıları paneli, elenme özeti, komut paleti |
+| `2a45d15` | Aşama 1 kapısı: 60 gün **ve** en az 10 dolum |
+| `0df7f59` | Kripto motor sağlaması (vectorbt) |
+| `cef0756` | Dondurulmuş hisse stratejileri ve sanal defter için motor sağlaması |
+
+**Bilinmesi gerekenler:**
+1. **Aynı işi iki kez yapmayın.** 28–29 Kasım'da Antigravity ile Claude canlı tarayıcıyı aynı anda yazdı. Antigravity'nin taslağı `antigravity-scanner-wip` dalında duruyor ve birleştirilmeyecek (gerekçe §7, 2026-11-29 kaydı). Yeni bir işe başlamadan önce bu notu ve `ANTIGRAVITY_PLAN.md` §9 ilerleme tablosunu okuyun.
+2. **Motorlar doğrulandı, kâr kanıtlanmadı.** `scripts/crosscheck_engines.py` ile turnuva motoru, kripto dilim motoru ve hisse sanal defteri bağımsız bir kütüphaneyle (vectorbt) karşılaştırıldı; hesap hatası yok. Bu yalnızca hesapların doğru olduğunu gösterir, stratejilerin kazandıracağını göstermez.
+3. **meta_a ileri sınavı için yorum notu:** Sanal defter aylık dengelediği için ay içindeki 208 ağırlık değişikliğini geç uyguluyor. Defter, sınavın beklentisinin yılda ~1,2 puan (120 günde ~0,6 puan) gerisinde kalıyor. Sınav kuralları **değiştirilmeyecek**; 14 Mayıs 2027 değerlendirmesinde bu fark yazılı olarak hesaba katılacak.
+4. **Belge düzeltmesi:** Kripto trend kuralı "yılda birkaç kez" değil, BTC+ETH toplamında yılda 70–131 küçük ayarlama yapıyor. Tarayıcının çalıştırdığı modelin 2022+ sonucu %16,7; turnuvadaki %17,8 günlük dengeleme modelinden geliyor.
+5. **Sıradaki işler:** G5.1 (tarayıcıyı Windows'ta sürekli çalıştırma) → G5.2 (60 gün + 10 dolum ölçümü) → G3.2 kontrol noktaları (21 Ara, 6 Oca, 19 Şub, 2 Nis). G5.3 (Testnet) yalnızca G5.2 geçilince ve kullanıcı onayıyla.
+
 ## 1. Tek cümlelik durum
 
-Program çalışıyor ve risk yönetimi tarafında güvenilir. Gerçek parayla kazanç sağladığına dair **henüz kanıt yok**:
+Program çalışıyor, risk yönetimi tarafında güvenilir ve backtest hesapları bağımsız olarak doğrulandı. Gerçek parayla kazanç sağladığına dair **henüz kanıt yok**:
 - strateji sonuçları geçmiş testten geliyor;
-- canlı sanal sınav 0/120 günde, en erken **14 Mayıs 2027**'de biter;
-- yapay zekâ ile üretilen hisse al/sat sinyallerinin isabeti hiç ölçülmedi.
+- hisse tarafındaki canlı sanal sınav 20 Kasım 2026'da başladı, en erken **14 Mayıs 2027**'de biter;
+- kripto canlı tarayıcının Aşama 1 kapısı (60 gün + 10 sanal dolum) 28 Kasım 2026'da başladı; kural şu an %100 nakitte;
+- yapay zekâ hisse al/sat sinyallerinin isabeti ölçülüyor ama örneklem henüz 30'un altında.
 
 ## 2. Program bugün ne öneriyor? (23 Kasım 2026, gerçek veri)
 
@@ -74,11 +94,11 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 
 ## 4. Doğrulanmış teknik durum
 
-- **Testler:**
-  - Backend: `pytest -m "not network"` → 6074 geçti, 3 kaldı. Üçü de ortama bağlı:
-    - `test_report_schema` içindeki 2 test `.env` dil ayarına bağlı;
-    - `test_intelligence_service` paralel çalışmada kararsız.
-  - Frontend: 110 dosya, 1127 test geçti; ESLint ve build temiz.
+- **Testler (29 Kasım 2026):**
+  - Backend: `pytest -m "not network"` → 6145 geçti. `test_intelligence_service.py::test_fetch_enabled_sources_is_fail_open` `-n 4` paralel koşuda ara sıra kalıyor, tek başına geçiyor.
+  - Frontend: 113 dosya, 1135 test geçti; ESLint ve build temiz.
+  - `tests/test_engine_crosscheck.py`: vectorbt gerektiren 3 test CI'da atlanır (vectorbt yalnızca `requirements-research.txt`'de).
+- **Motor sağlaması:** `.venv\Scripts\python.exe scripts\crosscheck_engines.py` (önce `pip install -r requirements-research.txt`). Backtest motoruna, sanal deftere ya da kripto kuralına dokunan her değişiklikten sonra çalıştırılmalı; çıkış kodu 0 olmalı.
 - **Dondurulmuş parmak izleri** (değişmemeli; `tests/test_strategy_research_v4.py` her çalıştırmada kontrol eder):
   - `paa` `87e22a6b3559`
   - `meta_a` `37a7ab36a0d9`
@@ -156,6 +176,8 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
    - `python -m pytest -m "not network"`
    - `cd apps/dsa-web`, ardından `npm run lint` ve `npm run build`
    - `python scripts/check_ai_assets.py` (AI yönetim dosyaları değişirse)
+   - `python scripts/crosscheck_engines.py` (backtest motoru, sanal defter ya da kripto trend kodu değişirse)
+6. Sınav ortasında kural değiştirilmez: ileri sınavın kapıları, beklenti hesabı ve dondurulmuş defter ayarları (aylık dengeleme, %1 bant, 5 bps) sınav bitene kadar sabit kalır. Bulunan model farkları (ör. meta_a) değiştirilmez, belgelenir.
 
 ---
 

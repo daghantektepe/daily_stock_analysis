@@ -223,8 +223,13 @@ Yasaklar:
 | G3.1 Kayma ölçümü (aylık) | ⏳ | — | Kullanıcı kararıyla ertelendi (`ALPACA_PAPER=true`, `ALPACA_AUTO_EXECUTE=false` kilitli) |
 | G3.2 Kontrol noktaları | ⏳ | `bd16ade` | `1/120` gün (`2026-11-24`) kayda geçti; ara noktalar: 21 Ara, 6 Oca, 19 Şub, 2 Nis |
 | G3.4 Kapı kararı | ⏳ | — | 14 Mayıs 2027 |
+| G5.0 Canlı kural tarayıcı (aşama 1) | ✅ | `65b9a1b` | Claude; `docs/live-scanner.md` |
+| G5.0b Kanıt kapıları paneli | ✅ | `459f078` | Antigravity taslağından taşındı; taslak `antigravity-scanner-wip` dalında, birleştirilmeyecek |
+| G5.0c Aşama 1 dolum şartı | ✅ | `2a45d15` | 60 gün **ve** en az 10 sanal dolum; maliyet kararı 10 dolumdan sonra |
 | G5.1 Tarayıcıyı Windows'ta sürekli çalıştır | ⏳ | — | `start.ps1 -WithScanner` |
 | G5.2 60 günlük tarayıcı ölçümü | ⏳ | — | 28 Kasım 2026'da başladı (kural şu an %100 nakitte) |
+| G6.1 Kripto motor sağlaması (vectorbt) | ✅ | `0df7f59` | Dilim motoru birebir; turnuva motoru yılda 0,14 puan iyimser |
+| G6.2 Hisse motor sağlaması (vectorbt) | ✅ | `cef0756` | paa/meta_a/v3_trp motorları ≤ 0,06 puan; meta_a defteri beklentinin yılda ~1,2 puan gerisinde (yorum notu, kural değişmez) |
 | G5.3 Binance Testnet aynası | ⏳ | — | G5.2'ye ve kullanıcı onayına bağlı |
 | G4.1 Araştırma v5 (Min-Corr vs 1/vol kontrol) | ✅ | `eb8180e` | `research_v5.py` + `research_v5_lab.py` (N=32): her iki aday 5/5 kapı geçti ancak 5/25 bps Sharpe farkı `+0.00/-0.04 < +0.05` olduğundan elendi; `v3_trp` korundu |
 
@@ -232,8 +237,9 @@ Yasaklar:
 
 ## Ek: Antigravity'ye verilecek başlangıç mesajı
 
-> `E:\daily_stock_analysis` reposunda `feat/cli-mcp-quant-tournament` dalındasın. Önce `docs/HANDOVER_ANTIGRAVITY.md`'yi, sonra `docs/ANTIGRAVITY_PLAN.md`'yi oku ve plana sırayla uy.
-> Faz 0 ile başla (kod değişikliği yok). Sonuçları handover notundaki ölçüm tablosuna yaz ve bana özetle. Sonra Faz 1 G1.1'e geç.
+> `E:\daily_stock_analysis` reposunda `feat/cli-mcp-quant-tournament` dalındasın. Önce `git pull` yap, sonra `docs/HANDOVER_ANTIGRAVITY.md`'yi (özellikle §0), ardından `docs/ANTIGRAVITY_PLAN.md`'yi oku.
+> Sıradaki iş Faz 5 G5.1: `scripts/windows/start.ps1`'e `-WithScanner` bayrağı. Başlamadan önce §9 ilerleme tablosunda işin yapılmamış olduğunu doğrula; yapılmışsa ya da Claude'un üzerinde çalıştığı görünüyorsa dur ve bana sor.
+> Backtest motoruna, sanal deftere ya da kripto kuralına dokunursan `scripts\crosscheck_engines.py`'yi çalıştır; çıkış kodu 0 olmalı.
 > Kurallar:
 > - Dondurulmuş strateji koduna dokunma.
 > - `ALPACA_PAPER=true` ve `ALPACA_AUTO_EXECUTE=false` asla değişmez.
