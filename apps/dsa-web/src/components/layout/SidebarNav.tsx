@@ -15,6 +15,7 @@ import {
   Search,
   Settings2,
   Sparkles,
+  Terminal,
   TrendingUp,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
@@ -61,6 +62,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness },
   { key: 'decision-signals', labelKey: 'layout.nav.decisionSignals', to: '/decision-signals', icon: Activity },
   { key: 'discover', labelKey: 'layout.nav.discover', to: '/discover', icon: Compass },
+  { key: 'terminal', labelKey: 'layout.nav.terminal', to: '/terminal', icon: Terminal },
   { key: 'paper-trading', labelKey: 'layout.nav.paperTrading', to: '/paper-trading', icon: TrendingUp },
   { key: 'backtest', labelKey: 'layout.nav.backtest', to: '/backtest', icon: BarChart3 },
   { key: 'alerts', labelKey: 'layout.nav.alerts', to: '/alerts', icon: Bell },

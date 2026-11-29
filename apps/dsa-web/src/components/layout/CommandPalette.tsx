@@ -12,6 +12,7 @@ import {
   Search,
   Settings2,
   Sparkles,
+  Terminal,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -35,6 +36,14 @@ type QuickActionItem = {
 };
 
 const QUICK_ROUTES: QuickActionItem[] = [
+  {
+    id: 'route-terminal',
+    label: 'Canlı Kural Tarayıcı & 6 Aşamalı Otonom Terminal',
+    description: '24/7 WebSocket kripto akışı, kural tabanlı FILTERED nedenleri, ATR boyutlandırma ve kanıt kapısı',
+    to: '/terminal',
+    keywords: 'terminal scanner websocket canlı tarama arbitraj filter sizer grok',
+    icon: Terminal,
+  },
   {
     id: 'route-discover',
     label: 'Fırsat Bulucu (ABD Yüksek Alfa + PEAD + Form 4 + BIST)',

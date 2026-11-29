@@ -48,6 +48,10 @@ vi.mock('./pages/DecisionSignalsPage', () => ({
   default: () => <div data-testid="decision-signals-page">Decision signals</div>,
 }));
 
+vi.mock('./pages/AutonomousTerminalPage', () => ({
+  default: () => <div data-testid="autonomous-terminal-page">Autonomous terminal</div>,
+}));
+
 vi.mock('./pages/BacktestPage', () => ({
   default: () => <div data-testid="backtest-page">Backtest</div>,
 }));
@@ -149,6 +153,16 @@ describe('App routing behavior', () => {
 
     expect(await screen.findByTestId('decision-signals-page')).toBeInTheDocument();
     expect(setCurrentRoute).toHaveBeenCalledWith('/decision-signals');
+    expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
+  });
+
+  it('routes /terminal to the autonomous terminal page after auth is ready', async () => {
+    window.history.pushState({}, '', '/terminal');
+
+    render(<App />);
+
+    expect(await screen.findByTestId('autonomous-terminal-page')).toBeInTheDocument();
+    expect(setCurrentRoute).toHaveBeenCalledWith('/terminal');
     expect(screen.queryByTestId('home-page')).not.toBeInTheDocument();
   });
 
