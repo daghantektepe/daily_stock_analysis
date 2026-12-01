@@ -67,7 +67,9 @@ Komut `data/quant_cache/engine_crosscheck_crypto.md` ve `.json` yazar. `--only` 
 
 ## Çalıştırma (Windows)
 
-Komutlar ayrı satırlarda ve `.venv` ile çalıştırılır.
+En kolayı: web'de **Otomasyon** (`/automation`) sayfasında "Canlı kripto tarayıcı" düğmesini **Otomatik: AÇIK** yapın. Tarayıcı, sunucu açık olduğu sürece arka planda çalışır; ayrı pencere gerekmez (`docs/turkey-personal-setup.md` §6.9).
+
+Elle çalıştırmak için komutlar ayrı satırlarda ve `.venv` ile çalıştırılır.
 
 ```powershell
 .venv\Scripts\python.exe scripts\live_scanner.py run

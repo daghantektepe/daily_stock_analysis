@@ -24,6 +24,9 @@ from anyio._backends import _asyncio
 
 T = TypeVar("T")
 
+# Apps built in tests must not start the automation supervisor (it launches real job processes).
+os.environ.setdefault("DSA_AUTOMATION_SUPERVISOR", "0")
+
 _original_call_soon_threadsafe = asyncio.BaseEventLoop.call_soon_threadsafe
 
 

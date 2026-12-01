@@ -24,6 +24,7 @@ const ChatPage = lazy(() => import('./pages/ChatPage'));
 const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
 const PaperTradingPage = lazy(() => import('./pages/PaperTradingPage'));
 const LiveScannerPage = lazy(() => import('./pages/LiveScannerPage'));
+const AutomationPage = lazy(() => import('./pages/AutomationPage'));
 const DecisionSignalsPage = lazy(() => import('./pages/DecisionSignalsPage'));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const TokenUsagePage = lazy(() => import('./pages/TokenUsagePage'));
@@ -92,6 +93,7 @@ const AppContent: React.FC = () => {
         <Route path="/portfolio" element={<PortfolioPage />} />
         <Route path="/paper-trading" element={<PaperTradingPage />} />
         <Route path="/scanner" element={<LiveScannerPage />} />
+        <Route path="/automation" element={<AutomationPage />} />
         <Route path="/decision-signals" element={<DecisionSignalsPage />} />
         <Route path="/discover" element={<AlphaDiscoveryPage />} />
         <Route path="/screening" element={<StockScreeningPage />} />

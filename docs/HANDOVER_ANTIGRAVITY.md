@@ -27,7 +27,8 @@ Bu not `docs/CLAUDE_HANDOVER.md`'nin devamıdır. O dosyanın 3. bölümü, v1.0
 2. **Motorlar doğrulandı, kâr kanıtlanmadı.** `scripts/crosscheck_engines.py` ile turnuva motoru, kripto dilim motoru ve hisse sanal defteri bağımsız bir kütüphaneyle (vectorbt) karşılaştırıldı; hesap hatası yok. Bu yalnızca hesapların doğru olduğunu gösterir, stratejilerin kazandıracağını göstermez.
 3. **meta_a ileri sınavı için yorum notu:** Sanal defter aylık dengelediği için ay içindeki 208 ağırlık değişikliğini geç uyguluyor. Defter, sınavın beklentisinin yılda ~1,2 puan (120 günde ~0,6 puan) gerisinde kalıyor. Sınav kuralları **değiştirilmeyecek**; 14 Mayıs 2027 değerlendirmesinde bu fark yazılı olarak hesaba katılacak.
 4. **Belge düzeltmesi:** Kripto trend kuralı "yılda birkaç kez" değil, BTC+ETH toplamında yılda 70–131 küçük ayarlama yapıyor. Tarayıcının çalıştırdığı modelin 2022+ sonucu %16,7; turnuvadaki %17,8 günlük dengeleme modelinden geliyor.
-5. **Sıradaki işler:** G5.1 (tarayıcıyı Windows'ta sürekli çalıştırma) → G5.2 (60 gün + 10 dolum ölçümü) → G3.2 kontrol noktaları (21 Ara, 6 Oca, 19 Şub, 2 Nis). G5.3 (Testnet) yalnızca G5.2 geçilince ve kullanıcı onayıyla.
+5. **Otomasyon Merkezi (1 Aralık 2026):** Kullanıcı betiklerle uğraşmak istemiyor. Tarayıcı, günlük sanal defter adımı ve motor sağlaması artık web'deki `/automation` sayfasından düğmeyle açılıyor ve sunucunun içinde çalışıyor (`src/services/automation_service.py`, `docs/turkey-personal-setup.md` §6.9). G5.1 bununla kapandı; `start.ps1 -WithScanner` yazılmayacak. Kullanıcıya yeni komut önerme: yeni periyodik işleri `JOBS` listesine ekle ve sayfada düğme olarak sun.
+6. **Sıradaki işler:** G5.2 (60 gün + 10 dolum ölçümü) → G3.2 kontrol noktaları (21 Ara, 6 Oca, 19 Şub, 2 Nis). G5.3 (Testnet) yalnızca G5.2 geçilince ve kullanıcı onayıyla.
 
 ## 1. Tek cümlelik durum
 

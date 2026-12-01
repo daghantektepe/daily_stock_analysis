@@ -226,7 +226,7 @@ Yasaklar:
 | G5.0 Canlı kural tarayıcı (aşama 1) | ✅ | `65b9a1b` | Claude; `docs/live-scanner.md` |
 | G5.0b Kanıt kapıları paneli | ✅ | `459f078` | Antigravity taslağından taşındı; taslak `antigravity-scanner-wip` dalında, birleştirilmeyecek |
 | G5.0c Aşama 1 dolum şartı | ✅ | `2a45d15` | 60 gün **ve** en az 10 sanal dolum; maliyet kararı 10 dolumdan sonra |
-| G5.1 Tarayıcıyı Windows'ta sürekli çalıştır | ⏳ | — | `start.ps1 -WithScanner` |
+| G5.1 Tarayıcıyı Windows'ta sürekli çalıştır | ✅ | (bu commit) | Claude; `-WithScanner` yerine Otomasyon Merkezi (`/automation`): tarayıcı sunucu içinde sürekli, açılışta başlatma düğmesi. **`start.ps1 -WithScanner` yazılmayacak.** |
 | G5.2 60 günlük tarayıcı ölçümü | ⏳ | — | 28 Kasım 2026'da başladı (kural şu an %100 nakitte) |
 | G6.1 Kripto motor sağlaması (vectorbt) | ✅ | `0df7f59` | Dilim motoru birebir; turnuva motoru yılda 0,14 puan iyimser |
 | G6.2 Hisse motor sağlaması (vectorbt) | ✅ | `cef0756` | paa/meta_a/v3_trp motorları ≤ 0,06 puan; meta_a defteri beklentinin yılda ~1,2 puan gerisinde (yorum notu, kural değişmez) |
@@ -238,7 +238,7 @@ Yasaklar:
 ## Ek: Antigravity'ye verilecek başlangıç mesajı
 
 > `E:\daily_stock_analysis` reposunda `feat/cli-mcp-quant-tournament` dalındasın. Önce `git pull` yap, sonra `docs/HANDOVER_ANTIGRAVITY.md`'yi (özellikle §0), ardından `docs/ANTIGRAVITY_PLAN.md`'yi oku.
-> Sıradaki iş Faz 5 G5.1: `scripts/windows/start.ps1`'e `-WithScanner` bayrağı. Başlamadan önce §9 ilerleme tablosunda işin yapılmamış olduğunu doğrula; yapılmışsa ya da Claude'un üzerinde çalıştığı görünüyorsa dur ve bana sor.
+> G5.1 Otomasyon Merkezi (`/automation`) ile tamamlandı; tarayıcı, günlük adım ve motor sağlaması oradan yönetiliyor. Sıradaki iş G5.2 ölçümü ve G3.2 kontrol noktaları; yeni bir işe başlamadan önce §9 ilerleme tablosunda işin yapılmamış olduğunu doğrula, şüphede dur ve bana sor. Arka planda iş çalıştıran yeni bir mekanizma ekleme; yeni periyodik işler `src/services/automation_service.py` içindeki `JOBS` listesine eklenir.
 > Backtest motoruna, sanal deftere ya da kripto kuralına dokunursan `scripts\crosscheck_engines.py`'yi çalıştır; çıkış kodu 0 olmalı.
 > Kurallar:
 > - Dondurulmuş strateji koduna dokunma.

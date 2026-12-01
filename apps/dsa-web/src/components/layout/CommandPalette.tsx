@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  Bot,
   Bell,
   BriefcaseBusiness,
   Compass,
@@ -36,6 +37,14 @@ type QuickActionItem = {
 };
 
 const QUICK_ROUTES: QuickActionItem[] = [
+  {
+    id: 'route-automation',
+    label: 'Otomasyon Merkezi',
+    description: 'Tarayıcı, günlük sanal defter adımı ve motor sağlamasını tek yerden aç/kapat ve çalıştır',
+    to: '/automation',
+    keywords: 'otomasyon automation görev job zamanlayıcı scheduler log başlat',
+    icon: Bot,
+  },
   {
     id: 'route-scanner',
     label: 'Canlı Kural Tarayıcı (Kripto, sanal)',

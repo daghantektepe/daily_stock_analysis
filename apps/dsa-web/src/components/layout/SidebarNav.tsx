@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bot,
   BriefcaseBusiness,
   Compass,
   Gauge,
@@ -57,6 +58,7 @@ const SIMPLE_NAV_ITEMS: NavItem[] = [
 const NAV_ITEMS: NavItem[] = [
   { key: 'simple', labelKey: 'layout.nav.simpleHome', to: '/simple', icon: Sparkles },
   { key: 'home', labelKey: 'layout.nav.home', to: '/', icon: Home, exact: true },
+  { key: 'automation', labelKey: 'layout.nav.automation', to: '/automation', icon: Bot },
   { key: 'chat', labelKey: 'layout.nav.chat', to: '/chat', icon: MessageSquareQuote, badge: 'completion' },
   { key: 'screening', labelKey: 'layout.nav.screening', to: '/screening', icon: Search },
   { key: 'portfolio', labelKey: 'layout.nav.portfolio', to: '/portfolio', icon: BriefcaseBusiness },

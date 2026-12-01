@@ -18,6 +18,7 @@ from api.v1.endpoints import (
     screening,
     analysis,
     auth,
+    automation,
     backtest,
     bridges,
     decision_signals,
@@ -136,6 +137,12 @@ router.include_router(
     scanner.router,
     prefix="/scanner",
     tags=["Live Scanner"]
+)
+
+router.include_router(
+    automation.router,
+    prefix="/automation",
+    tags=["Automation"]
 )
 
 router.include_router(

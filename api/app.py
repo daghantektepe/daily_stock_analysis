@@ -294,9 +294,19 @@ async def app_lifespan(app: FastAPI):
         runtime_scheduler=app.state.runtime_scheduler_service,
     )
     _schedule_stock_index_background_refresh(app, "startup")
+    from src.services.automation_service import AutomationService, supervisor_enabled
+
+    app.state.automation_service = AutomationService()
+    if supervisor_enabled():
+        app.state.automation_service.start()
     try:
         yield
     finally:
+        automation_service = getattr(app.state, "automation_service", None)
+        if automation_service is not None:
+            # Stops the supervisor and the scanner child process with the server.
+            automation_service.stop()
+            delattr(app.state, "automation_service")
         refresh_task = getattr(app.state, "stock_index_refresh_task", None)
         if refresh_task is not None and not refresh_task.done():
             refresh_task.cancel()

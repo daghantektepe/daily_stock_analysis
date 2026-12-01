@@ -316,6 +316,21 @@ Tarama veri çekemezse veya eşiği geçen aday bulamazsa sistem otomatik olarak
 | `The token '&&' is not a valid statement separator` | Windows PowerShell 5.1 `&&` desteklemez | Komutları ayrı satırlarda çalıştır (örn. önce `cd apps/dsa-web`, sonra `npm run build`) ya da PowerShell 7 (`pwsh`) kullan |
 | Abonelik limiti doldu | Claude Pro kullanım limiti | Zincir otomatik olarak Gemini → Codex → API'ye geçer; log'da `trying next fallback backend` görünür |
 
+## 6.9 Otomasyon Merkezi (tek yerden düğmeyle)
+
+Web arayüzünde menüdeki **Otomasyon** (`/automation`) sayfası, bu bölümdeki bakım işlerini tek yerde toplar. Her işin bir **Otomatik: AÇIK/KAPALI** düğmesi, zamanlanmış olanların ayrıca **Şimdi çalıştır** düğmesi ve **Logu göster** bağlantısı vardır. Seçimler `data/automation/state.json` dosyasına kaydedilir; sunucu her açıldığında kaldığı yerden sürer. Başlangıçta hepsi kapalıdır.
+
+| İş | Otomatikken | Çalıştırdığı komut |
+| :--- | :--- | :--- |
+| Canlı kripto tarayıcı | Sunucu açıkken sürekli; durursa 60 sn sonra yeniden başlar | `scripts/live_scanner.py run` |
+| Günlük sanal defter adımı | Her gün 00:30; o saatte bilgisayar kapalıysa açılınca. Başarısız olursa 1 saat sonra yeniden dener | `quant_paper.py step --refresh --notify`, `crypto_trend.py paper --notify`, `paper_trading_report.py --sync-bars --weekly-if-due` |
+| Motor sağlaması | Haftada bir (vectorbt kuruluysa) | `scripts/crosscheck_engines.py` |
+
+- **Windows düğmeleri:** "Bilgisayar açılınca başlat", `scripts\windows\start.ps1 -RegisterAtLogon` ile aynı işi yapar; artık sunucu, oturum açınca kendiliğinden başlar. Eski günlük Windows görevi (`DailyStockAnalysis-DailyPaperStep`) kayıtlıysa ve günlük adım burada da açıksa adım iki kez çalışabilir; sayfa bunu uyarır ve "Eski günlük Windows görevini kaldır" düğmesini gösterir.
+- **Loglar:** `data/automation/logs/<iş>.log` (son 3000 satır tutulur).
+- **Güvenlik:** Düğmeler yalnızca yukarıdaki sabit komutları çalıştırır; istekteki hiçbir metin komut satırına girmez. Hiçbir iş gerçek emir göndermez.
+- **Kapatma:** Sunucu kapanınca tarayıcı da durur. Sunucuyu otomasyon olmadan başlatmak için ortam değişkeni `DSA_AUTOMATION_SUPERVISOR=0`; bu durumda yalnızca "Şimdi çalıştır" kullanılabilir.
+
 ## 7. Gerçek parayla işlemden önce: ölç
 
 Bu sistem kazanç garantisi vermez. Bir sinyalin işe yarayıp yaramadığını ancak ölçerek öğrenirsin:
