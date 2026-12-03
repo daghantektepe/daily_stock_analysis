@@ -27,7 +27,7 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-EVDS_BASE_URL = "https://evds2.tcmb.gov.tr/service/evds"
+EVDS_BASE_URL = "https://evds3.tcmb.gov.tr/igmevdsms-dis"
 USD_TRY_SERIES = "TP.DK.USD.S.YTL"
 CPI_INDEX_SERIES = "TP.FG.J0"  # TÜFE Genel Endeks (2003=100)
 _DEFAULT_CACHE_PATH = Path("data/cache/evds_macro.json")
