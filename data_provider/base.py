@@ -2166,6 +2166,19 @@ class DataFetcherManager:
             logger.debug(f"[筹码分布] 功能已禁用，跳过 {stock_code}")
             return None
 
+        # Chip distribution (Eastmoney/Tushare CYQ) only exists for CN A-shares;
+        # skip non-CN markets so BIST/US/HK/JP/KR/TW symbols never hit Eastmoney push2.
+        if (
+            _is_tr_market(stock_code)
+            or _is_us_market(stock_code)
+            or _is_hk_market(stock_code)
+            or _is_jp_market(stock_code)
+            or _is_kr_market(stock_code)
+            or _is_tw_market(stock_code)
+        ):
+            logger.debug(f"[筹码分布] 非A股市场，跳过筹码分布查询: {stock_code}")
+            return None
+
         circuit_breaker = get_chip_circuit_breaker()
 
         candidate_fetchers = []
