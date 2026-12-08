@@ -11,18 +11,20 @@ A股自选股智能分析系统 - 搜索服务模块
 4. 搜索结果缓存和格式化
 """
 
+import html
 import logging
 import multiprocessing
 import re
 import threading
 import time
 from abc import ABC, abstractmethod
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import List, Dict, Any, Optional, Tuple
 from itertools import cycle
-from urllib.parse import parse_qsl, unquote, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urlparse
 import requests
 from newspaper import Article, Config
 from tenacity import (
@@ -433,36 +435,41 @@ class TavilySearchProvider(BaseSearchProvider):
         days: int = 7,
         topic: Optional[str] = None,
     ) -> SearchResponse:
-        """执行 Tavily 搜索"""
-        try:
-            from tavily import TavilyClient
-        except ImportError:
-            return SearchResponse(
-                query=query,
-                results=[],
-                provider=self.name,
-                success=False,
-                error_message="tavily-python 未安装，请运行: pip install tavily-python"
-            )
-        
-        try:
-            client = TavilyClient(api_key=api_key)
-            
-            # 执行搜索（优化：使用advanced深度、限制最近几天）
-            search_kwargs: Dict[str, Any] = {
-                "query": query,
-                "search_depth": "advanced",  # advanced 获取更多结果
-                "max_results": max_results,
-                "include_answer": False,
-                "include_raw_content": False,
-                "days": days,  # 搜索最近天数的内容
-            }
-            if topic is not None:
-                search_kwargs["topic"] = topic
+        """执行 Tavily 搜索（优先 SDK，未安装时自动回退直连 HTTPS API）"""
+        search_kwargs: Dict[str, Any] = {
+            "query": query,
+            "search_depth": "advanced",  # advanced 获取更多结果
+            "max_results": max_results,
+            "include_answer": False,
+            "include_raw_content": False,
+            "days": days,  # 搜索最近天数的内容
+        }
+        if topic is not None:
+            search_kwargs["topic"] = topic
 
-            response = client.search(
-                **search_kwargs,
-            )
+        try:
+            try:
+                from tavily import TavilyClient
+
+                client = TavilyClient(api_key=api_key)
+                response = client.search(**search_kwargs)
+            except ImportError:
+                http_resp = requests.post(
+                    "https://api.tavily.com/search",
+                    json={"api_key": api_key, **search_kwargs},
+                    headers={"Content-Type": "application/json"},
+                    timeout=15,
+                )
+                if http_resp.status_code != 200:
+                    err_detail = http_resp.text[:200] if hasattr(http_resp, "text") else f"HTTP {http_resp.status_code}"
+                    return SearchResponse(
+                        query=query,
+                        results=[],
+                        provider=self.name,
+                        success=False,
+                        error_message=f"Tavily HTTP {http_resp.status_code}: {err_detail}",
+                    )
+                response = http_resp.json()
             
             # 记录原始响应到日志
             logger.info(f"[Tavily] 搜索完成，query='{query}', 返回 {len(response.get('results', []))} 条结果")
@@ -2233,6 +2240,311 @@ class SearXNGSearchProvider(BaseSearchProvider):
         )
 
 
+class FreeNewsRssSearchProvider(BaseSearchProvider):
+    """
+    Zero-key, unlimited multi-source financial & web news search provider.
+
+    Combines Bing News RSS (direct canonical article URLs + rich snippets) and
+    Google News Search RSS (high-recall coverage across US, BIST/TR, CN/HK,
+    and global financial desks) with automatic locale selection and failover.
+    """
+
+    BING_NEWS_RSS_URL = "https://www.bing.com/news/search"
+    GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
+    REQUEST_TIMEOUT_SECONDS = 8
+    _USER_AGENT = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    )
+    _TAG_RE = re.compile(r"<[^>]+>")
+    _WS_RE = re.compile(r"\s+")
+    _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+    _TR_CHARS_RE = re.compile(r"[ğüşöçıİĞÜŞÖÇ]")
+    _TR_HINT_RE = re.compile(
+        r"(?:\.IS\b|\b(?:BIST|XU100|XU030|THYAO|ASELS|PGSUS|FROTO|TOASO|EREGL|BIMAS|TUPRS|AKBNK|GARAN|ISCTR|YKBNK|KCHOL|SAHOL|TCELL|SISE|ENKAI|MGROS|Borsa|hisse)\b)",
+        re.IGNORECASE | re.ASCII,
+    )
+    _NO_PROXY = {"http": None, "https": None}
+
+    def __init__(self, *, enabled: bool = True):
+        super().__init__([], "FreeNewsRSS")
+        self._enabled = bool(enabled)
+        self.is_unlimited = True
+
+    @property
+    def is_available(self) -> bool:
+        return self._enabled
+
+    def _do_search(self, query: str, api_key: str, max_results: int, days: int = 7) -> SearchResponse:
+        # FreeNewsRssSearchProvider overrides search() directly without API keys.
+        return SearchResponse(query=query, results=[], provider=self.name, success=False)
+
+    @classmethod
+    def _resolve_locale(cls, query: str) -> Tuple[str, str, str, str]:
+        """Return (gnews_hl, gnews_gl, gnews_ceid, bing_mkt)."""
+        if cls._CJK_RE.search(query or ""):
+            return "zh-CN", "CN", "CN:zh-Hans", "zh-CN"
+        if cls._TR_CHARS_RE.search(query or "") or cls._TR_HINT_RE.search(query or ""):
+            return "tr", "TR", "TR:tr", "tr-TR"
+        return "en-US", "US", "US:en", "en-US"
+
+    @staticmethod
+    def _parse_xml_bytes(content: bytes):
+        try:
+            from defusedxml.ElementTree import fromstring as _safe_fromstring
+        except ImportError:
+            from xml.etree.ElementTree import fromstring as _safe_fromstring
+        return _safe_fromstring(content)
+
+    @staticmethod
+    def _parse_pub_date(raw_value: Optional[str]) -> Optional[str]:
+        raw = (raw_value or "").strip()
+        if not raw:
+            return None
+        try:
+            dt = parsedate_to_datetime(raw)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone().date().isoformat()
+        except Exception:
+            try:
+                dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt.astimezone().date().isoformat()
+            except Exception:
+                return raw[:10] if len(raw) >= 10 else None
+
+    @staticmethod
+    def _unwrap_bing_url(raw_url: str) -> str:
+        raw = (raw_url or "").strip()
+        if not raw:
+            return ""
+        try:
+            parsed = urlparse(raw)
+            if "bing.com" in (parsed.netloc or "").lower() and "apiclick" in (parsed.path or "").lower():
+                params = dict(parse_qsl(parsed.query))
+                target = params.get("url", "").strip()
+                if target.startswith(("http://", "https://")):
+                    return target
+        except Exception:
+            pass
+        return raw
+
+    @classmethod
+    def _clean_text(cls, raw_text: Optional[str]) -> str:
+        if not raw_text:
+            return ""
+        text = html.unescape(raw_text)
+        text = cls._TAG_RE.sub(" ", text)
+        return cls._WS_RE.sub(" ", text).strip()
+
+    @staticmethod
+    def _extract_domain(url: str) -> str:
+        try:
+            domain = urlparse(url).netloc.lower().replace("www.", "")
+            return domain or "news"
+        except Exception:
+            return "news"
+
+    @staticmethod
+    def _find_child_text(item: Any, tag_name: str) -> str:
+        target = tag_name.lower()
+        for child in item:
+            if child.tag.split("}")[-1].lower() == target:
+                return (child.text or "").strip()
+        return ""
+
+    def _fetch_bing_news(self, query: str, max_results: int, bing_mkt: str) -> List[SearchResult]:
+        response = requests.get(
+            self.BING_NEWS_RSS_URL,
+            params={"q": query, "format": "rss", "mkt": bing_mkt},
+            headers={"User-Agent": self._USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+            timeout=self.REQUEST_TIMEOUT_SECONDS,
+        )
+        if response.status_code != 200:
+            return []
+        root = self._parse_xml_bytes(response.content)
+        out: List[SearchResult] = []
+        for item in root.findall(".//item"):
+            title = self._clean_text(self._find_child_text(item, "title"))
+            url = self._unwrap_bing_url(self._find_child_text(item, "link"))
+            if not title or not url:
+                continue
+            snippet = self._clean_text(self._find_child_text(item, "description"))[:500]
+            source = self._clean_text(self._find_child_text(item, "source")) or self._extract_domain(url)
+            pub_date = self._parse_pub_date(self._find_child_text(item, "pubDate"))
+            out.append(
+                SearchResult(
+                    title=title,
+                    snippet=snippet or title,
+                    url=url,
+                    source=source,
+                    published_date=pub_date,
+                )
+            )
+            if len(out) >= max(max_results, 10):
+                break
+        return out
+
+    def _fetch_google_news(
+        self,
+        query: str,
+        max_results: int,
+        days: int,
+        hl: str,
+        gl: str,
+        ceid: str,
+    ) -> List[SearchResult]:
+        q_with_window = query
+        if 1 <= days <= 30 and "when:" not in query.lower():
+            q_with_window = f"{query} when:{days}d"
+        response = requests.get(
+            self.GOOGLE_NEWS_RSS_URL,
+            params={"q": q_with_window, "hl": hl, "gl": gl, "ceid": ceid},
+            headers={"User-Agent": self._USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+            timeout=self.REQUEST_TIMEOUT_SECONDS,
+        )
+        if response.status_code != 200:
+            return []
+        root = self._parse_xml_bytes(response.content)
+        out: List[SearchResult] = []
+        for item in root.findall(".//item"):
+            raw_title = self._clean_text(self._find_child_text(item, "title"))
+            url = self._find_child_text(item, "link")
+            if not raw_title or not url:
+                continue
+            source = self._clean_text(self._find_child_text(item, "source"))
+            title = raw_title
+            if source and title.endswith(f" - {source}"):
+                title = title[: -len(f" - {source}")].strip()
+            pub_date = self._parse_pub_date(self._find_child_text(item, "pubDate"))
+            desc = self._clean_text(self._find_child_text(item, "description"))
+            if not desc or desc.startswith(title[:24]):
+                desc = f"{title} ({source})" if source else title
+            out.append(
+                SearchResult(
+                    title=title,
+                    snippet=desc[:500],
+                    url=url,
+                    source=source or "Google News",
+                    published_date=pub_date,
+                )
+            )
+            if len(out) >= max(max_results * 2, 12):
+                break
+        return out
+
+    @staticmethod
+    def _title_key(title: str) -> str:
+        return re.sub(r"[^a-z0-9\u3400-\u4dbf\u4e00-\u9fff]+", "", (title or "").lower())[:64]
+
+    @classmethod
+    def _prepare_rss_query(cls, query: str, hl: str) -> str:
+        """Normalize DSA search queries for Bing News & Google News RSS recall."""
+        cleaned = re.sub(r"\b([A-Za-z0-9]{2,10})\.IS\b", r"\1", query or "", flags=re.IGNORECASE)
+        if hl == "tr":
+            cleaned = re.sub(r"\bstock\s+latest\s+news\b", "hisse haber", cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r"\blatest\s+news\s+events\b", "haber", cleaned, flags=re.IGNORECASE)
+        else:
+            cleaned = re.sub(r"\blatest\s+news\s+events\b", "latest news", cleaned, flags=re.IGNORECASE)
+        return cls._WS_RE.sub(" ", cleaned).strip() or (query or "")
+
+    @staticmethod
+    def _is_within_window(published_date: Optional[str], days: int) -> bool:
+        if not published_date:
+            return False
+        try:
+            d = date.fromisoformat(published_date[:10])
+        except ValueError:
+            return False
+        today = datetime.now(timezone.utc).astimezone().date()
+        return (today - timedelta(days=max(1, days) + 1)) <= d <= (today + timedelta(days=1))
+
+    def search(self, query: str, max_results: int = 5, days: int = 7) -> SearchResponse:
+        """Search Bing News RSS + Google News RSS at zero cost with freshness-first merge."""
+        start_time = time.time()
+        hl, gl, ceid, bing_mkt = self._resolve_locale(query)
+        rss_query = self._prepare_rss_query(query, hl)
+        target_count = max(1, int(max_results))
+
+        bing_items: List[SearchResult] = []
+        gnews_items: List[SearchResult] = []
+        errors: List[str] = []
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_bing = pool.submit(self._fetch_bing_news, rss_query, target_count, bing_mkt)
+            f_gnews = pool.submit(self._fetch_google_news, rss_query, target_count, days, hl, gl, ceid)
+            try:
+                bing_items = f_bing.result()
+            except Exception as exc:
+                errors.append(f"BingRSS:{exc}")
+            try:
+                gnews_items = f_gnews.result()
+            except Exception as exc:
+                errors.append(f"GoogleRSS:{exc}")
+
+        # Interleave Bing (rich snippets & direct URLs) with Google News (high freshness/recall)
+        interleaved: List[SearchResult] = []
+        max_len = max(len(bing_items), len(gnews_items))
+        for idx in range(max_len):
+            if idx < len(bing_items):
+                interleaved.append(bing_items[idx])
+            if idx < len(gnews_items):
+                interleaved.append(gnews_items[idx])
+
+        fresh_items: List[SearchResult] = []
+        older_items: List[SearchResult] = []
+        seen_urls = set()
+        seen_titles = set()
+        for item in interleaved:
+            url_norm = item.url.split("?")[0].rstrip("/").lower() if "news.google.com" not in item.url else item.url
+            t_key = self._title_key(item.title)
+            if (url_norm and url_norm in seen_urls) or (t_key and t_key in seen_titles):
+                continue
+            if url_norm:
+                seen_urls.add(url_norm)
+            if t_key:
+                seen_titles.add(t_key)
+            if self._is_within_window(item.published_date, days):
+                fresh_items.append(item)
+            else:
+                older_items.append(item)
+
+        merged = (fresh_items + older_items)[:target_count]
+
+        elapsed = time.time() - start_time
+        if merged:
+            logger.info(
+                "[%s] 搜索 '%s' 成功 (bing=%s, gnews=%s -> %s 条), 耗时 %.2fs",
+                self.name,
+                query,
+                len(bing_items),
+                len(gnews_items),
+                len(merged),
+                elapsed,
+            )
+            return SearchResponse(
+                query=query,
+                results=merged,
+                provider=self.name,
+                success=True,
+                search_time=elapsed,
+            )
+
+        err_msg = "; ".join(errors) if errors else "No matching news items returned from free RSS feeds"
+        if errors:
+            logger.warning("[%s] 搜索 '%s' 失败: %s", self.name, query, err_msg)
+        return SearchResponse(
+            query=query,
+            results=[],
+            provider=self.name,
+            success=not errors,
+            error_message=err_msg if errors else None,
+            search_time=elapsed,
+        )
+
+
 class SearchService:
     """
     搜索服务
@@ -2403,6 +2715,8 @@ class SearchService:
         minimax_keys: Optional[List[str]] = None,
         searxng_base_urls: Optional[List[str]] = None,
         searxng_public_instances_enabled: bool = True,
+        free_rss_enabled: Optional[bool] = None,
+        free_search_first: bool = False,
         news_max_age_days: int = 3,
         news_strategy_profile: str = "short",
     ):
@@ -2418,9 +2732,17 @@ class SearchService:
             minimax_keys: MiniMax API Key 列表
             searxng_base_urls: SearXNG 实例地址列表（自建无配额兜底）
             searxng_public_instances_enabled: 未配置自建实例时，是否自动使用公共 SearXNG 实例
+            free_rss_enabled: 是否启用零成本 Bing+Google News RSS 搜索引擎
+            free_search_first: 是否优先使用免费无限搜索源，仅在不足时回退付费/限额 API
             news_max_age_days: 新闻最大时效（天）
             news_strategy_profile: 新闻窗口策略档位（ultra_short/short/medium/long）
         """
+        effective_free_rss = (
+            bool(searxng_public_instances_enabled)
+            if free_rss_enabled is None
+            else bool(free_rss_enabled)
+        )
+        self._free_search_first = bool(free_search_first)
         self._constructor_kwargs: Dict[str, Any] = {
             "bocha_keys": list(bocha_keys or []),
             "tavily_keys": list(tavily_keys or []),
@@ -2430,6 +2752,8 @@ class SearchService:
             "minimax_keys": list(minimax_keys or []),
             "searxng_base_urls": list(searxng_base_urls or []),
             "searxng_public_instances_enabled": bool(searxng_public_instances_enabled),
+            "free_rss_enabled": effective_free_rss,
+            "free_search_first": self._free_search_first,
             "news_max_age_days": int(news_max_age_days),
             "news_strategy_profile": news_strategy_profile,
         }
@@ -2452,47 +2776,85 @@ class SearchService:
         )
 
         # 初始化搜索引擎（按优先级排序）
-        # 1. Bocha 优先（中文搜索优化，AI摘要）
-        if bocha_keys:
-            self._providers.append(BochaSearchProvider(bocha_keys))
-            logger.info(f"已配置 Bocha 搜索，共 {len(bocha_keys)} 个 API Key")
-
-        # 2. Tavily（免费额度更多，每月 1000 次）
-        if tavily_keys:
-            self._providers.append(TavilySearchProvider(tavily_keys))
-            logger.info(f"已配置 Tavily 搜索，共 {len(tavily_keys)} 个 API Key")
-
-        # 3. Brave Search（隐私优先，全球覆盖）
-        if brave_keys:
-            self._providers.append(BraveSearchProvider(brave_keys))
-            logger.info(f"已配置 Brave 搜索，共 {len(brave_keys)} 个 API Key")
-
-        # 4. SerpAPI 作为备选（每月 100 次）
-        if serpapi_keys:
-            self._providers.append(SerpAPISearchProvider(serpapi_keys))
-            logger.info(f"已配置 SerpAPI 搜索，共 {len(serpapi_keys)} 个 API Key")
-
-        # 5. MiniMax（Coding Plan Web Search，结构化结果）
-        if minimax_keys:
-            self._providers.append(MiniMaxSearchProvider(minimax_keys))
-            logger.info(f"已配置 MiniMax 搜索，共 {len(minimax_keys)} 个 API Key")
-
-        # 6. SearXNG（自建实例优先；未配置时可自动发现公共实例）
+        free_rss_provider = (
+            FreeNewsRssSearchProvider(enabled=True) if effective_free_rss else None
+        )
         searxng_provider = SearXNGSearchProvider(
             searxng_base_urls,
             use_public_instances=bool(searxng_public_instances_enabled and not searxng_base_urls),
         )
-        if searxng_provider.is_available:
-            self._providers.append(searxng_provider)
-            if searxng_base_urls:
-                logger.info("已配置 SearXNG 搜索，共 %s 个自建实例", len(searxng_base_urls))
-            else:
-                logger.info("已启用 SearXNG 公共实例自动发现模式")
 
-        # 7. Anspire Search（实时智能搜索优化）
-        if anspire_keys:
-            self._providers.insert(0, AnspireSearchProvider(anspire_keys))
-            logger.info(f"已配置 Anspire Search 搜索，共 {len(anspire_keys)} 个 API Key")
+        if self._free_search_first:
+            if free_rss_provider is not None and free_rss_provider.is_available:
+                self._providers.append(free_rss_provider)
+                logger.info("已启用免费无限新闻搜索优先模式 (FreeNewsRSS: Bing + Google News RSS)")
+            if searxng_base_urls and searxng_provider.is_available:
+                self._providers.append(searxng_provider)
+                logger.info("已配置 SearXNG 搜索，共 %s 个自建实例", len(searxng_base_urls))
+            if tavily_keys:
+                self._providers.append(TavilySearchProvider(tavily_keys))
+                logger.info(f"已配置 Tavily 免费额度兜底搜索，共 {len(tavily_keys)} 个 API Key")
+            if anspire_keys:
+                self._providers.append(AnspireSearchProvider(anspire_keys))
+                logger.info(f"已配置 Anspire Search 兜底搜索，共 {len(anspire_keys)} 个 API Key")
+            if bocha_keys:
+                self._providers.append(BochaSearchProvider(bocha_keys))
+                logger.info(f"已配置 Bocha 兜底搜索，共 {len(bocha_keys)} 个 API Key")
+            if serpapi_keys:
+                self._providers.append(SerpAPISearchProvider(serpapi_keys))
+                logger.info(f"已配置 SerpAPI 兜底搜索，共 {len(serpapi_keys)} 个 API Key")
+            if minimax_keys:
+                self._providers.append(MiniMaxSearchProvider(minimax_keys))
+                logger.info(f"已配置 MiniMax 兜底搜索，共 {len(minimax_keys)} 个 API Key")
+            if not searxng_base_urls and searxng_provider.is_available:
+                self._providers.append(searxng_provider)
+                logger.info("已启用 SearXNG 公共实例兜底模式")
+            if brave_keys:
+                self._providers.append(BraveSearchProvider(brave_keys))
+                logger.info(f"已配置 Brave 搜索（末位兜底），共 {len(brave_keys)} 个 API Key")
+        else:
+            # 1. Bocha 优先（中文搜索优化，AI摘要）
+            if bocha_keys:
+                self._providers.append(BochaSearchProvider(bocha_keys))
+                logger.info(f"已配置 Bocha 搜索，共 {len(bocha_keys)} 个 API Key")
+
+            # 2. Tavily（免费额度更多，每月 1000 次）
+            if tavily_keys:
+                self._providers.append(TavilySearchProvider(tavily_keys))
+                logger.info(f"已配置 Tavily 搜索，共 {len(tavily_keys)} 个 API Key")
+
+            # 3. Brave Search（隐私优先，全球覆盖）
+            if brave_keys:
+                self._providers.append(BraveSearchProvider(brave_keys))
+                logger.info(f"已配置 Brave 搜索，共 {len(brave_keys)} 个 API Key")
+
+            # 4. SerpAPI 作为备选（每月 100 次）
+            if serpapi_keys:
+                self._providers.append(SerpAPISearchProvider(serpapi_keys))
+                logger.info(f"已配置 SerpAPI 搜索，共 {len(serpapi_keys)} 个 API Key")
+
+            # 5. MiniMax（Coding Plan Web Search，结构化结果）
+            if minimax_keys:
+                self._providers.append(MiniMaxSearchProvider(minimax_keys))
+                logger.info(f"已配置 MiniMax 搜索，共 {len(minimax_keys)} 个 API Key")
+
+            # 6. FreeNewsRSS（零 Key Bing + Google News RSS 免费补充）
+            if free_rss_provider is not None and free_rss_provider.is_available:
+                self._providers.append(free_rss_provider)
+                logger.info("已启用免费无限新闻搜索 (FreeNewsRSS: Bing + Google News RSS)")
+
+            # 7. SearXNG（自建实例优先；未配置时可自动发现公共实例）
+            if searxng_provider.is_available:
+                self._providers.append(searxng_provider)
+                if searxng_base_urls:
+                    logger.info("已配置 SearXNG 搜索，共 %s 个自建实例", len(searxng_base_urls))
+                else:
+                    logger.info("已启用 SearXNG 公共实例自动发现模式")
+
+            # 8. Anspire Search（实时智能搜索优化）
+            if anspire_keys:
+                self._providers.insert(0, AnspireSearchProvider(anspire_keys))
+                logger.info(f"已配置 Anspire Search 搜索，共 {len(anspire_keys)} 个 API Key")
             
         if not self._providers:
             logger.warning("未配置任何搜索能力，新闻搜索功能将不可用")
@@ -2826,6 +3188,7 @@ class SearchService:
         terms: List[str] = []
         upper = raw.upper()
         code_for_variants = upper
+        extra_non_us_term: Optional[str] = None
         if "." in upper:
             base, suffix = upper.rsplit(".", 1)
             if suffix == "HK" and base.isdigit() and 1 <= len(base) <= 5:
@@ -2834,6 +3197,8 @@ class SearchService:
                 code_for_variants = base
             elif suffix == "US" and re.fullmatch(r"[A-Z]{1,5}", base):
                 code_for_variants = base
+            elif suffix == "IS" and re.fullmatch(r"[A-Z0-9]{2,10}", base):
+                extra_non_us_term = base
 
         is_us_ticker = bool(cls._US_STOCK_RE.match(code_for_variants))
         if not is_us_ticker:
@@ -2841,6 +3206,8 @@ class SearchService:
             cls._append_unique(terms, upper)
             if code_for_variants != upper:
                 cls._append_unique(terms, code_for_variants)
+            if extra_non_us_term:
+                cls._append_unique(terms, extra_non_us_term)
 
         lower = code_for_variants.lower()
         hk_digits = ""
@@ -4523,83 +4890,95 @@ class SearchService:
             provider_max_results,
         )
         
-        # 轮流使用不同的搜索引擎
+        # 优先零成本免费搜索引擎（free_search_first 时避免轮询消耗付费/限额 Key）
         provider_index = 0
-        
+
         for dim in search_dimensions:
             if search_count >= max_searches:
                 break
-            
-            # 选择搜索引擎（轮流使用）
+
             available_providers = [p for p in self._providers if p.is_available]
             if not available_providers:
                 break
-            
-            provider = available_providers[provider_index % len(available_providers)]
-            provider_index += 1
-            
+
             request_days = (
                 self.ANALYTICAL_INTEL_LOOKBACK_DAYS
                 if dim['name'] in self.ANALYTICAL_INTEL_DIMENSIONS
                 else search_days
             )
 
-            logger.info(
-                "[情报搜索] %s: 使用 %s，请求窗口: 近%s天",
-                dim['desc'],
-                provider.name,
-                request_days,
-            )
+            if self._free_search_first:
+                candidate_providers = available_providers
+            else:
+                candidate_providers = [available_providers[provider_index % len(available_providers)]]
+                provider_index += 1
 
-            if isinstance(provider, TavilySearchProvider) and dim.get('tavily_topic'):
-                response = provider.search(
-                    dim['query'],
-                    max_results=provider_max_results,
-                    days=request_days,
-                    topic=dim['tavily_topic'],
+            response = SearchResponse(query=dim['query'], results=[], provider="None", success=False)
+            filtered_response = response
+            chosen_provider = candidate_providers[0]
+
+            for provider in candidate_providers:
+                chosen_provider = provider
+                logger.info(
+                    "[情报搜索] %s: 使用 %s，请求窗口: 近%s天",
+                    dim['desc'],
+                    provider.name,
+                    request_days,
                 )
-            else:
-                response = provider.search(
-                    dim['query'],
+
+                if isinstance(provider, TavilySearchProvider) and dim.get('tavily_topic'):
+                    response = provider.search(
+                        dim['query'],
+                        max_results=provider_max_results,
+                        days=request_days,
+                        topic=dim['tavily_topic'],
+                    )
+                else:
+                    response = provider.search(
+                        dim['query'],
+                        max_results=provider_max_results,
+                        days=request_days,
+                    )
+                if dim['strict_freshness']:
+                    filtered_response = self._filter_news_response(
+                        response,
+                        search_days=search_days,
+                        max_results=provider_max_results,
+                        log_scope=f"{stock_code}:{provider.name}:{dim['name']}",
+                    )
+                elif dim['name'] in self.ANALYTICAL_INTEL_DIMENSIONS:
+                    filtered_response = self._filter_news_response(
+                        response,
+                        search_days=self.ANALYTICAL_INTEL_LOOKBACK_DAYS,
+                        max_results=provider_max_results,
+                        keep_unknown=True,
+                        log_scope=f"{stock_code}:{provider.name}:{dim['name']}",
+                    )
+                else:
+                    filtered_response = self._normalize_and_limit_response(
+                        response,
+                        max_results=provider_max_results,
+                    )
+                filtered_response = self._rank_news_response(
+                    filtered_response,
+                    stock_code=stock_code,
+                    stock_name=stock_name,
+                    prefer_chinese=self._should_prefer_chinese_news(stock_code, stock_name),
                     max_results=provider_max_results,
-                    days=request_days,
+                    log_scope=f"{stock_code}:{provider.name}:{dim['name']}:rank",
                 )
-            if dim['strict_freshness']:
-                filtered_response = self._filter_news_response(
-                    response,
-                    search_days=search_days,
-                    max_results=provider_max_results,
-                    log_scope=f"{stock_code}:{provider.name}:{dim['name']}",
+                filtered_response = self._filter_ranked_news_for_context(
+                    filtered_response,
+                    log_scope=f"{stock_code}:{provider.name}:{dim['name']}:admission",
                 )
-            elif dim['name'] in self.ANALYTICAL_INTEL_DIMENSIONS:
-                filtered_response = self._filter_news_response(
-                    response,
-                    search_days=self.ANALYTICAL_INTEL_LOOKBACK_DAYS,
-                    max_results=provider_max_results,
-                    keep_unknown=True,
-                    log_scope=f"{stock_code}:{provider.name}:{dim['name']}",
+                filtered_response = self._limit_search_response(
+                    filtered_response,
+                    max_results=target_per_dimension,
                 )
-            else:
-                filtered_response = self._normalize_and_limit_response(
-                    response,
-                    max_results=provider_max_results,
-                )
-            filtered_response = self._rank_news_response(
-                filtered_response,
-                stock_code=stock_code,
-                stock_name=stock_name,
-                prefer_chinese=self._should_prefer_chinese_news(stock_code, stock_name),
-                max_results=provider_max_results,
-                log_scope=f"{stock_code}:{provider.name}:{dim['name']}:rank",
-            )
-            filtered_response = self._filter_ranked_news_for_context(
-                filtered_response,
-                log_scope=f"{stock_code}:{provider.name}:{dim['name']}:admission",
-            )
-            filtered_response = self._limit_search_response(
-                filtered_response,
-                max_results=target_per_dimension,
-            )
+                if filtered_response.success and filtered_response.results:
+                    break
+
+            provider = chosen_provider
             results[dim['name']] = filtered_response
             search_count += 1
             
@@ -4907,6 +5286,8 @@ def get_search_service() -> SearchService:
                     minimax_keys=config.minimax_api_keys,
                     searxng_base_urls=config.searxng_base_urls,
                     searxng_public_instances_enabled=config.searxng_public_instances_enabled,
+                    free_rss_enabled=getattr(config, "free_rss_enabled", True),
+                    free_search_first=getattr(config, "free_search_first", True),
                     news_max_age_days=config.news_max_age_days,
                     news_strategy_profile=getattr(config, "news_strategy_profile", "short"),
                 )
