@@ -12,8 +12,10 @@ A股自选股智能分析系统 - 搜索服务模块
 """
 
 import html
+import json
 import logging
 import multiprocessing
+import os
 import re
 import threading
 import time
@@ -22,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 from itertools import cycle
 from urllib.parse import parse_qsl, quote, unquote, urlparse
@@ -412,6 +415,106 @@ class BaseSearchProvider(ABC):
         return self._execute_search(query, max_results=max_results, days=days)
 
 
+class _TavilyCreditBudget:
+    """Thread-safe persistent daily/monthly credit cap for Tavily free-tier safety."""
+
+    def __init__(
+        self,
+        *,
+        budget_file: Optional[str] = None,
+        daily_limit: int = 0,
+        monthly_limit: int = 0,
+    ):
+        self._path = Path(budget_file) if budget_file else None
+        self._daily_limit = max(0, int(daily_limit or 0))
+        self._monthly_limit = max(0, int(monthly_limit or 0))
+        self._lock = threading.Lock()
+        self._state: Dict[str, Any] = self._load_locked()
+
+    @staticmethod
+    def _today_keys() -> Tuple[str, str]:
+        now = datetime.now(timezone.utc)
+        return now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
+
+    def _default_state(self) -> Dict[str, Any]:
+        day_key, month_key = self._today_keys()
+        return {
+            "day": day_key,
+            "day_credits": 0,
+            "month": month_key,
+            "month_credits": 0,
+        }
+
+    def _rollover_locked(self) -> None:
+        day_key, month_key = self._today_keys()
+        if self._state.get("day") != day_key:
+            self._state["day"] = day_key
+            self._state["day_credits"] = 0
+        if self._state.get("month") != month_key:
+            self._state["month"] = month_key
+            self._state["month_credits"] = 0
+
+    def _load_locked(self) -> Dict[str, Any]:
+        state = self._default_state()
+        if self._path is None or not self._path.exists():
+            return state
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                if raw.get("day") == state["day"]:
+                    state["day_credits"] = max(0, int(raw.get("day_credits", 0)))
+                if raw.get("month") == state["month"]:
+                    state["month_credits"] = max(0, int(raw.get("month_credits", 0)))
+        except Exception as exc:
+            logger.debug("[TavilyBudget] Failed to read %s: %s", self._path, exc)
+        return state
+
+    def _save_locked(self) -> None:
+        if self._path is None:
+            return
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = self._path.with_suffix(self._path.suffix + ".tmp")
+            tmp_path.write_text(json.dumps(self._state, indent=2), encoding="utf-8")
+            os.replace(tmp_path, self._path)
+        except Exception as exc:
+            logger.debug("[TavilyBudget] Failed to persist %s: %s", self._path, exc)
+
+    def can_spend(self, credits: int) -> bool:
+        cost = max(1, int(credits))
+        with self._lock:
+            self._rollover_locked()
+            if self._daily_limit > 0 and (self._state["day_credits"] + cost) > self._daily_limit:
+                return False
+            if self._monthly_limit > 0 and (self._state["month_credits"] + cost) > self._monthly_limit:
+                return False
+            return True
+
+    def record_spend(self, credits: int) -> None:
+        cost = max(1, int(credits))
+        with self._lock:
+            self._rollover_locked()
+            self._state["day_credits"] = int(self._state.get("day_credits", 0)) + cost
+            self._state["month_credits"] = int(self._state.get("month_credits", 0)) + cost
+            self._save_locked()
+
+    def status(self) -> Dict[str, Any]:
+        with self._lock:
+            self._rollover_locked()
+            day_used = int(self._state.get("day_credits", 0))
+            month_used = int(self._state.get("month_credits", 0))
+            return {
+                "day": self._state["day"],
+                "day_credits": day_used,
+                "daily_limit": self._daily_limit,
+                "daily_remaining": max(0, self._daily_limit - day_used) if self._daily_limit > 0 else None,
+                "month": self._state["month"],
+                "month_credits": month_used,
+                "monthly_limit": self._monthly_limit,
+                "monthly_remaining": max(0, self._monthly_limit - month_used) if self._monthly_limit > 0 else None,
+            }
+
+
 class TavilySearchProvider(BaseSearchProvider):
     """
     Tavily 搜索引擎
@@ -424,8 +527,51 @@ class TavilySearchProvider(BaseSearchProvider):
     文档：https://docs.tavily.com/
     """
     
-    def __init__(self, api_keys: List[str]):
+    def __init__(
+        self,
+        api_keys: List[str],
+        *,
+        search_depth: str = "advanced",
+        daily_credit_limit: int = 0,
+        monthly_credit_limit: int = 0,
+        budget_file: Optional[str] = None,
+    ):
         super().__init__(api_keys, "Tavily")
+        norm_depth = (search_depth or "advanced").strip().lower()
+        self._search_depth = "basic" if norm_depth == "basic" else "advanced"
+        self._credit_cost = 1 if self._search_depth == "basic" else 2
+        self._budget = _TavilyCreditBudget(
+            budget_file=budget_file,
+            daily_limit=daily_credit_limit,
+            monthly_limit=monthly_credit_limit,
+        )
+        self._budget_exhausted_logged = False
+
+    @property
+    def is_available(self) -> bool:
+        if not super().is_available:
+            return False
+        if not self._budget.can_spend(self._credit_cost):
+            if not self._budget_exhausted_logged:
+                st = self._budget.status()
+                logger.warning(
+                    "[Tavily] 信用额度达到上限，自动暂停并切换免费搜索源 (日: %s/%s, 月: %s/%s)",
+                    st["day_credits"],
+                    st["daily_limit"] or "∞",
+                    st["month_credits"],
+                    st["monthly_limit"] or "∞",
+                )
+                self._budget_exhausted_logged = True
+            return False
+        self._budget_exhausted_logged = False
+        return True
+
+    def get_budget_status(self) -> Dict[str, Any]:
+        return {
+            "search_depth": self._search_depth,
+            "credit_cost": self._credit_cost,
+            **self._budget.status(),
+        }
     
     def _do_search(
         self,
@@ -436,9 +582,18 @@ class TavilySearchProvider(BaseSearchProvider):
         topic: Optional[str] = None,
     ) -> SearchResponse:
         """执行 Tavily 搜索（优先 SDK，未安装时自动回退直连 HTTPS API）"""
+        if not self._budget.can_spend(self._credit_cost):
+            return SearchResponse(
+                query=query,
+                results=[],
+                provider=self.name,
+                success=False,
+                error_message="Tavily credit budget exhausted",
+            )
+
         search_kwargs: Dict[str, Any] = {
             "query": query,
-            "search_depth": "advanced",  # advanced 获取更多结果
+            "search_depth": self._search_depth,
             "max_results": max_results,
             "include_answer": False,
             "include_raw_content": False,
@@ -446,6 +601,8 @@ class TavilySearchProvider(BaseSearchProvider):
         }
         if topic is not None:
             search_kwargs["topic"] = topic
+
+        self._budget.record_spend(self._credit_cost)
 
         try:
             try:
@@ -2251,7 +2408,33 @@ class FreeNewsRssSearchProvider(BaseSearchProvider):
 
     BING_NEWS_RSS_URL = "https://www.bing.com/news/search"
     GOOGLE_NEWS_RSS_URL = "https://news.google.com/rss/search"
+    YAHOO_FINANCE_RSS_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline"
+    TR_FINANCE_RSS_FEEDS = (
+        ("BloombergHT", "https://www.bloomberght.com/rss"),
+        ("Ekonomim", "https://www.ekonomim.com/rss"),
+    )
+    TR_FEED_CACHE_TTL_SECONDS = 900
     REQUEST_TIMEOUT_SECONDS = 8
+    _TICKER_STOPWORDS = frozenset({
+        "NEWS", "STOCK", "PRICE", "TARGET", "RATING", "REPORT", "RISK", "INDEX",
+        "ETF", "USD", "TRY", "EUR", "USA", "CEO", "CFO", "IPO", "SEC", "FED",
+        "TCMB", "KAP", "BIST", "XU100", "XU030", "LATEST", "EVENTS", "OUTLOOK",
+        "GROWTH", "PROFIT", "MARKET", "SHARE", "SECTOR", "REVENUE", "EARNINGS",
+        "ANALYST", "INSIDER", "SELLING", "LAWSUIT", "INDUSTRY", "FORECAST",
+        "HISSE", "HABER", "BORSA", "ANALIZ", "FIYAT", "HEDEF", "RAPOR", "INC",
+        "CORP", "LTD", "PLC", "CO", "THE", "AND", "FOR", "WITH",
+    })
+    _COMPACT_NOISE_WORDS = frozenset({
+        "latest", "news", "events", "analyst", "rating", "target", "price",
+        "report", "risk", "insider", "selling", "lawsuit", "litigation",
+        "earnings", "revenue", "profit", "growth", "forecast", "industry",
+        "competitors", "market", "share", "outlook", "performance", "tracking",
+        "error", "composition", "sector", "allocation", "holdings", "index",
+        "stock", "hisse", "haber", "son", "guncel", "güncel",
+    })
+    _tr_feed_cache_lock = threading.Lock()
+    _tr_feed_cache_ts: float = 0.0
+    _tr_feed_cache_items: List[SearchResult] = []
     _USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -2461,20 +2644,166 @@ class FreeNewsRssSearchProvider(BaseSearchProvider):
         today = datetime.now(timezone.utc).astimezone().date()
         return (today - timedelta(days=max(1, days) + 1)) <= d <= (today + timedelta(days=1))
 
+    @classmethod
+    def _extract_ticker_candidates(cls, query: str, hl: str) -> List[str]:
+        """Extract Yahoo-compatible ticker symbols (e.g. NVDA, THYAO.IS) from a query."""
+        q = query or ""
+        found: List[str] = []
+        seen = set()
+        suffix_pat = re.compile(r"\b([A-Za-z0-9]{2,10}\.(?:IS|US|HK|T|KS|TW))\b")
+        for m in suffix_pat.finditer(q):
+            sym = m.group(1).upper()
+            if sym not in seen:
+                seen.add(sym)
+                found.append(sym)
+        q_remaining = suffix_pat.sub(" ", q)
+        for m in re.finditer(r"\b([A-Z]{2,5})\b", q_remaining):
+            tok = m.group(1)
+            if tok in cls._TICKER_STOPWORDS or tok == "IS":
+                continue
+            sym = f"{tok}.IS" if (hl == "tr" and cls._TR_HINT_RE.search(tok)) else tok
+            if sym not in seen:
+                seen.add(sym)
+                found.append(sym)
+        return found[:2]
+
+    def _fetch_yahoo_finance_rss(self, ticker: str, max_results: int, hl: str) -> List[SearchResult]:
+        region = "TR" if hl == "tr" or ticker.endswith(".IS") else "US"
+        lang = "tr-TR" if region == "TR" else "en-US"
+        response = requests.get(
+            self.YAHOO_FINANCE_RSS_URL,
+            params={"s": ticker, "region": region, "lang": lang},
+            headers={"User-Agent": self._USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+            timeout=self.REQUEST_TIMEOUT_SECONDS,
+        )
+        if response.status_code != 200:
+            return []
+        root = self._parse_xml_bytes(response.content)
+        out: List[SearchResult] = []
+        for item in root.findall(".//item"):
+            title = self._clean_text(self._find_child_text(item, "title"))
+            url = self._find_child_text(item, "link")
+            if not title or not url:
+                continue
+            snippet = self._clean_text(self._find_child_text(item, "description"))[:500]
+            pub_date = self._parse_pub_date(self._find_child_text(item, "pubDate"))
+            out.append(
+                SearchResult(
+                    title=title,
+                    snippet=snippet or title,
+                    url=url,
+                    source="Yahoo Finance",
+                    published_date=pub_date,
+                )
+            )
+            if len(out) >= max(max_results, 10):
+                break
+        return out
+
+    def _get_tr_finance_feed_items(self) -> List[SearchResult]:
+        now = time.time()
+        with self._tr_feed_cache_lock:
+            if (
+                self._tr_feed_cache_items
+                and (now - self._tr_feed_cache_ts) < self.TR_FEED_CACHE_TTL_SECONDS
+            ):
+                return list(self._tr_feed_cache_items)
+
+        fetched: List[SearchResult] = []
+        for source_name, feed_url in self.TR_FINANCE_RSS_FEEDS:
+            try:
+                resp = requests.get(
+                    feed_url,
+                    headers={"User-Agent": self._USER_AGENT, "Accept": "application/rss+xml, application/xml"},
+                    timeout=self.REQUEST_TIMEOUT_SECONDS,
+                )
+                if resp.status_code != 200:
+                    continue
+                root = self._parse_xml_bytes(resp.content)
+                for item in root.findall(".//item")[:40]:
+                    title = self._clean_text(self._find_child_text(item, "title"))
+                    url = self._find_child_text(item, "link")
+                    if not title or not url:
+                        continue
+                    snippet = self._clean_text(self._find_child_text(item, "description"))[:500]
+                    pub_date = self._parse_pub_date(self._find_child_text(item, "pubDate"))
+                    fetched.append(
+                        SearchResult(
+                            title=title,
+                            snippet=snippet or title,
+                            url=url,
+                            source=source_name,
+                            published_date=pub_date,
+                        )
+                    )
+            except Exception as exc:
+                logger.debug("[FreeNewsRSS] TR feed %s failed: %s", source_name, exc)
+
+        if fetched:
+            with self._tr_feed_cache_lock:
+                type(self)._tr_feed_cache_items = fetched
+                type(self)._tr_feed_cache_ts = now
+        return fetched
+
+    def _fetch_tr_finance_rss(self, query: str, max_results: int) -> List[SearchResult]:
+        cleaned = re.sub(r"\.IS\b", "", query or "", flags=re.IGNORECASE)
+        tokens = [
+            tok.lower()
+            for tok in re.findall(r"[A-Za-z0-9ğüşöçıİĞÜŞÖÇ]{3,}", cleaned)
+            if tok.lower() not in self._COMPACT_NOISE_WORDS and len(tok) >= 4
+        ]
+        if not tokens:
+            return []
+        matched: List[SearchResult] = []
+        for item in self._get_tr_finance_feed_items():
+            haystack = f"{item.title} {item.snippet}".lower()
+            if any(tok in haystack for tok in tokens[:4]):
+                matched.append(item)
+                if len(matched) >= max(max_results, 6):
+                    break
+        return matched
+
+    @classmethod
+    def _build_compact_fallback_query(cls, rss_query: str, hl: str) -> Optional[str]:
+        words = [w for w in re.findall(r"[A-Za-z0-9ğüşöçıİĞÜŞÖÇ.&-]+", rss_query or "") if w]
+        if len(words) < 5:
+            return None
+        subject = [w for w in words if w.lower() not in cls._COMPACT_NOISE_WORDS][:3]
+        if not subject:
+            subject = words[:2]
+        suffix = "hisse" if hl == "tr" else "stock"
+        compact = " ".join(subject + [suffix]).strip()
+        if compact.lower() == (rss_query or "").strip().lower():
+            return None
+        return compact
+
     def search(self, query: str, max_results: int = 5, days: int = 7) -> SearchResponse:
-        """Search Bing News RSS + Google News RSS at zero cost with freshness-first merge."""
+        """Search Yahoo Finance RSS + Bing/Google News RSS (+ TR financial RSS) at zero cost."""
         start_time = time.time()
         hl, gl, ceid, bing_mkt = self._resolve_locale(query)
         rss_query = self._prepare_rss_query(query, hl)
         target_count = max(1, int(max_results))
+        tickers = self._extract_ticker_candidates(query, hl)
 
         bing_items: List[SearchResult] = []
         gnews_items: List[SearchResult] = []
+        yahoo_items: List[SearchResult] = []
+        tr_items: List[SearchResult] = []
         errors: List[str] = []
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
             f_bing = pool.submit(self._fetch_bing_news, rss_query, target_count, bing_mkt)
             f_gnews = pool.submit(self._fetch_google_news, rss_query, target_count, days, hl, gl, ceid)
+            f_yahoo = (
+                pool.submit(self._fetch_yahoo_finance_rss, tickers[0], target_count, hl)
+                if tickers
+                else None
+            )
+            f_tr = (
+                pool.submit(self._fetch_tr_finance_rss, query, target_count)
+                if hl == "tr"
+                else None
+            )
             try:
                 bing_items = f_bing.result()
             except Exception as exc:
@@ -2483,15 +2812,40 @@ class FreeNewsRssSearchProvider(BaseSearchProvider):
                 gnews_items = f_gnews.result()
             except Exception as exc:
                 errors.append(f"GoogleRSS:{exc}")
+            if f_yahoo is not None:
+                try:
+                    yahoo_items = f_yahoo.result()
+                except Exception as exc:
+                    errors.append(f"YahooRSS:{exc}")
+            if f_tr is not None:
+                try:
+                    tr_items = f_tr.result()
+                except Exception as exc:
+                    errors.append(f"TRRSS:{exc}")
 
-        # Interleave Bing (rich snippets & direct URLs) with Google News (high freshness/recall)
+        if not bing_items and not gnews_items:
+            compact_query = self._build_compact_fallback_query(rss_query, hl)
+            if compact_query:
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    f_cb = pool.submit(self._fetch_bing_news, compact_query, target_count, bing_mkt)
+                    f_cg = pool.submit(self._fetch_google_news, compact_query, target_count, days, hl, gl, ceid)
+                    try:
+                        bing_items = f_cb.result()
+                    except Exception:
+                        pass
+                    try:
+                        gnews_items = f_cg.result()
+                    except Exception:
+                        pass
+
+        # Interleave Yahoo Finance (ticker-direct) + TR finance + Bing + Google News
         interleaved: List[SearchResult] = []
-        max_len = max(len(bing_items), len(gnews_items))
+        buckets = [b for b in (yahoo_items, tr_items, bing_items, gnews_items) if b]
+        max_len = max((len(b) for b in buckets), default=0)
         for idx in range(max_len):
-            if idx < len(bing_items):
-                interleaved.append(bing_items[idx])
-            if idx < len(gnews_items):
-                interleaved.append(gnews_items[idx])
+            for bucket in buckets:
+                if idx < len(bucket):
+                    interleaved.append(bucket[idx])
 
         fresh_items: List[SearchResult] = []
         older_items: List[SearchResult] = []
@@ -2516,9 +2870,11 @@ class FreeNewsRssSearchProvider(BaseSearchProvider):
         elapsed = time.time() - start_time
         if merged:
             logger.info(
-                "[%s] 搜索 '%s' 成功 (bing=%s, gnews=%s -> %s 条), 耗时 %.2fs",
+                "[%s] 搜索 '%s' 成功 (yahoo=%s, tr=%s, bing=%s, gnews=%s -> %s 条), 耗时 %.2fs",
                 self.name,
                 query,
+                len(yahoo_items),
+                len(tr_items),
                 len(bing_items),
                 len(gnews_items),
                 len(merged),
@@ -2717,6 +3073,10 @@ class SearchService:
         searxng_public_instances_enabled: bool = True,
         free_rss_enabled: Optional[bool] = None,
         free_search_first: bool = False,
+        tavily_search_depth: str = "basic",
+        tavily_daily_credit_limit: int = 0,
+        tavily_monthly_credit_limit: int = 0,
+        tavily_budget_file: Optional[str] = None,
         news_max_age_days: int = 3,
         news_strategy_profile: str = "short",
     ):
@@ -2754,6 +3114,10 @@ class SearchService:
             "searxng_public_instances_enabled": bool(searxng_public_instances_enabled),
             "free_rss_enabled": effective_free_rss,
             "free_search_first": self._free_search_first,
+            "tavily_search_depth": tavily_search_depth,
+            "tavily_daily_credit_limit": int(tavily_daily_credit_limit or 0),
+            "tavily_monthly_credit_limit": int(tavily_monthly_credit_limit or 0),
+            "tavily_budget_file": tavily_budget_file,
             "news_max_age_days": int(news_max_age_days),
             "news_strategy_profile": news_strategy_profile,
         }
@@ -2792,8 +3156,22 @@ class SearchService:
                 self._providers.append(searxng_provider)
                 logger.info("已配置 SearXNG 搜索，共 %s 个自建实例", len(searxng_base_urls))
             if tavily_keys:
-                self._providers.append(TavilySearchProvider(tavily_keys))
-                logger.info(f"已配置 Tavily 免费额度兜底搜索，共 {len(tavily_keys)} 个 API Key")
+                self._providers.append(
+                    TavilySearchProvider(
+                        tavily_keys,
+                        search_depth=tavily_search_depth,
+                        daily_credit_limit=tavily_daily_credit_limit,
+                        monthly_credit_limit=tavily_monthly_credit_limit,
+                        budget_file=tavily_budget_file,
+                    )
+                )
+                logger.info(
+                    "已配置 Tavily 免费额度兜底搜索，共 %s 个 API Key (depth=%s, daily_cap=%s, monthly_cap=%s)",
+                    len(tavily_keys),
+                    tavily_search_depth,
+                    tavily_daily_credit_limit or "∞",
+                    tavily_monthly_credit_limit or "∞",
+                )
             if anspire_keys:
                 self._providers.append(AnspireSearchProvider(anspire_keys))
                 logger.info(f"已配置 Anspire Search 兜底搜索，共 {len(anspire_keys)} 个 API Key")
@@ -2820,8 +3198,22 @@ class SearchService:
 
             # 2. Tavily（免费额度更多，每月 1000 次）
             if tavily_keys:
-                self._providers.append(TavilySearchProvider(tavily_keys))
-                logger.info(f"已配置 Tavily 搜索，共 {len(tavily_keys)} 个 API Key")
+                self._providers.append(
+                    TavilySearchProvider(
+                        tavily_keys,
+                        search_depth=tavily_search_depth,
+                        daily_credit_limit=tavily_daily_credit_limit,
+                        monthly_credit_limit=tavily_monthly_credit_limit,
+                        budget_file=tavily_budget_file,
+                    )
+                )
+                logger.info(
+                    "已配置 Tavily 搜索，共 %s 个 API Key (depth=%s, daily_cap=%s, monthly_cap=%s)",
+                    len(tavily_keys),
+                    tavily_search_depth,
+                    tavily_daily_credit_limit or "∞",
+                    tavily_monthly_credit_limit or "∞",
+                )
 
             # 3. Brave Search（隐私优先，全球覆盖）
             if brave_keys:
@@ -5288,6 +5680,10 @@ def get_search_service() -> SearchService:
                     searxng_public_instances_enabled=config.searxng_public_instances_enabled,
                     free_rss_enabled=getattr(config, "free_rss_enabled", True),
                     free_search_first=getattr(config, "free_search_first", True),
+                    tavily_search_depth=getattr(config, "tavily_search_depth", "basic"),
+                    tavily_daily_credit_limit=getattr(config, "tavily_daily_credit_limit", 30),
+                    tavily_monthly_credit_limit=getattr(config, "tavily_monthly_credit_limit", 900),
+                    tavily_budget_file=getattr(config, "tavily_budget_file", "./data/tavily_budget.json"),
                     news_max_age_days=config.news_max_age_days,
                     news_strategy_profile=getattr(config, "news_strategy_profile", "short"),
                 )

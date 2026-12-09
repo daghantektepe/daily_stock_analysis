@@ -987,8 +987,12 @@ class Config:
     serpapi_keys: List[str] = field(default_factory=list)  # SerpAPI Keys
     searxng_base_urls: List[str] = field(default_factory=list)  # SearXNG instance URLs (self-hosted, no quota)
     searxng_public_instances_enabled: bool = True  # Auto-discover public SearXNG instances when base URLs are absent
-    free_rss_enabled: bool = True  # Zero-key Bing News RSS + Google News RSS search provider
+    free_rss_enabled: bool = True  # Zero-key Bing News RSS + Google News RSS + Yahoo Finance RSS search provider
     free_search_first: bool = True  # Prefer unlimited zero-cost search providers before metered API keys
+    tavily_search_depth: str = "basic"  # "basic" (1 credit) or "advanced" (2 credits)
+    tavily_daily_credit_limit: int = 30  # Daily Tavily credit cap (0 = unlimited)
+    tavily_monthly_credit_limit: int = 900  # Monthly Tavily credit cap (0 = unlimited; 900 keeps safety buffer under 1000 free tier)
+    tavily_budget_file: str = "./data/tavily_budget.json"  # Persistent daily/monthly credit counter
 
     # === Social Sentiment (US stocks only, api.adanos.org) ===
     social_sentiment_api_key: Optional[str] = None
@@ -1802,6 +1806,21 @@ class Config:
             os.getenv('FREE_SEARCH_PRIORITY'),
             default=True,
         )
+        raw_tavily_depth = (os.getenv('TAVILY_SEARCH_DEPTH') or 'basic').strip().lower()
+        tavily_search_depth = raw_tavily_depth if raw_tavily_depth in ('basic', 'advanced') else 'basic'
+        tavily_daily_credit_limit = parse_env_int(
+            os.getenv('TAVILY_DAILY_CREDIT_LIMIT'),
+            30,
+            field_name='TAVILY_DAILY_CREDIT_LIMIT',
+            minimum=0,
+        )
+        tavily_monthly_credit_limit = parse_env_int(
+            os.getenv('TAVILY_MONTHLY_CREDIT_LIMIT'),
+            900,
+            field_name='TAVILY_MONTHLY_CREDIT_LIMIT',
+            minimum=0,
+        )
+        tavily_budget_file = (os.getenv('TAVILY_BUDGET_FILE') or './data/tavily_budget.json').strip() or './data/tavily_budget.json'
 
         # 企微消息类型与最大字节数逻辑
         wechat_msg_type = os.getenv('WECHAT_MSG_TYPE', 'markdown')
@@ -1962,6 +1981,10 @@ class Config:
             searxng_public_instances_enabled=searxng_public_instances_enabled,
             free_rss_enabled=free_rss_enabled,
             free_search_first=free_search_first,
+            tavily_search_depth=tavily_search_depth,
+            tavily_daily_credit_limit=tavily_daily_credit_limit,
+            tavily_monthly_credit_limit=tavily_monthly_credit_limit,
+            tavily_budget_file=tavily_budget_file,
             social_sentiment_api_key=os.getenv('SOCIAL_SENTIMENT_API_KEY') or None,
             social_sentiment_api_url=os.getenv('SOCIAL_SENTIMENT_API_URL', 'https://api.adanos.org').rstrip('/'),
             news_max_age_days=parse_env_int(os.getenv('NEWS_MAX_AGE_DAYS'), 3, field_name='NEWS_MAX_AGE_DAYS', minimum=1),
