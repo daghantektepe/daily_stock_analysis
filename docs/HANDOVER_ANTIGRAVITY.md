@@ -309,3 +309,14 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 **Testler (12 Aralık 2026):**
 - Backend `pytest -m "not network"`: 6112 geçti, 20 kaldı. 17'si E:\ `.env` ayarlarına bağlı (boş `ENV_FILE` ile geçiyor). Kalan 3'ü (`test_free_news_rss_provider.py` ×2, `test_config_validate_structured.py::test_no_search_engine_is_info`) `2bde493` commit'inden beri bozuk: testler Yahoo RSS kaynağı ve varsayılan açık ücretsiz arama öncesindeki davranışı bekliyor.
 - Frontend: 114 dosya, 1147 test geçti; lint ve build temiz. Ağır yük altında `vitest` zaman aşımına düşebiliyor; `--maxWorkers=2` ile temiz geçiyor.
+
+### 2026-12-13 — Açık plan maddelerinin ölçümü
+
+Bugün kapanabilecek tek sayısal kapı G3.1'di. Diğerleri tarih veya örnek bekliyor; kapı eşikleri değiştirilmedi.
+
+- **G3.1 kayma:** Alpaca sanal hesap tanımlı ve `ALPACA_PAPER=true`. `meta_a` kayıtta **5 dolum, ortalama 2,9 bps** (eşik 20 bps). 13 Aralık Pazar olduğu ve ayın ilk işlem günü geçtiği için yeni emir gönderilmedi. `alpaca-plan` yalnızca okundu (BIL/DBC/EWJ/SHY/VNQ satış, TLT alış); "Bu yalnızca plan; emir gönderilmedi."
+- **G3.2:** paa, meta_a ve v3_trp **14/120** (dondurma 20 Kasım, parmak izleri aynı). Getiri %-1,62 / %-0,62 / %-0,44, SPY %+2,24. Backtest yüzdelikleri %16 / %22 / %14; %5 aşırı uyum uyarısının üstünde. En büyük düşüşler %-1,7 / %-0,9 / %-0,6. İlk resmi nokta 21 Aralık (20. gün). O günden itibaren günlük adım `data/reports/forward_checkpoints.jsonl` dosyasına bir kez yazar.
+- **G3.3:** 10 günlük endeks kıyası n=16, "örnek yetersiz". Bu hafta sinyallerin %79'u izle; dört haftalık uyarı için tek hafta var (`2026-W50`). "Başarısı kanıtlanmadı" etiketi ancak n≥30 ve güven aralığı endeksi geçmezse çıkar.
+- **G5.2:** Tarayıcı 1 Aralık'tan beri çalışıyor, 0 işlem, kasa 10.000 USDT. Haftalık rapora tarayıcı satırı eklendi (`a07efc7a`). 60 gün ve 10 dolum dolmadan kapanmaz.
+- **G5.3, G5.4, opsiyon, gerçek açığa satış, kaldıraçlı ETF, otomatik gerçek emir:** Kapı ve yasak duruyor. Kod yazılmadı.
+- **v6_tri:** 11 Aralık kapanışında donduruldu (parmak izi `6627535bc7ed`). İlk dağılım BIL %75 · UUP %17,8 · USMV %7,2. Kendi sınavı 0/120; 14 Mayıs kapısının yerine geçmez.

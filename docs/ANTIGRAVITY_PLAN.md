@@ -220,7 +220,7 @@ Yasaklar:
 | G2.3 Rapor gürültüsü | ✅ | `1362515` | `paper_trading_report.py` varsayılan sessiz çıktı (`--verbose` ile tam log); 588200 / Çin hisseleri kullanıcı kararıyla korundu |
 | G2.4 Küçük temizlikler | ✅ | `1362515` | `asdict` ve `US_ETF_SAFE_ASSETS` kaldırıldı; `run_strategy_tournament.py` çıktısı `BIL üstü Sharpe` gösteriyor |
 | G2.5 v4 kartı | ✅ | `1362515` | `GET /api/v1/alpha/research-v4` (`ok=false` dosya yoksa) + `TournamentTabPanel` kompakt v4 short testi kartı + backend/frontend testler |
-| G3.1 Kayma ölçümü (aylık) | ⏳ | — | Kullanıcı kararıyla ertelendi (`ALPACA_PAPER=true`, `ALPACA_AUTO_EXECUTE=false` kilitli) |
+| G3.1 Kayma ölçümü (aylık) | ✅ | — | `meta_a`: 5 Alpaca sanal dolum, ortalama 2,9 bps (13 Ara 2026, eşik 20 bps). Yeni emir gönderilmedi. `ALPACA_PAPER=true`, `ALPACA_AUTO_EXECUTE=false` duruyor |
 | G3.2 Kontrol noktaları | ⏳ | `bd16ade` | Günlük adım 20/30/60/90/120'ye ilk ulaşınca `forward_checkpoints.jsonl` yazar. 21 Ara, 6 Oca, 19 Şub, 2 Nis henüz gelmedi |
 | G3.4 Kapı kararı | ⏳ | — | 14 Mayıs 2027 |
 | G5.0 Canlı kural tarayıcı (aşama 1) | ✅ | `65b9a1b` | Claude; `docs/live-scanner.md` |
