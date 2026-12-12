@@ -58,6 +58,7 @@ _MARKET_LABELS_ZH = {
     "us": "美股",
     "tw": "台股",
     "tr": "土耳其股",
+    "eu": "欧股",
 }
 _MARKET_LABELS_EN = {
     "cn": "A-shares",
@@ -65,6 +66,7 @@ _MARKET_LABELS_EN = {
     "us": "US",
     "tw": "Taiwan",
     "tr": "Turkey",
+    "eu": "Europe",
 }
 _PHASE_LABELS_ZH = {
     "premarket": "盘前",
@@ -144,7 +146,7 @@ def rebuild_market_phase_summary_for_stock_code(
         return None
 
     market = get_market_for_stock(str(stock_code or "").strip())
-    if market not in {"jp", "kr", "tw", "tr"}:
+    if market not in {"jp", "kr", "tw", "tr", "eu"}:
         return dict(summary)
 
     phase = str(summary.get("phase", "")).strip()

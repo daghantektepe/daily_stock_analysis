@@ -594,9 +594,12 @@ def parse_analysis_target(
     # Borsa Istanbul ``THYAO.IS`` uses alphanumeric bases, so it is resolved by
     # the shared suffix-market rule instead of the numeric exchange table and
     # ``_normalize_code_and_exchange`` returns no explicit exchange for it.
-    from .market_symbol_utils import get_suffix_market as _get_suffix_market
+    from .market_symbol_utils import get_suffix_market as _get_suffix_market, market_suffixes as _market_suffixes
+    _eu_suffixes = tuple(f".{sfx}" for sfx in _market_suffixes("eu"))
     if norm_code and not norm_exchange and _get_suffix_market(norm_code) == "tr":
         norm_exchange = "IS"
+    elif norm_code and not norm_exchange and _get_suffix_market(norm_code) == "eu":
+        norm_exchange = norm_code.rsplit(".", 1)[1]
     elif norm_code is None and raw.upper().endswith(".IS"):
         return AnalysisTarget(
             raw_input=raw_input,
@@ -608,6 +611,22 @@ def parse_analysis_target(
                 f"explicit foreign exchange suffix 'IS' rejects base "
                 f"{raw.rsplit('.', 1)[0]!r}: Borsa Istanbul tickers must start "
                 f"with a letter and have 3-6 alphanumeric characters (e.g. 'THYAO.IS')"
+            ),
+            normalized_prefix=None,
+            normalized_code=None,
+        )
+    elif norm_code is None and raw.upper().endswith(_eu_suffixes):
+        _eu_ext = raw.upper().rsplit(".", 1)[1]
+        return AnalysisTarget(
+            raw_input=raw_input,
+            asset_type=ParseStatus.UNSUPPORTED,
+            canonical_id=raw,
+            display_code=raw,
+            exchange=_eu_ext,
+            unsupported_reason=(
+                f"explicit European exchange suffix {_eu_ext!r} rejects base "
+                f"{raw.rsplit('.', 1)[0]!r}: European Yahoo tickers must start "
+                f"with a letter and have 2-8 alphanumeric/hyphen characters (e.g. 'SAP.DE', 'ASML.AS', 'AZN.L')"
             ),
             normalized_prefix=None,
             normalized_code=None,

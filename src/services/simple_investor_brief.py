@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TOURNAMENT_JSON = Path("data") / "quant_cache" / "tournament_latest.json"
 DEFAULT_RESEARCH_V3_JSON = Path("data") / "quant_cache" / "research_v3_latest.json"
+DEFAULT_RESEARCH_V6_JSON = Path("data") / "quant_cache" / "research_v6_latest.json"
 DEFAULT_FORWARD_JSON = Path("data") / "strategy_paper" / "forward_validation.json"
 DEFAULT_BOOK_DIR = Path("data") / "strategy_paper"
 
@@ -114,6 +115,62 @@ PLAIN_ASSET_CATALOG: Dict[str, Dict[str, str]] = {
         "tr_equivalent": "Binance TR / Midas Kripto → ETH",
         "midas_hint": "Yalnızca trend pozitifken Binance TR / Midas Kripto üzerinden ETH",
     },
+    "USMV": {
+        "plain_name": "ABD Düşük Dalgalı Güvenli Hisseler (MSCI Min Vol)",
+        "role": "Normal hisselere göre düşüşlerde daha az sarsılan savunmacı ABD hisse sepeti.",
+        "risk_level": "orta",
+        "tr_equivalent": "Midas ABD → USMV (veya IBKR UCITS: MVOL.L)",
+        "midas_hint": "Midas → ABD Borsaları → USMV (IBKR UCITS karşılığı: MVOL.L)",
+    },
+    "VGK": {
+        "plain_name": "Avrupa Büyük Şirketleri (FTSE Europe)",
+        "role": "ASML, SAP, Novo Nordisk, AstraZeneca ve LVMH gibi dev Avrupa şirketlerini tek sepette toplar.",
+        "risk_level": "orta-yüksek",
+        "tr_equivalent": "Midas ABD → VGK (IBKR UCITS: EXSA.DE / MEUD.PA; TEFAS Avrupa Fonu)",
+        "midas_hint": "Midas → ABD Borsaları → VGK (IBKR Avrupa borsası: EXSA.DE / MEUD.PA)",
+    },
+    "EZU": {
+        "plain_name": "Euro Bölgesi Şirketleri (MSCI Eurozone)",
+        "role": "Almanya, Fransa ve Hollanda merkezli Euro bölgesi şirketlerine odaklanan Avrupa sepeti.",
+        "risk_level": "orta-yüksek",
+        "tr_equivalent": "Midas ABD → EZU (IBKR UCITS: CS51.DE; TEFAS Avrupa Fonu)",
+        "midas_hint": "Midas → ABD Borsaları → EZU (IBKR Avrupa borsası: CS51.DE)",
+    },
+    "THYAO.IS": {
+        "plain_name": "Türk Hava Yolları (BIST · USD-Kapılı ≤%5)",
+        "role": "Yalnızca BIST 100 dolar bazında uzun vadeli yükselişteyken eklenen döviz gelirli BIST lideri.",
+        "risk_level": "yüksek",
+        "tr_equivalent": "Midas Borsa İstanbul → THYAO (veya TEFAS BIST 30 Fonu)",
+        "midas_hint": "Yalnızca XU100/USD pozitifken Midas BIST → THYAO",
+    },
+    "FROTO.IS": {
+        "plain_name": "Ford Otosan (BIST · USD-Kapılı ≤%5)",
+        "role": "Yalnızca BIST 100 dolar bazında uzun vadeli yükselişteyken eklenen ihracat odaklı BIST lideri.",
+        "risk_level": "yüksek",
+        "tr_equivalent": "Midas Borsa İstanbul → FROTO (veya TEFAS BIST 30 Fonu)",
+        "midas_hint": "Yalnızca XU100/USD pozitifken Midas BIST → FROTO",
+    },
+    "ASELS.IS": {
+        "plain_name": "Aselsan (BIST · USD-Kapılı ≤%5)",
+        "role": "Yalnızca BIST 100 dolar bazında uzun vadeli yükselişteyken eklenen savunma teknolojisi lideri.",
+        "risk_level": "yüksek",
+        "tr_equivalent": "Midas Borsa İstanbul → ASELS (veya TEFAS BIST 30 Fonu)",
+        "midas_hint": "Yalnızca XU100/USD pozitifken Midas BIST → ASELS",
+    },
+    "BIMAS.IS": {
+        "plain_name": "BİM Mağazalar (BIST · USD-Kapılı ≤%5)",
+        "role": "Yalnızca BIST 100 dolar bazında uzun vadeli yükselişteyken eklenen savunmacı perakende lideri.",
+        "risk_level": "orta-yüksek",
+        "tr_equivalent": "Midas Borsa İstanbul → BIMAS (veya TEFAS BIST 30 Fonu)",
+        "midas_hint": "Yalnızca XU100/USD pozitifken Midas BIST → BIMAS",
+    },
+}
+
+_USD_DISPLAY_SYMBOL_MAP: Dict[str, str] = {
+    "THYAO_USD": "THYAO.IS",
+    "FROTO_USD": "FROTO.IS",
+    "ASELS_USD": "ASELS.IS",
+    "BIMAS_USD": "BIMAS.IS",
 }
 
 
@@ -158,7 +215,8 @@ def _normalize_weights_pct(raw: Dict[str, Any], cash_pct: float = 0.0) -> List[D
         except (TypeError, ValueError):
             continue
         if w > 0.05:
-            cleaned[str(sym).upper()] = cleaned.get(str(sym).upper(), 0.0) + w
+            norm_sym = _USD_DISPLAY_SYMBOL_MAP.get(str(sym).upper(), str(sym).upper())
+            cleaned[norm_sym] = cleaned.get(norm_sym, 0.0) + w
     if cash_pct > 0.05:
         cleaned["CASH"] = cleaned.get("CASH", 0.0) + float(cash_pct)
     total = sum(cleaned.values())
@@ -258,14 +316,16 @@ def _load_paper_exam_items(book_dir: Path, forward_path: Path) -> List[Dict[str,
         "paa": "PAA Çöküş Kalkanı",
         "meta_a": "Dengeli Şampiyon (Meta-A v2)",
         "v3_trp": "Çok Temkinli Kalkan (v3 Risk Paritesi)",
+        "v6_tri": "3-Bölgeli Çekirdek (v6 ABD+Avrupa+BIST)",
     }
     book_files = {
         "paa": book_dir / "quant_paa.json",
         "meta_a": book_dir / "quant_meta_a.json",
         "v3_trp": book_dir / "quant_v3_trp.json",
+        "v6_tri": book_dir / "quant_v6_tri.json",
     }
     out: List[Dict[str, Any]] = []
-    for key in ("v3_trp", "meta_a", "paa"):
+    for key in ("v6_tri", "v3_trp", "meta_a", "paa"):
         frozen = strategies.get(key)
         book = _read_json(book_files[key])
         if not frozen and not book:
@@ -354,6 +414,7 @@ def build_simple_investor_brief(
     *,
     tournament_path: Optional[Path] = None,
     research_v3_path: Optional[Path] = None,
+    research_v6_path: Optional[Path] = None,
     forward_path: Optional[Path] = None,
     book_dir: Optional[Path] = None,
     today: Optional[date] = None,
@@ -363,12 +424,22 @@ def build_simple_investor_brief(
     """Assemble the plain-Turkish simple-mode dashboard brief from local persisted snapshots.
 
     Nothing is invented when a snapshot is missing: weights, dates, FX and the
-    market "weather" come only from the tournament / research v3 files, and
+    market "weather" come only from the tournament / research v3 / v6 files, and
     ``data_status`` tells the reader what is missing or stale.
     """
     today = today or date.today()
     t_data = _read_json(Path(tournament_path or DEFAULT_TOURNAMENT_JSON))
     v3_data = _read_json(Path(research_v3_path or DEFAULT_RESEARCH_V3_JSON))
+    v6_path = (
+        Path(research_v6_path)
+        if research_v6_path is not None
+        else (
+            Path(research_v3_path).parent / DEFAULT_RESEARCH_V6_JSON.name
+            if research_v3_path is not None
+            else DEFAULT_RESEARCH_V6_JSON
+        )
+    )
+    v6_data = _read_json(v6_path)
     fwd_path = Path(forward_path or DEFAULT_FORWARD_JSON)
     b_dir = Path(book_dir or DEFAULT_BOOK_DIR)
 
@@ -383,11 +454,18 @@ def build_simple_investor_brief(
             v3_trp_row = cand
             break
 
+    v6_tri_row: Dict[str, Any] = {}
+    for cand in v6_data.get("candidates") or []:
+        if cand.get("strategy_id") == "V6_TRI_REGION_SAFE_CORE":
+            v6_tri_row = cand
+            break
+
     paa_weights = _row_weights(paa_row)
     meta_a_weights = _row_weights(meta_a_row)
     meta_b_weights = _row_weights(meta_b_row)
     meta_b_cash = float(meta_b_row.get("cash_weight_pct") or 0.0) if meta_b_row else 0.0
     v3_trp_weights = _row_weights(v3_trp_row)
+    v6_tri_weights = _row_weights(v6_tri_row)
 
     shares = [
         share
@@ -401,16 +479,29 @@ def build_simple_investor_brief(
 
     tournament_as_of = t_data.get("latest_date") or meta_a_row.get("latest_date")
     research_as_of = v3_trp_row.get("latest_date")
-    data_status = _build_data_status(
-        [
-            _source_status(
-                "tournament", "Strateji turnuvası", tournament_as_of,
-                bool(paa_weights is not None or meta_a_weights is not None), today,
-            ),
-            _source_status("research_v3", "v3 araştırması", research_as_of, v3_trp_weights is not None, today),
-        ]
+    research_v6_as_of = v6_tri_row.get("latest_date")
+    has_v6_context = bool(
+        research_v6_path is not None
+        or v6_path.is_file()
+        or (b_dir / "quant_v6_tri.json").is_file()
     )
-    dated = [str(d)[:10] for d in (meta_a_row.get("latest_date"), tournament_as_of, research_as_of) if d]
+    status_sources = [
+        _source_status(
+            "tournament", "Strateji turnuvası", tournament_as_of,
+            bool(paa_weights is not None or meta_a_weights is not None), today,
+        ),
+        _source_status("research_v3", "v3 araştırması", research_as_of, v3_trp_weights is not None, today),
+    ]
+    if has_v6_context:
+        status_sources.append(
+            _source_status("research_v6", "v6 3-Bölgeli araştırma", research_v6_as_of, v6_tri_weights is not None, today)
+        )
+    data_status = _build_data_status(status_sources)
+    dated = [
+        str(d)[:10]
+        for d in (meta_a_row.get("latest_date"), tournament_as_of, research_as_of, research_v6_as_of)
+        if d
+    ]
     as_of_date = max(dated) if dated else ""
     usdtry_end = bist_ref.get("usdtry_end")
     usdtry_rate: Optional[float] = round(float(usdtry_end), 2) if usdtry_end else None
@@ -551,6 +642,7 @@ def build_simple_investor_brief(
         ]
 
     v3_full = v3_trp_row.get("full_2008_plus") or {}
+    v6_full = v6_tri_row.get("full_2008_plus") or {}
     ortho = v3_trp_row.get("orthogonality_vs_meta_a") or {}
     meta_b_oos = meta_b_row.get("oos") or {}
 
@@ -580,6 +672,22 @@ def build_simple_investor_brief(
             "estimated_annual_cost_pct": 0.06,
             "rebalance_cadence": "Ayda 1 kez (ay başında 5 dakikalık kontrol)",
             "assets": _normalize_weights_pct(_blend_weights_50_50(meta_a_weights, v3_trp_weights)),
+        })
+    if v6_tri_weights is not None:
+        profiles.append({
+            "id": "tri_region",
+            "emoji": "🌍",
+            "title": "3-Bölgeli Çekirdek (ABD + Avrupa + BIST)",
+            "subtitle": "Midas üzerinden ABD, Avrupa ve yalnızca dolar trendi açıkken minik BIST korumalı sepet",
+            "recommended": False,
+            "engine_note": (
+                "19 yıllık (2008–2026) v6 3-Bölgeli Güvenli Çekirdek — Avrupa ≤%25, "
+                "dolar-kapılı minimal BIST ≤%15, %8 hedef dalgalanma (5/5 doğrulama kapısını geçti)."
+            ),
+            "historical_max_dd_pct": v6_full.get("max_drawdown_pct"),
+            "estimated_annual_cost_pct": 0.05,
+            "rebalance_cadence": "Ayda 1 kez (Midas ABD + BIST / IBKR UCITS uyumlu)",
+            "assets": _normalize_weights_pct(v6_tri_weights),
         })
     if meta_b_weights is not None:
         profiles.append({

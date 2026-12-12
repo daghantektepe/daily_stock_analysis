@@ -488,8 +488,13 @@ const SimpleInvestorHomePage: React.FC = () => {
               </p>
             ) : null}
 
-            {/* 3 Risk Profile Selector Cards */}
-            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+            {/* Risk Profile Selector Cards */}
+            <div
+              className={cn(
+                'mt-4 grid grid-cols-1 gap-3',
+                brief.profiles.length >= 4 ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3',
+              )}
+            >
               {brief.profiles.map((profile) => {
                 const selected = activeProfile?.id === profile.id;
                 return (
@@ -663,7 +668,12 @@ const SimpleInvestorHomePage: React.FC = () => {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-3',
+                  brief.paper_exam.length >= 4 ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3',
+                )}
+              >
                 {brief.paper_exam.map((item) => {
                   const pct = Math.min(100, Math.round((item.forward_days / item.target_days) * 100));
                   return (

@@ -17,6 +17,7 @@ const MARKET_LABEL_KEYS: Record<DecisionSignalMarket, UiTextKey> = {
   kr: 'decisionSignals.market.kr',
   tw: 'decisionSignals.market.tw',
   tr: 'decisionSignals.market.tr',
+  eu: 'decisionSignals.market.eu',
 };
 
 const MARKET_PHASE_LABEL_KEYS: Record<MarketPhaseValue, UiTextKey> = {

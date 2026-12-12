@@ -4,7 +4,7 @@ interface ValidationResult {
   normalized: string;
 }
 
-const SUPPORTED_QUERY_CHARACTERS = /^[A-Z0-9.\u3400-\u9FFF\s]+$/;
+const SUPPORTED_QUERY_CHARACTERS = /^[A-Z0-9.\-\u3400-\u9FFF\s]+$/;
 
 const STOCK_CODE_PATTERNS = [
   /^\d{6}$/, // A-share 6-digit code
@@ -16,7 +16,8 @@ const STOCK_CODE_PATTERNS = [
   /^\d{4,5}\.T$/, // Japan Yahoo suffix format, for example 7203.T
   /^\d{6}\.(KS|KQ)$/, // Korea Yahoo suffix format, for example 005930.KS or 035720.KQ
   /^[A-Z][A-Z0-9]{2,5}\.IS$/, // Borsa Istanbul Yahoo suffix format, for example THYAO.IS
-  /^[A-Z]{1,5}(?:\.(?:US|[A-Z]))?$/, // Common US ticker format
+  /^[A-Z][A-Z0-9-]{1,7}\.(DE|AS|PA|L|SW|MI|MC|CO)$/, // European Yahoo suffix format, for example SAP.DE, ASML.AS, AZN.L
+  /^[A-Z]{1,5}(?:\.(?:US|[A-KM-Z]))?$/, // Common US ticker format (excludes .L London suffix)
 ];
 
 /**

@@ -38,7 +38,16 @@ except ImportError:
     )
 
 # Market -> exchange code (exchange-calendars)
-MARKET_EXCHANGE = {"cn": "XSHG", "hk": "XHKG", "us": "XNYS", "jp": "XTKS", "kr": "XKRX", "tw": "XTAI", "tr": "XIST"}
+MARKET_EXCHANGE = {
+    "cn": "XSHG",
+    "hk": "XHKG",
+    "us": "XNYS",
+    "jp": "XTKS",
+    "kr": "XKRX",
+    "tw": "XTAI",
+    "tr": "XIST",
+    "eu": "XETR",
+}
 
 # Market -> IANA timezone for "today"
 MARKET_TIMEZONE = {
@@ -49,6 +58,7 @@ MARKET_TIMEZONE = {
     "kr": "Asia/Seoul",
     "tw": "Asia/Taipei",
     "tr": "Europe/Istanbul",
+    "eu": "Europe/Berlin",
 }
 
 # P0 market phase baseline (Issue #1386). This is an intentionally small
@@ -69,6 +79,8 @@ _CLOSING_AUCTION_WINDOW_MINUTES = {
     # Europe/Istanbul); the closing session runs *after* that close, so there
     # is no pre-close auction window to carve out of the regular session.
     "tr": 0,
+    # eu: XETR continuous session closes at 17:30 Europe/Berlin; closing auction runs at/after 17:30.
+    "eu": 0,
 }
 _SUPPORTED_ANALYSIS_PHASES = {
     "auto",

@@ -20,6 +20,10 @@ from src.quant.strategies.library import (
     run_all_base_strategies,
 )
 from src.quant.strategies.research_v3 import compute_v3_trend_risk_parity_bil_weights
+from src.quant.strategies.research_v6 import (
+    compute_v6_tri_region_safe_weights,
+    prepare_tri_region_usd_prices,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +153,26 @@ def _build_backtest_equity(strategy_key: str) -> Tuple[str, pd.Series, Optional[
         spy = prices["SPY"] if "SPY" in prices.columns else None
         eq = res.equity_curve if res.equity_curve is not None else pd.Series(dtype=float)
         return "v3 Vol-Frenli Trend Risk Paritesi (BIL)", eq, spy, res.oos.to_dict()
+
+    if key == "v6_tri":
+        raw = _load_cached_closes("closes_tri_region_v6.csv")
+        prices = prepare_tri_region_usd_prices(raw if not raw.empty else us_etf)
+        if prices.empty:
+            return "v6_tri", pd.Series(dtype=float), None, {}
+        rf = prices["BIL"].pct_change().fillna(0.0) if "BIL" in prices.columns else None
+        weights = compute_v6_tri_region_safe_weights(prices)
+        spec = StrategySpec(
+            strategy_id="V6_TRI_REGION_SAFE_CORE",
+            name="v6 3-Bölgeli Güvenli Çekirdek (ABD + Avrupa + Minimal BIST)",
+            universe="tri_region_v6",
+            category="Tri-Region Safe Core",
+            description="ABD + Avrupa + USD-kapılı minimal BIST güvenli çekirdeği.",
+            cost_bps=5.0,
+        )
+        res = backtest_weight_matrix(prices, weights, spec, oos_start="2008-01-01", rf_returns=rf)
+        spy = prices["SPY"] if "SPY" in prices.columns else None
+        eq = res.equity_curve if res.equity_curve is not None else pd.Series(dtype=float)
+        return "v6 3-Bölgeli Güvenli Çekirdek (ABD + Avrupa + Minimal BIST)", eq, spy, res.oos.to_dict()
 
     if us_etf.empty:
         return key.upper(), pd.Series(dtype=float), None, {}

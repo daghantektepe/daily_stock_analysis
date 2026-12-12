@@ -94,6 +94,7 @@ def test_build_simple_investor_brief_from_isolated_snapshots(tmp_path: Path) -> 
 def _patch_default_paths(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(sib, "DEFAULT_TOURNAMENT_JSON", tmp_path / "tournament_latest.json")
     monkeypatch.setattr(sib, "DEFAULT_RESEARCH_V3_JSON", tmp_path / "research_v3_latest.json")
+    monkeypatch.setattr(sib, "DEFAULT_RESEARCH_V6_JSON", tmp_path / "research_v6_latest.json")
     monkeypatch.setattr(sib, "DEFAULT_FORWARD_JSON", tmp_path / "forward_validation.json")
     monkeypatch.setattr(sib, "DEFAULT_BOOK_DIR", tmp_path)
 
@@ -269,4 +270,43 @@ def test_paper_exam_ignores_pre_freeze_history_rows(tmp_path: Path) -> None:
     assert meta_exam["forward_days"] == 1
     assert meta_exam["return_pct"] == pytest.approx(0.16, abs=0.01)
     assert meta_exam["benchmark_return_pct"] == pytest.approx(4.71, abs=0.01)
+
+
+def test_simple_brief_adds_tri_region_profile_and_exam_when_v6_snapshot_exists(tmp_path: Path) -> None:
+    _write_snapshots(tmp_path)
+    (tmp_path / "research_v6_latest.json").write_text(
+        json.dumps({
+            "candidates": [{
+                "strategy_id": "V6_TRI_REGION_SAFE_CORE",
+                "latest_date": "2026-11-21",
+                "full_2008_plus": {"max_drawdown_pct": -6.1},
+                "current_weights": {"BIL": 70.0, "VGK": 15.0, "USMV": 10.0, "THYAO_USD": 5.0},
+            }],
+        }),
+        encoding="utf-8",
+    )
+    fwd_data = json.loads((tmp_path / "forward_validation.json").read_text(encoding="utf-8"))
+    fwd_data["strategies"]["v6_tri"] = {"frozen_date": "2026-11-20", "fingerprint": {"sha256": "1234567890ab"}}
+    (tmp_path / "forward_validation.json").write_text(json.dumps(fwd_data), encoding="utf-8")
+    (tmp_path / "quant_v6_tri.json").write_text(
+        json.dumps({"initial_capital": 10000.0, "nav": 10020.0, "history": [{"date": "2026-11-20", "nav": 10000.0, "benchmark_nav": 10000.0}, {"date": "2026-11-21", "nav": 10020.0, "benchmark_nav": 9950.0}]}),
+        encoding="utf-8",
+    )
+
+    brief = build_simple_investor_brief(
+        tournament_path=tmp_path / "tournament_latest.json",
+        research_v3_path=tmp_path / "research_v3_latest.json",
+        research_v6_path=tmp_path / "research_v6_latest.json",
+        forward_path=tmp_path / "forward_validation.json",
+        book_dir=tmp_path,
+        today=FRESH_DAY,
+    )
+    assert [p["id"] for p in brief["profiles"]] == ["cautious", "balanced", "tri_region", "growth"]
+    tri_profile = next(p for p in brief["profiles"] if p["id"] == "tri_region")
+    assert tri_profile["historical_max_dd_pct"] == -6.1
+    symbols = [a["symbol"] for a in tri_profile["assets"]]
+    assert "THYAO.IS" in symbols
+    assert "VGK" in symbols
+    assert any(item["strategy_key"] == "v6_tri" and item["forward_days"] == 1 for item in brief["paper_exam"])
+    assert any(src["key"] == "research_v6" and src["available"] is True for src in brief["data_status"]["sources"])
 

@@ -118,7 +118,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const MARKET_OPTIONS: DecisionSignalMarket[] = ['cn', 'hk', 'us', 'jp', 'kr', 'tw', 'tr'];
+const MARKET_OPTIONS: DecisionSignalMarket[] = ['cn', 'hk', 'us', 'jp', 'kr', 'tw', 'tr', 'eu'];
 const ACTION_OPTIONS: DecisionAction[] = ['buy', 'add', 'hold', 'reduce', 'sell', 'watch', 'avoid', 'alert'];
 const PHASE_OPTIONS: MarketPhaseValue[] = ['premarket', 'intraday', 'lunch_break', 'closing_auction', 'postmarket', 'non_trading', 'unknown'];
 const SOURCE_OPTIONS: DecisionSignalSourceType[] = ['analysis', 'agent', 'alert', 'market_review', 'manual'];
@@ -238,6 +238,7 @@ function normalizeDecisionSignalMarket(value: unknown): DecisionSignalMarket | u
   if (market === 'KR') return 'kr';
   if (market === 'TW') return 'tw';
   if (market === 'TR') return 'tr';
+  if (market === 'EU') return 'eu';
   if (MARKET_OPTIONS.includes(market.toLowerCase() as DecisionSignalMarket)) {
     return market.toLowerCase() as DecisionSignalMarket;
   }

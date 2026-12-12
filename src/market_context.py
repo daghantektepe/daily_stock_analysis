@@ -82,6 +82,10 @@ _MARKET_ROLES = {
         "zh": "土耳其股",
         "en": "Turkey (Borsa Istanbul) stock",
     },
+    "eu": {
+        "zh": "欧股",
+        "en": "European stock / UCITS ETF",
+    },
 }
 
 _MARKET_GUIDELINES = {
@@ -164,6 +168,20 @@ _MARKET_GUIDELINES = {
             "TRY FX versus USD/EUR, Central Bank of the Republic of Turkey (TCMB) rate decisions, foreign ownership ratios and flows, "
             "and KAP (Public Disclosure Platform) filings; BIST equities normally have a ±10% daily price limit and settle T+2; "
             "do not apply China A-share-specific concepts such as Northbound flows, Dragon Tiger lists, or margin-financing narratives."
+        ),
+    },
+    "eu": {
+        "zh": (
+            "- 本次分析对象为 **欧股 / 欧洲 UCITS ETF**（欧洲交易所上市，Yahoo Finance 后缀 `.DE` Xetra、`.AS` 阿姆斯特丹、`.PA` 巴黎、`.L` 伦敦、`.SW` 瑞士、`.MI` 米兰、`.MC` 马德里、`.CO` 哥本哈根）。\n"
+            "- 请按欧洲市场语境分析，关注欧洲央行（ECB）/英格兰银行（BoE）/瑞士央行（SNB）利率路径、欧元/英镑/瑞郎（EUR/GBP/CHF）汇率、"
+            "STOXX Europe 600 / DAX / FTSE 100 周期以及 UCITS 分红/累积基金结构；伦敦 `.L` 个股可能以英便士（GBp/GBX）报价；"
+            "不要套用 A 股专属的涨跌停、北向资金、龙虎榜、融资融券等概念。"
+        ),
+        "en": (
+            "- This analysis covers a **European stock or UCITS ETF** (listed on Xetra `.DE`, Euronext `.AS`/`.PA`, London `.L`, SIX `.SW`, Milan `.MI`, Madrid `.MC`, or Copenhagen `.CO`).\n"
+            "- Use European-market context: ECB / BoE / SNB monetary policy, EUR/GBP/CHF FX dynamics, STOXX Europe 600 / DAX / FTSE sector cycles, "
+            "and UCITS accumulating vs distributing fund mechanics (note that London `.L` equities may be quoted in pence `GBp`/`GBX`); "
+            "do not apply China A-share-specific concepts such as daily price-limit boards, Northbound flows, Dragon Tiger lists, or margin-financing narratives."
         ),
     },
 }

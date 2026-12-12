@@ -3288,9 +3288,10 @@ class SearchService:
         # 分支在 canonical 之后为不可达死代码，已删除。
         if code.isdigit() and len(code) == 5:
             return True
-        # Borsa Istanbul ``THYAO.IS``: Chinese query templates would miss
-        # Turkish/English coverage, so use the foreign (English) dimensions.
-        if get_suffix_market(code) == "tr":
+        # Borsa Istanbul ``THYAO.IS`` and European ``SAP.DE`` / ``ASML.AS``:
+        # Chinese query templates would miss Turkish/European/English coverage,
+        # so use the foreign (English) dimensions.
+        if get_suffix_market(code) in {"tr", "eu"}:
             return True
         return False
 
@@ -3590,6 +3591,10 @@ class SearchService:
             elif suffix == "US" and re.fullmatch(r"[A-Z]{1,5}", base):
                 code_for_variants = base
             elif suffix == "IS" and re.fullmatch(r"[A-Z0-9]{2,10}", base):
+                extra_non_us_term = base
+            elif suffix in {"DE", "AS", "PA", "L", "SW", "MI", "MC", "CO"} and re.fullmatch(
+                r"[A-Z][A-Z0-9-]{1,7}", base
+            ):
                 extra_non_us_term = base
 
         is_us_ticker = bool(cls._US_STOCK_RE.match(code_for_variants))

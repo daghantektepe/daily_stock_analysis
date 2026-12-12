@@ -30,8 +30,8 @@ except Exception:  # pragma: no cover - optional dependency path
     yf = None
 
 EPS = 1e-8
-VALID_MARKETS = {"cn", "hk", "us", "jp", "kr", "tw", "tr"}
-PARTIAL_VALUATION_MARKETS = {"jp", "kr", "tw", "tr"}
+VALID_MARKETS = {"cn", "hk", "us", "jp", "kr", "tw", "tr", "eu"}
+PARTIAL_VALUATION_MARKETS = {"jp", "kr", "tw", "tr", "eu"}
 VALID_COST_METHODS = {"fifo", "avg"}
 VALID_SIDES = {"buy", "sell"}
 VALID_CASH_DIRECTIONS = {"in", "out"}
@@ -1749,4 +1749,7 @@ class PortfolioService:
         if market == "tr":
             # BIST quotes are TRY-denominated; defaulting to CNY would misstate cost basis.
             return "TRY"
+        if market == "eu":
+            # Default European accounts to EUR (Xetra/Euronext core currency).
+            return "EUR"
         return "CNY"

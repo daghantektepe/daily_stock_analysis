@@ -23,9 +23,9 @@ from src.quant.snapshot_refresh import format_snapshot_refresh_report, refresh_s
 
 
 def test_v3_trp_is_a_default_strategy() -> None:
-    assert DEFAULT_QUANT_PAPER_STRATEGIES == ("paa", "meta_a", "v3_trp")
-    assert normalize_quant_paper_strategies(None) == ["paa", "meta_a", "v3_trp"]
-    assert normalize_quant_paper_strategies(["all"]) == ["paa", "meta_a", "v3_trp"]
+    assert DEFAULT_QUANT_PAPER_STRATEGIES == ("paa", "meta_a", "v3_trp", "v6_tri")
+    assert normalize_quant_paper_strategies(None) == ["paa", "meta_a", "v3_trp", "v6_tri"]
+    assert normalize_quant_paper_strategies(["all"]) == ["paa", "meta_a", "v3_trp", "v6_tri"]
 
 
 def test_config_default_includes_v3_trp(monkeypatch, tmp_path: Path) -> None:
@@ -37,7 +37,7 @@ def test_config_default_includes_v3_trp(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.delenv("QUANT_PAPER_STRATEGIES", raising=False)
     Config.reset_instance()
     try:
-        assert Config.get_instance().quant_paper_strategies == ["paa", "meta_a", "v3_trp"]
+        assert Config.get_instance().quant_paper_strategies == ["paa", "meta_a", "v3_trp", "v6_tri"]
     finally:
         Config.reset_instance()
 
@@ -167,7 +167,7 @@ def test_refresh_failure_keeps_previous_snapshot_and_reports_it(tmp_path: Path) 
 
 def test_daily_refresh_never_writes_tracked_docs(tmp_path: Path, monkeypatch) -> None:
     """The real runners must pass write_report=False so git pull keeps working on E:\\."""
-    from src.quant import research_lab, tournament
+    from src.quant import research_lab, research_v6_lab, tournament
 
     captured = {}
 
@@ -179,13 +179,20 @@ def test_daily_refresh_never_writes_tracked_docs(tmp_path: Path, monkeypatch) ->
         captured["research"] = kwargs
         return {"candidates": [{"latest_date": "2026-11-20"}], "promoted_ids": []}
 
+    def fake_research_v6(**kwargs):
+        captured["research_v6"] = kwargs
+        return {"candidates": [{"latest_date": "2026-12-09"}], "promoted_ids": ["V6_TRI_REGION_SAFE_CORE"]}
+
     monkeypatch.setattr(tournament, "run_tournament", fake_tournament)
     monkeypatch.setattr(research_lab, "run_strategy_research_v3", fake_research)
+    monkeypatch.setattr(research_v6_lab, "run_strategy_research_v6", fake_research_v6)
     result = refresh_strategy_snapshots(cache_dir=tmp_path)
     assert result["ok"] is True
     assert captured["tournament"]["write_report"] is False
     assert captured["research"]["write_report"] is False
     assert captured["research"]["json_path"] == tmp_path / "research_v3_latest.json"
+    assert captured["research_v6"]["write_report"] is False
+    assert captured["research_v6"]["json_path"] == tmp_path / "research_v6_latest.json"
 
 
 def test_research_lab_write_report_false_keeps_docs_untouched(tmp_path: Path) -> None:

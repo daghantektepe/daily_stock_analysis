@@ -20,6 +20,7 @@ const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Ey
 const STRATEGY_OPTS = [
   { key: 'meta_a', label: 'Meta-Portföy A v2' },
   { key: 'v3_trp', label: 'v3 Risk Paritesi (19Y)' },
+  { key: 'v6_tri', label: 'v6 3-Bölgeli Çekirdek' },
   { key: 'paa', label: 'PAA Çöküş Kalkanı' },
 ];
 

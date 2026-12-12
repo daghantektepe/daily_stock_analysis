@@ -2411,9 +2411,9 @@ class Config:
             quant_paper_enabled=parse_env_bool(os.getenv('QUANT_PAPER_ENABLED'), default=False),
             quant_paper_strategies=[
                 item.strip().lower()
-                for item in (os.getenv('QUANT_PAPER_STRATEGIES') or 'paa,meta_a,v3_trp').split(',')
+                for item in (os.getenv('QUANT_PAPER_STRATEGIES') or 'paa,meta_a,v3_trp,v6_tri').split(',')
                 if item.strip()
-            ] or ["paa", "meta_a", "v3_trp"],
+            ] or ["paa", "meta_a", "v3_trp", "v6_tri"],
             quant_paper_capital=parse_env_float(
                 os.getenv('QUANT_PAPER_CAPITAL'), 10000.0, field_name='QUANT_PAPER_CAPITAL', minimum=100.0,
             ),

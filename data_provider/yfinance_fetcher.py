@@ -99,6 +99,11 @@ class YfinanceFetcher(BaseFetcher):
         """Return True for Borsa Istanbul suffix-only Yahoo symbols (``THYAO.IS`` / ``XU100.IS``)."""
         return is_suffix_market_symbol(stock_code, "tr")
 
+    @staticmethod
+    def _is_eu_suffix_stock(stock_code: str) -> bool:
+        """Return True for European suffix-only Yahoo symbols (``SAP.DE`` / ``ASML.AS`` / ``AZN.L``)."""
+        return is_suffix_market_symbol(stock_code, "eu")
+
     def _convert_stock_code(self, stock_code: str) -> str:
         """
         转换股票代码为 Yahoo Finance 格式
@@ -141,8 +146,9 @@ class YfinanceFetcher(BaseFetcher):
             self._is_jp_kr_suffix_stock(code)
             or self._is_tw_suffix_stock(code)
             or self._is_tr_suffix_stock(code)
+            or self._is_eu_suffix_stock(code)
         ):
-            logger.debug(f"识别为日韩台土 Yahoo suffix 代码: {code}")
+            logger.debug(f"识别为日韩台土欧 Yahoo suffix 代码: {code}")
             return code
 
         # 港股：hk前缀 -> .HK后缀
@@ -858,8 +864,9 @@ class YfinanceFetcher(BaseFetcher):
             or self._is_jp_kr_suffix_stock(stock_code)
             or self._is_tw_suffix_stock(stock_code)
             or self._is_tr_suffix_stock(stock_code)
+            or self._is_eu_suffix_stock(stock_code)
         ):
-            logger.debug(f"[Yfinance] {stock_code} 不是美股或日韩台土 suffix 代码，跳过")
+            logger.debug(f"[Yfinance] {stock_code} 不是美股或日韩台土欧 suffix 代码，跳过")
             return None
 
         try:

@@ -274,6 +274,7 @@ const zh = {
   'decisionSignals.latestTitle': '按股票查询最新信号',
   'decisionSignals.market': '市场',
   'decisionSignals.market.cn': 'A 股',
+  'decisionSignals.market.eu': '欧股',
   'decisionSignals.market.hk': '港股',
   'decisionSignals.market.jp': '日股',
   'decisionSignals.market.kr': '韩股',
@@ -1243,6 +1244,7 @@ const en: Record<UiTextKey, string> = {
   'decisionSignals.latestTitle': 'Latest signals by stock',
   'decisionSignals.market': 'Market',
   'decisionSignals.market.cn': 'A-shares',
+  'decisionSignals.market.eu': 'Europe',
   'decisionSignals.market.hk': 'Hong Kong',
   'decisionSignals.market.jp': 'Japan',
   'decisionSignals.market.kr': 'Korea',
@@ -1938,6 +1940,8 @@ const en: Record<UiTextKey, string> = {
 
 const tr: Record<UiTextKey, string> = {
   ...en,
+  'decisionSignals.market.eu': 'Avrupa',
+  'decisionSignals.market.tr': 'Türkiye (BIST)',
   'common.cancel': 'İptal',
   'common.close': 'Kapat',
   'common.closeDrawer': 'Paneli kapat',

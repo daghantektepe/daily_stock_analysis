@@ -66,6 +66,14 @@ describe('normalizeStockCode', () => {
     expect(normalizeStockCode('THYAO')).toBe('THYAO');
   });
 
+  it('keeps European Yahoo suffix codes in canonical uppercase form', () => {
+    expect(normalizeStockCode('sap.de')).toBe('SAP.DE');
+    expect(normalizeStockCode('asml.as')).toBe('ASML.AS');
+    expect(normalizeStockCode('mc.pa')).toBe('MC.PA');
+    expect(normalizeStockCode('azn.l')).toBe('AZN.L');
+    expect(normalizeStockCode('novo-b.co')).toBe('NOVO-B.CO');
+  });
+
   it('keeps TW Yahoo suffix codes (.TW / .TWO) in canonical uppercase suffix form', () => {
     expect(normalizeStockCode('2330.tw')).toBe('2330.TW');
     expect(normalizeStockCode('0050.TW')).toBe('0050.TW');

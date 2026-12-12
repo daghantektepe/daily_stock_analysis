@@ -1402,7 +1402,7 @@ def build_dsa_mcp_tools() -> List[McpToolSpec]:
                 "properties": {
                     "strategies": {
                         "type": "array",
-                        "items": {"type": "string", "enum": ["paa", "meta_a", "v3_trp"]},
+                        "items": {"type": "string", "enum": ["paa", "meta_a", "v3_trp", "v6_tri"]},
                         "description": "Optional list of strategy books (default: configured + frozen strategies).",
                     },
                     "step_paper": {
@@ -1440,7 +1440,7 @@ def build_dsa_mcp_tools() -> List[McpToolSpec]:
                 "properties": {
                     "strategies": {
                         "type": "array",
-                        "items": {"type": "string", "enum": ["paa", "meta_a", "v3_trp"]},
+                        "items": {"type": "string", "enum": ["paa", "meta_a", "v3_trp", "v6_tri"]},
                         "description": "Optional list (default: configured + frozen quant paper strategies).",
                     },
                 },

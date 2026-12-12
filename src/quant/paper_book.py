@@ -17,8 +17,13 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 import pandas as pd
 
 from src.quant.data_loader import MACRO_V3_UNIVERSE, US_ETF_UNIVERSE, load_universe_closes
+from src.quant.research_v6_lab import load_tri_region_v6_closes
 from src.quant.strategies.library import compute_meta_a_weights, compute_paa_weights
 from src.quant.strategies.research_v3 import compute_v3_trend_risk_parity_bil_weights
+from src.quant.strategies.research_v6 import (
+    compute_v6_tri_region_safe_weights,
+    prepare_tri_region_usd_prices,
+)
 from src.services.strategy_paper_book import (
     DEFAULT_BOOK_DIR,
     QuantAllocationPaperBook,
@@ -53,9 +58,18 @@ QUANT_PAPER_SPECS: Dict[str, Dict[str, Any]] = {
         "weight_fn": compute_v3_trend_risk_parity_bil_weights,
         "requires_macro_v3": True,
     },
+    "v6_tri": {
+        "name": "quant_v6_tri",
+        "strategy_key": "v6_tri",
+        "strategy_id": "V6_TRI_REGION_SAFE_CORE",
+        "label": "v6 3-Bölgeli Güvenli Çekirdek (ABD + Avrupa + Minimal BIST)",
+        "benchmark_symbol": "SPY",
+        "weight_fn": compute_v6_tri_region_safe_weights,
+        "requires_tri_region_v6": True,
+    },
 }
 
-DEFAULT_QUANT_PAPER_STRATEGIES = ("paa", "meta_a", "v3_trp")
+DEFAULT_QUANT_PAPER_STRATEGIES = ("paa", "meta_a", "v3_trp", "v6_tri")
 
 
 def normalize_quant_paper_strategies(raw: Optional[Sequence[str]]) -> List[str]:
@@ -133,6 +147,7 @@ def load_quant_paper_prices(
     start_date: str = "2018-01-01",
     cache_dir: Optional[Path] = None,
     include_macro_v3: bool = False,
+    include_tri_region_v6: bool = False,
 ) -> pd.DataFrame:
     """Load completed daily closes for the US ETF universe (drops today's unfinished bar)."""
     frame = load_universe_closes(
@@ -157,6 +172,21 @@ def load_quant_paper_prices(
                 extra = [c for c in macro_frame.columns if c not in frame.columns]
                 if extra:
                     frame = frame.join(macro_frame[extra], how="outer").sort_index().ffill()
+    if include_tri_region_v6:
+        tri_raw = load_tri_region_v6_closes(
+            start_date=start_date,
+            cache_dir=cache_dir,
+            force_refresh=force_refresh,
+        )
+        tri_usd = prepare_tri_region_usd_prices(tri_raw)
+        if tri_usd is not None and not tri_usd.empty:
+            if frame is None or frame.empty:
+                frame = tri_usd
+            else:
+                # Left join keeps the frozen books' date axis unchanged.
+                extra = [c for c in tri_usd.columns if c not in frame.columns]
+                if extra:
+                    frame = frame.join(tri_usd[extra], how="left").sort_index().ffill()
     if frame is None or frame.empty:
         return pd.DataFrame()
     today = pd.Timestamp.utcnow().tz_localize(None).normalize()
@@ -180,10 +210,15 @@ def step_quant_paper_books(
     """Advance all requested quant StrategyPaperBooks (PAA / Meta-Portfolio A / v3) to the latest completed close."""
     keys = normalize_quant_paper_strategies(strategies)
     needs_macro_v3 = any(bool(QUANT_PAPER_SPECS.get(k, {}).get("requires_macro_v3")) for k in keys)
+    needs_tri_v6 = any(bool(QUANT_PAPER_SPECS.get(k, {}).get("requires_tri_region_v6")) for k in keys)
     price_frame = (
         prices
         if prices is not None
-        else load_quant_paper_prices(force_refresh=force_refresh_prices, include_macro_v3=needs_macro_v3)
+        else load_quant_paper_prices(
+            force_refresh=force_refresh_prices,
+            include_macro_v3=needs_macro_v3,
+            include_tri_region_v6=needs_tri_v6,
+        )
     )
     if price_frame is None or price_frame.empty:
         return {

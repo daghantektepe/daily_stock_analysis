@@ -554,7 +554,7 @@ def step_quant_paper(req: QuantPaperStepRequest) -> QuantPaperBooksResponse:
 
 @router.get("/tearsheet", response_model=QuantTearsheetResponse)
 def get_quant_tearsheet(
-    strategy: str = Query("meta_a", description="Strategy key: meta_a, v3_trp, or paa"),
+    strategy: str = Query("meta_a", description="Strategy key: meta_a, v3_trp, v6_tri, or paa"),
     mode: str = Query("backtest", description="Data source mode: backtest or paper"),
 ) -> QuantTearsheetResponse:
     """QuantStats-style monthly return calendar heatmap, underwater drawdown, and TRY/USD/CPI check."""

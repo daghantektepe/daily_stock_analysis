@@ -43,6 +43,17 @@ _SUFFIX_MARKET_SPECS: tuple[SuffixMarketSpec, ...] = (
     # (``THYAO.IS``, ``A1CAP.IS``) and index codes such as ``XU100.IS``.
     # Base must start with a letter so bare digits never collide with CN/HK.
     SuffixMarketSpec("tr", ("IS",), (), re.compile(r"[A-Z][A-Z0-9]{2,5}")),
+    # European exchanges (Xetra ``.DE``, Amsterdam ``.AS``, Paris ``.PA``,
+    # London ``.L``, Swiss SIX ``.SW``, Milan ``.MI``, Madrid ``.MC``,
+    # Copenhagen ``.CO``): 2-8 char alphanumeric/hyphen base starting with a
+    # letter (e.g. ``SAP.DE``, ``ASML.AS``, ``MC.PA``, ``AZN.L``, ``EXSA.DE``,
+    # ``NOVO-B.CO``). Bare tickers remain in the US namespace.
+    SuffixMarketSpec(
+        "eu",
+        ("DE", "AS", "PA", "L", "SW", "MI", "MC", "CO"),
+        (),
+        re.compile(r"[A-Z][A-Z0-9-]{1,7}"),
+    ),
 )
 
 _MARKET_TO_SPEC = {spec.market: spec for spec in _SUFFIX_MARKET_SPECS}
@@ -103,6 +114,10 @@ def is_tw_suffix_symbol(stock_code: str) -> bool:
 
 def is_tr_suffix_symbol(stock_code: str) -> bool:
     return is_suffix_market_symbol(stock_code, "tr")
+
+
+def is_eu_suffix_symbol(stock_code: str) -> bool:
+    return is_suffix_market_symbol(stock_code, "eu")
 
 
 def normalize_suffix_market_symbol(stock_code: str) -> Optional[str]:

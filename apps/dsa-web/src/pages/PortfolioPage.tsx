@@ -141,8 +141,8 @@ function formatPortfolioLimitation(limitation: string, language: PortfolioPageLa
   return PORTFOLIO_LIMITATION_LABELS[limitation]?.[language] ?? limitation;
 }
 
-const DECISION_SIGNAL_MARKETS = new Set<DecisionSignalMarket>(['cn', 'hk', 'us', 'jp', 'kr', 'tw', 'tr']);
-type PortfolioAccountMarket = 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw' | 'tr';
+const DECISION_SIGNAL_MARKETS = new Set<DecisionSignalMarket>(['cn', 'hk', 'us', 'jp', 'kr', 'tw', 'tr', 'eu']);
+type PortfolioAccountMarket = 'cn' | 'hk' | 'us' | 'jp' | 'kr' | 'tw' | 'tr' | 'eu';
 
 function toDecisionSignalMarket(value: string | null | undefined): DecisionSignalMarket | undefined {
   const normalized = String(value || '').toLowerCase();
@@ -1132,6 +1132,7 @@ const PortfolioPage: React.FC = () => {
               <option value="kr">Piyasa: Güney Kore (kr)</option>
               <option value="tw">Piyasa: Tayvan (tw)</option>
               <option value="tr">Piyasa: Borsa İstanbul (tr)</option>
+              <option value="eu">Piyasa: Avrupa (eu)</option>
             </select>
             <button type="submit" className="btn-secondary text-sm" disabled={accountCreating}>
               {accountCreating ? 'Oluşturuluyor...' : 'Hesap Oluştur'}

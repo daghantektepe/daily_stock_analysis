@@ -1,6 +1,6 @@
 # Antigravity Devir Notu — Program Durumu ve Yapılacaklar
 
-**İlk sürüm:** 23 Kasım 2026 · **Son güncelleme:** 29 Kasım 2026 · **Hazırlayan:** Claude (bulut oturumu)
+**İlk sürüm:** 23 Kasım 2026 · **Son güncelleme:** 12 Aralık 2026 · **Hazırlayan:** Claude (bulut oturumu)
 **Dal:** `feat/cli-mcp-quant-tournament`
 **Kurulum:** Kullanıcı `E:\daily_stock_analysis` üzerinde Windows PowerShell 5.1 kullanıyor.
 
@@ -288,3 +288,24 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 - **Motor sağlaması:** `scripts/crosscheck_engines.py` aynı 5-SMA kuralını vectorbt ile bağımsız olarak kurar ve iki iç motorla karşılaştırır. Sonuçlar ve yorum `docs/live-scanner.md` "Motor sağlaması" bölümünde. Özet: dilim motoru vectorbt ile birebir aynı; turnuva motoru günlük dengeleme maliyetini saymadığı için yılda 0,14 puan iyimser. Kod hatası bulunmadı.
 - **Bağımlılık:** `requirements-research.txt` (`vectorbt==0.27.2`, `numba==0.61.2`). numba 0.68 ile vectorbt 0.27.2 derlenmiyor, bu yüzden sabitlendi. Ana `requirements.txt`'ye eklenmedi; CI'da vectorbt gerektiren iki test atlanır (`tests/test_engine_crosscheck.py`).
 - **Hisse stratejileri** (`--only equity`): turnuva motoru ve sanal defter motoru vectorbt ile örtüşüyor (≤ 0,06 puan). Model farkı: meta_a defteri, ay içi 208 ağırlık değişikliğini ay başına kadar uygulamadığından turnuva beklentisinin yılda ~1,2 puan gerisinde (120 günde ~−0,6 puan). Sınav kuralları ve dondurulmuş ayarlar değiştirilmedi; 14 Mayıs 2027 değerlendirmesinde meta_a yorumlanırken bu fark hesaba katılmalı. Parmak izleri (87e22a6b3559, 37a7ab36a0d9, ae4754108564) kontrol edildi, değişmedi.
+
+### 2026-12-12 — Azure sunucusu ve Avrupa + v6 3-Bölgeli Güvenli Çekirdek
+
+**Program artık Azure'da çalışıyor (7 Aralık'tan beri):**
+- Sunucu: `vm-dsa-trading` (Azure for Students, Poland Central, Ubuntu, ~1 GB RAM + 4 GB swap). Kod `~/daily_stock_analysis`, dal `feat/cli-mcp-quant-tournament`.
+- Servisler: `dsa-web.service` (`main.py --serve --schedule`: web, zamanlayıcı, Otomasyon Merkezi) ve `dsa-kap.service` (BIST KAP izleyici). İkisi de `Restart=always`.
+- Web yalnızca `127.0.0.1:8000`'de dinler; erişim Tailscale üzerinden. Dışarıya yalnızca SSH (22) açık.
+- Sunucuda Node yok: frontend E:\'de `npm run build` ile `static/`'e derlenir ve sunucuya kopyalanır (`static/` git'te izlenmez).
+- E:\'deki `DailyStockAnalysis-DailyPaperStep` zamanlanmış görevi kapalı tutulmalı; günlük adım sunucuda koşuyor. İki yerde birden koşarsa sanal defterler çift ilerler.
+- Sunucu `.env`'inde `QUANT_PAPER_STRATEGIES` açıkça yazılı; yeni bir sanal defter eklenince bu satır da güncellenmeli.
+
+**Avrupa borsaları ve Araştırma v6:**
+- Avrupa sembolleri (`.DE`, `.AS`, `.PA`, `.L`, `.SW`, `.MI`, `.MC`, `.CO`; pazar etiketi `eu`, takvim `XETR`) yfinance üzerinden analiz edilebiliyor. `AZN.L` gibi `.L` sembolleri artık ABD hisse sınıfı (`BRK.B`) sanılmıyor.
+- Araştırma v6 (`docs/STRATEGY_RESEARCH_V6_REPORT.md`, kümülatif deneme 34): ABD güvenli çekirdeği + Avrupa ETF'leri (≤ %25) + yalnızca XU100 dolar bazında trenddeyken açılan 4 BIST hissesi (≤ %15). 5/5 kapı geçti; ABD kontrol grubuna göre BIL üstü Sharpe 0,74'e karşı 0,69 (25 bps'de 0,56'ya karşı 0,48), en büyük düşüş −%6,1'e karşı −%4,0.
+- `v6_tri` dördüncü sanal defter olarak günlük adıma, ileri sınava (ilk adımda otomatik dondurulur), `/simple` ve performans karnesine bağlandı. Kendi 120 günlük sınavı diğer üçünden ayrı sayılır.
+- v6 fiyatları ortak fiyat tablosuna sol birleştirmeyle eklenir; dondurulmuş üç defterin tarih ekseni değişmez.
+- Motor sağlaması (`crosscheck_engines.py`): dört stratejinin hepsi geçti; `v6_tri` sanal defter ↔ vectorbt farkı 0,01 puan.
+
+**Testler (12 Aralık 2026):**
+- Backend `pytest -m "not network"`: 6112 geçti, 20 kaldı. 17'si E:\ `.env` ayarlarına bağlı (boş `ENV_FILE` ile geçiyor). Kalan 3'ü (`test_free_news_rss_provider.py` ×2, `test_config_validate_structured.py::test_no_search_engine_is_info`) `2bde493` commit'inden beri bozuk: testler Yahoo RSS kaynağı ve varsayılan açık ücretsiz arama öncesindeki davranışı bekliyor.
+- Frontend: 114 dosya, 1147 test geçti; lint ve build temiz. Ağır yük altında `vitest` zaman aşımına düşebiliyor; `--maxWorkers=2` ile temiz geçiyor.

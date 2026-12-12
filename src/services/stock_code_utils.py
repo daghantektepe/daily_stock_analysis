@@ -60,7 +60,10 @@ _SUFFIX_DIGIT_LENS: dict = {
     ".TW": (4, 5, 6),
 }
 
-_PRESERVE_SUFFIXES = {".T", ".KS", ".KQ", ".TW", ".TWO", ".IS"}
+_PRESERVE_SUFFIXES = {
+    ".T", ".KS", ".KQ", ".TW", ".TWO", ".IS",
+    ".DE", ".AS", ".PA", ".L", ".SW", ".MI", ".MC", ".CO",
+}
 _US_INDEX_CODES = {
     "SPX",
     "^GSPC",
@@ -449,7 +452,7 @@ def resolve_daily_stock_identity(
         candidates = [raw_code, normalized_code, refill_code]
         if suffix_base_lookup_allowed(normalized_code):
             candidates.append(normalized_code.rsplit(".", 1)[0])
-    if market not in {"jp", "kr", "tw", "tr"}:
+    if market not in {"jp", "kr", "tw", "tr", "eu"}:
         for candidate in list(candidates):
             candidates.extend(
                 _build_market_code_variants(

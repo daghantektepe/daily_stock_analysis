@@ -180,3 +180,29 @@ Portfolio 允许 JP/KR 账户、交易和持仓快照进入现有链路，但会
 - Web UI 可视证据口径：Market Light 告警目标范围切到“大盘市场”时，市场区域下拉只显示 A 股、港股、美股，不显示日股/韩股；设置页 `MARKET_REVIEW_REGION` 渲染为可输入逗号分隔值的文本框。当前仓库不保存一次性截图证据，可替代证据为 `apps/dsa-web/src/components/alerts/__tests__/AlertRuleForm.test.tsx`、`apps/dsa-web/src/components/settings/__tests__/SettingsField.test.tsx` 和 `apps/dsa-web/tests/system_config_i18n.test.ts` 的断言。
 
 回滚方式：移除 Portfolio snapshot 的 `data_quality` / `limitations` 扩展，恢复告警前端/后端对市场枚举的旧边界说明；如需整体回滚，移除 `jp/kr` 市场识别、交易日历注册、YFinance 路由扩展、Web/API 类型放行、`scripts/stock_index_seeds/` 日韩种子索引，并删除本文档中的能力声明。
+
+## 欧洲（European Exchanges / UCITS）个股与 ETF 支持（suffix-only）
+
+当前阶段支持手动输入欧洲主要证券交易所的 Yahoo Finance 后缀代码，进入既有个股/UCITS ETF 分析、历史保存、报告渲染、DecisionSignal、Portfolio 和 Intelligence 链路，市场标签为 `eu`。
+
+支持格式：
+
+- 德国 Xetra：`.DE`（如 `SAP.DE`、`SIE.DE`、`EXSA.DE`、`VWCE.DE`、`XEON.DE`）
+- 荷兰阿姆斯特丹：`.AS`（如 `ASML.AS`、`UNA.AS`）
+- 法国巴黎：`.PA`（如 `MC.PA`、`OR.PA`、`CSH2.PA`）
+- 英国伦敦：`.L`（如 `AZN.L`、`SHEL.L`、`BP.L`、`CSPX.L`；美股单字母股类正则排除 `.L`，`BRK.A` / `BRK.B` 仍保持美股语义）
+- 瑞士 SIX：`.SW`（如 `NESN.SW`、`NOVN.SW`）
+- 意大利米兰：`.MI`（如 `ENEL.MI`、`RACE.MI`）
+- 西班牙马德里：`.MC`（如 `ITX.MC`、`IBE.MC`）
+- 丹麦哥本哈根：`.CO`（如 `NOVO-B.CO`、`ORSTED.CO`）
+- 代码 base 必须以字母开头，为 2–8 位字母数字或连字符（`[A-Z][A-Z0-9-]{1,7}`）。
+
+约束与边界：
+
+- **严格 suffix-only**：裸 `SAP`、`ASML`、`AZN` 等不带后缀的代码仍按美股 ADR/ticker 语义处理。
+- 日线、实时/近实时行情与轻量基本面仅走 `YfinanceFetcher`，跳过 A 股专属数据源及筹码分布（`get_chip_distribution`）。
+- 交易日历默认注册 `eu: XETR / Europe/Berlin`（09:00–17:30 CET/CEST 连续交易基准）。
+- 报告 Prompt 增加欧洲市场语义（ECB / BoE / SNB 货币政策、EUR/GBP/CHF 汇率、STOXX Europe 600 / DAX / FTSE 周期、UCITS 分红/累积基金结构及伦敦 `.L` 英便士 `GBp/GBX` 报价提示）。
+- Portfolio 新建 `eu` 账户默认币种为 `EUR`，属于 `partial` 估值市场。
+
+回滚方式：移除 `market_symbol_utils` 中的 `eu` 规则、`us_index_mapping` 中的 `.L` 排除、`XETR` 交易日历注册、YFinance/DataFetcherManager 路由、`market_context` 欧洲语义、服务层/API/前端 `eu` 枚举及本文档声明。

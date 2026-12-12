@@ -55,6 +55,21 @@ def _run_research(cache_dir: Optional[Path], force_refresh_prices: bool) -> Dict
     return {"latest_date": latest or None, "promoted": payload.get("promoted_ids")}
 
 
+def _run_research_v6(cache_dir: Optional[Path], force_refresh_prices: bool) -> Dict[str, Any]:
+    from src.quant.research_v6_lab import run_strategy_research_v6
+
+    json_path = (Path(cache_dir) / "research_v6_latest.json") if cache_dir else None
+    payload = run_strategy_research_v6(
+        cache_dir=cache_dir,
+        force_refresh=force_refresh_prices,
+        save_outputs=True,
+        json_path=json_path,
+        write_report=False,
+    )
+    latest = max((str(c.get("latest_date") or "") for c in payload.get("candidates") or []), default="")
+    return {"latest_date": latest or None, "promoted": payload.get("promoted_ids")}
+
+
 def refresh_strategy_snapshots(
     *,
     cache_dir: Optional[Path] = None,
@@ -63,12 +78,20 @@ def refresh_strategy_snapshots(
     force: bool = False,
     runners: Optional[Dict[str, Callable[[Optional[Path], bool], Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
-    """Rebuild the tournament and research v3 snapshots when they are older than ``max_age_hours``."""
+    """Rebuild the tournament, research v3, and research v6 snapshots when they are older than ``max_age_hours``."""
     from src.quant.data_loader import DEFAULT_CACHE_DIR
 
     base = Path(cache_dir or DEFAULT_CACHE_DIR)
-    jobs = runners or {"tournament": _run_tournament, "research_v3": _run_research}
-    files = {"tournament": base / "tournament_latest.json", "research_v3": base / "research_v3_latest.json"}
+    jobs = runners or {
+        "tournament": _run_tournament,
+        "research_v3": _run_research,
+        "research_v6": _run_research_v6,
+    }
+    files = {
+        "tournament": base / "tournament_latest.json",
+        "research_v3": base / "research_v3_latest.json",
+        "research_v6": base / "research_v6_latest.json",
+    }
     results: Dict[str, Any] = {}
     for name, runner in jobs.items():
         age = _age_hours(files[name])
@@ -90,7 +113,11 @@ def refresh_strategy_snapshots(
 
 
 def format_snapshot_refresh_report(result: Dict[str, Any]) -> str:
-    labels = {"tournament": "Strateji turnuvası", "research_v3": "v3 araştırması"}
+    labels = {
+        "tournament": "Strateji turnuvası",
+        "research_v3": "v3 araştırması",
+        "research_v6": "v6 3-Bölgeli araştırma",
+    }
     lines = []
     for name, info in (result.get("results") or {}).items():
         label = labels.get(name, name)

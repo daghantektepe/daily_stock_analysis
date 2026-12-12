@@ -53,7 +53,10 @@ def main() -> int:
 
             results = []
             for key in DEFAULT_QUANT_PAPER_STRATEGIES:
-                prices = load_quant_paper_prices(include_macro_v3=bool(QUANT_PAPER_SPECS[key].get("requires_macro_v3")))
+                prices = load_quant_paper_prices(
+                    include_macro_v3=bool(QUANT_PAPER_SPECS[key].get("requires_macro_v3")),
+                    include_tri_region_v6=bool(QUANT_PAPER_SPECS[key].get("requires_tri_region_v6")),
+                )
                 results.append(xc.run_equity_crosscheck(key, prices, start=args.start, end=args.end))
             _write(out_dir, "engine_crosscheck_equity", results, xc.format_equity_crosscheck_markdown(results))
             ok = ok and all(r["pass"] for r in results)

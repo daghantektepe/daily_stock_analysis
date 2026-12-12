@@ -46,11 +46,13 @@ _MARKET_REGION_REF_RE = re.compile(
 _SUFFIXED_NUMERIC_CODE_PATTERN = (
     r"(?:\d{6}\.(?:SH|SZ|SS|BJ|KS|KQ)|\d{1,5}\.HK|\d{4,6}\.(?:TWO|TW)|\d{4,5}\.T)"
 )
-# Borsa Istanbul tickers are alphanumeric (``THYAO.IS``), so they need their
-# own alternative ahead of the generic 1-5 letter US ticker branch.
+# Borsa Istanbul and European Yahoo tickers are alphanumeric (``THYAO.IS``,
+# ``SAP.DE``, ``ASML.AS``, ``AZN.L``, ``NOVO-B.CO``), so they need their own
+# alternative ahead of the generic 1-5 letter US ticker branch.
 _BIST_CODE_PATTERN = r"(?<![A-Za-z0-9])[A-Z][A-Z0-9]{2,5}\.IS(?![A-Za-z])"
+_EU_CODE_PATTERN = r"(?<![A-Za-z0-9])[A-Z][A-Z0-9-]{1,7}\.(?:DE|AS|PA|L|SW|MI|MC|CO)(?![A-Za-z])"
 _CODE_RE = re.compile(
-    rf"(?:\(|（)?({_BIST_CODE_PATTERN}|{_SUFFIXED_NUMERIC_CODE_PATTERN}|(?:(?i:sh|sz|bj|hk))?\d{{5,6}}(?:\.[A-Z]{{2}})?|(?<![A-Za-z])[A-Z]{{1,5}}(?:\.[A-Z])?(?![A-Za-z]))(?:\)|）)?",
+    rf"(?:\(|（)?({_BIST_CODE_PATTERN}|{_EU_CODE_PATTERN}|{_SUFFIXED_NUMERIC_CODE_PATTERN}|(?:(?i:sh|sz|bj|hk))?\d{{5,6}}(?:\.[A-Z]{{2}})?|(?<![A-Za-z])[A-Z]{{1,5}}(?:\.[A-Z])?(?![A-Za-z]))(?:\)|）)?",
 )
 _NUMERIC_CODE_RE = re.compile(
     rf"(?:{_SUFFIXED_NUMERIC_CODE_PATTERN}|(?:(?i:sh|sz|bj|hk))?\d{{5,6}}(?:\.[A-Z]{{2}})?)"

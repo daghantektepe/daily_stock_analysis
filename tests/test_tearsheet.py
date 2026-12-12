@@ -69,3 +69,10 @@ def test_tearsheet_paper_mode_and_endpoint(tmp_path: Path) -> None:
     assert body["strategy_key"] == "v3_trp"
     assert len(body["underwater"]) >= 50
     assert len(body["monthly_matrix"]) >= 8
+
+    res_v6 = client.get("/api/v1/alpha/tearsheet?strategy=v6_tri&mode=backtest")
+    assert res_v6.status_code == 200
+    body_v6 = res_v6.json()
+    assert body_v6["ok"] is True
+    assert body_v6["strategy_key"] == "v6_tri"
+    assert len(body_v6["underwater"]) >= 50

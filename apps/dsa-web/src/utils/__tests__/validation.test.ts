@@ -44,4 +44,23 @@ describe('stock code validation', () => {
       expect(validateStockCode(input).valid).toBe(false);
     }
   );
+
+  test.each([
+    ['SAP.DE', 'SAP.DE'],
+    ['asml.as', 'ASML.AS'],
+    ['MC.PA', 'MC.PA'],
+    ['azn.l', 'AZN.L'],
+    ['NOVO-B.CO', 'NOVO-B.CO'],
+  ])('accepts European Yahoo suffix code %s', (input, normalized) => {
+    expect(looksLikeStockCode(input)).toBe(true);
+    expect(validateStockCode(input)).toEqual({ valid: true, normalized });
+    expect(isObviouslyInvalidStockQuery(input)).toBe(false);
+  });
+
+  test.each(['1234.DE', 'A.DE', 'ABCDEFGHIJK.DE', '12.L'])(
+    'rejects malformed European code %s',
+    (input) => {
+      expect(validateStockCode(input).valid).toBe(false);
+    }
+  );
 });

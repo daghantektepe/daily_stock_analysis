@@ -140,7 +140,7 @@ def normalize_stock_code(stock_code: str) -> str:
             return f"{base}.{suffix.upper()}"
         if suffix.upper() in ('TW', 'TWO') and base.isdigit() and 4 <= len(base) <= 6:
             return f"{base}.{suffix.upper()}"
-        if is_suffix_market_symbol(code, "tr"):
+        if is_suffix_market_symbol(code, "tr") or is_suffix_market_symbol(code, "eu"):
             return code.upper()
         if suffix.upper() == 'HK' and base.isdigit() and 1 <= len(base) <= 5:
             return f"HK{base.zfill(5)}"
@@ -212,6 +212,11 @@ def _is_tr_market(code: str) -> bool:
     return is_suffix_market_symbol(code, "tr")
 
 
+def _is_eu_market(code: str) -> bool:
+    """判定是否为欧洲交易所 Yahoo Finance suffix 代码（如 SAP.DE / ASML.AS / MC.PA / AZN.L / EXSA.DE）。"""
+    return is_suffix_market_symbol(code, "eu")
+
+
 def _is_etf_code(code: str) -> bool:
     """判定 A 股 ETF 基金代码（保守规则）。"""
     normalized = normalize_stock_code(code)
@@ -252,7 +257,7 @@ def _is_meaningful_chip_distribution(chip: Any) -> bool:
 
 
 def _market_tag(code: str) -> str:
-    """返回市场标签: cn/us/hk/jp/kr/tw/tr."""
+    """返回市场标签: cn/us/hk/jp/kr/tw/tr/eu."""
     if _is_us_market(code):
         return "us"
     if _is_hk_market(code):
@@ -265,6 +270,8 @@ def _market_tag(code: str) -> str:
         return "tw"
     if _is_tr_market(code):
         return "tr"
+    if _is_eu_market(code):
+        return "eu"
     return "cn"
 
 
@@ -637,7 +644,7 @@ class DataFetcherManager:
         "TickFlowFetcher": {"cn"},
         "PytdxFetcher": {"cn"},
         "BaostockFetcher": {"cn"},
-        "YfinanceFetcher": {"cn", "hk", "us", "jp", "kr", "tw", "tr"},
+        "YfinanceFetcher": {"cn", "hk", "us", "jp", "kr", "tw", "tr", "eu"},
         "LongbridgeFetcher": {"hk", "us"},
         "FinnhubFetcher": {"us"},
         "AlphaVantageFetcher": {"us"},
@@ -1306,9 +1313,10 @@ class DataFetcherManager:
         is_kr = (not is_us) and (not is_hk) and _is_kr_market(stock_code)
         is_tw = (not is_us) and (not is_hk) and _is_tw_market(stock_code)
         is_tr = (not is_us) and (not is_hk) and _is_tr_market(stock_code)
+        is_eu = (not is_us) and (not is_hk) and _is_eu_market(stock_code)
         market = (
             "us" if is_us else "hk" if is_hk else "jp" if is_jp else "kr" if is_kr
-            else "tw" if is_tw else "tr" if is_tr else "cn"
+            else "tw" if is_tw else "tr" if is_tr else "eu" if is_eu else "cn"
         )
         if market != "cn":
             fetchers = self._filter_daily_fetchers_for_market(fetchers, market)
@@ -1316,7 +1324,10 @@ class DataFetcherManager:
         total_fetchers = len(fetchers)
 
         if total_fetchers == 0:
-            market_label = "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk else "台股" if is_tw else "土耳其股" if is_tr else "A股"
+            market_label = (
+                "美股指数" if is_us_index else "美股" if is_us else "港股" if is_hk
+                else "台股" if is_tw else "土耳其股" if is_tr else "欧股" if is_eu else "A股"
+            )
             error_summary = f"{market_label} {stock_code} 获取失败:\n暂无可用数据源"
             logger.error(f"[数据源终止] {stock_code} 获取失败: {error_summary}")
             raise DataFetchError(error_summary)
@@ -1788,9 +1799,13 @@ class DataFetcherManager:
         is_kr = (not is_us) and (not is_hk) and _is_kr_market(stock_code)
         is_tw = (not is_us) and (not is_hk) and _is_tw_market(stock_code)
         is_tr = (not is_us) and (not is_hk) and _is_tr_market(stock_code)
+        is_eu = (not is_us) and (not is_hk) and _is_eu_market(stock_code)
 
-        if is_jp or is_kr or is_tw or is_tr:
-            market_label = "日股" if is_jp else "韩股" if is_kr else "台股" if is_tw else "土耳其股"
+        if is_jp or is_kr or is_tw or is_tr or is_eu:
+            market_label = (
+                "日股" if is_jp else "韩股" if is_kr else "台股" if is_tw
+                else "土耳其股" if is_tr else "欧股"
+            )
             quote = self._try_fetcher_quote(stock_code, "YfinanceFetcher")
             if quote is not None:
                 logger.info(f"[实时行情] {market_label} {stock_code} 成功获取 (来源: YfinanceFetcher)")
@@ -2170,6 +2185,7 @@ class DataFetcherManager:
         # skip non-CN markets so BIST/US/HK/JP/KR/TW symbols never hit Eastmoney push2.
         if (
             _is_tr_market(stock_code)
+            or _is_eu_market(stock_code)
             or _is_us_market(stock_code)
             or _is_hk_market(stock_code)
             or _is_jp_market(stock_code)
@@ -2332,7 +2348,7 @@ class DataFetcherManager:
         # on network logins (e.g. Baostock) or misroute the code to SZ/SH.
         # Same known-support table as daily routing; unknown fetchers are kept.
         suffix_market = None if is_us else _market_tag(stock_code)
-        restrict_to_market = suffix_market if suffix_market in {"jp", "kr", "tw", "tr"} else None
+        restrict_to_market = suffix_market if suffix_market in {"jp", "kr", "tw", "tr", "eu"} else None
         for fetcher in self._get_fetchers_snapshot():
             if not hasattr(fetcher, 'get_stock_name'):
                 continue
@@ -3188,7 +3204,7 @@ class DataFetcherManager:
         stock_code = normalize_stock_code(stock_code)
         market = _market_tag(stock_code)
         is_etf = _is_etf_code(stock_code)
-        if market in {"us", "hk", "jp", "kr", "tw", "tr"}:
+        if market in {"us", "hk", "jp", "kr", "tw", "tr", "eu"}:
             return self._build_offshore_fundamental_context(
                 stock_code,
                 market=market,

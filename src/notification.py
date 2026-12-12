@@ -2161,6 +2161,11 @@ class NotificationService(
         "CNH": "元",
         "TWD": "新台币",  # 台股 (TWSE/TPEx) 以新台币计价，避免与 A 股「元」(人民币) 混淆
         "TRY": "土耳其里拉",  # 土耳其股 (Borsa Istanbul) 以里拉计价，避免落入默认「元」
+        "EUR": "欧元",
+        "GBP": "英镑",
+        "GBX": "英便士",
+        "CHF": "瑞士法郎",
+        "DKK": "丹麦克朗",
     }
 
     @classmethod

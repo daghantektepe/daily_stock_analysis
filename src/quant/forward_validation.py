@@ -405,7 +405,12 @@ def run_forward_validation(
     settings = dict(paper_settings or {})
     norm_keys = normalize_quant_paper_strategies(strategies)
     needs_macro_v3 = any(bool(QUANT_PAPER_SPECS.get(k, {}).get("requires_macro_v3")) for k in norm_keys)
-    frame = prices if prices is not None else load_quant_paper_prices(include_macro_v3=needs_macro_v3)
+    needs_tri_v6 = any(bool(QUANT_PAPER_SPECS.get(k, {}).get("requires_tri_region_v6")) for k in norm_keys)
+    frame = (
+        prices
+        if prices is not None
+        else load_quant_paper_prices(include_macro_v3=needs_macro_v3, include_tri_region_v6=needs_tri_v6)
+    )
     results: List[Dict[str, Any]] = []
     for key in norm_keys:
         book, weight_fn = build_quant_paper_book(key, book_dir=book_dir, **settings)
