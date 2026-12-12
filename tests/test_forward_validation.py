@@ -257,6 +257,32 @@ def test_run_forward_validation_adds_expectation_summary() -> None:
     assert fv.expectation_summary({}, 120) == {}
 
 
+def test_record_forward_checkpoints_writes_each_milestone_once(tmp_path) -> None:
+    path = tmp_path / "forward_checkpoints.jsonl"
+    result = {
+        "strategy_key": "paa",
+        "label": "PAA",
+        "forward_days": 31,
+        "forward_return_pct": -0.4,
+        "benchmark_return_pct": 2.2,
+        "excess_sharpe": -3.4,
+        "excess_sharpe_se": 4.2,
+        "max_drawdown_pct": -0.6,
+        "backtest_percentile": 14.0,
+        "status": "COLLECTING",
+        "fingerprint": "87e22a6b3559",
+        "frozen_date": "2026-11-20",
+    }
+    first = fv.record_forward_checkpoints([result], path=path)
+    assert [row["milestone"] for row in first] == [20, 30]
+    assert all(row["overfit_warning"] is False for row in first)
+    assert fv.record_forward_checkpoints([result], path=path) == []
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 2
+    low = dict(result, strategy_key="meta_a", backtest_percentile=3.0, forward_days=20)
+    warned = fv.record_forward_checkpoints([low], path=path)
+    assert warned[0]["milestone"] == 20 and warned[0]["overfit_warning"] is True
+
+
 def test_format_forward_report_hides_noisy_sharpe_under_5_days() -> None:
     fp = {"sha256": "a" * 64, "functions": ["f"], "settings": {}}
     day1 = evaluate_forward_record(_book(1), _frozen(fp), fp)

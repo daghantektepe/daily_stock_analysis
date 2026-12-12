@@ -606,6 +606,50 @@ def _paper_fill(
     return trade
 
 
+def format_scanner_weekly_line(
+    state: Optional[Dict[str, Any]],
+    *,
+    fee_bps: float = 10.0,
+    now: Optional[datetime] = None,
+) -> str:
+    """One line for the weekly report: equity vs BTC buy-and-hold, fills, cost, kill switch, observations.
+
+    Returns "" when the scanner has never started. Does not read the network or place orders.
+    """
+    if not state or not state.get("created_at"):
+        return ""
+    from src.services.scanner_proof_gates import scanner_stage1_gate
+
+    gate = scanner_stage1_gate(state, fee_bps, now=now)
+    last = state.get("last_cycle") or {}
+    capital = float(state.get("capital_usdt") or 0.0)
+    equity = float(last.get("equity") or capital)
+    ret = (equity / capital - 1.0) * 100.0 if capital else 0.0
+    bench = last.get("benchmark_value")
+    if bench and capital:
+        bench_txt = f"BTC al-tut %{(float(bench) / capital - 1.0) * 100.0:+.2f}"
+    else:
+        bench_txt = "BTC al-tut yok"
+    trades = state.get("trades") or []
+    fills = [t for t in trades if t.get("slippage_bps") is not None]
+    if fills:
+        avg_cost = sum(float(t["slippage_bps"]) for t in fills) / len(fills) + float(fee_bps)
+        cost_txt = f"ort. maliyet {avg_cost:.1f} bps"
+    else:
+        cost_txt = "ort. maliyet yok (dolum yok)"
+    obs = observation_stats(state)
+    if obs:
+        obs_txt = ", ".join(f"{rule} {int(row.get('resolved') or 0)}/30" for rule, row in obs.items())
+    else:
+        obs_txt = "yok"
+    kill = "açık" if state.get("kill_switch") else "kapalı"
+    return (
+        f"Tarayıcı: özsermaye ${equity:,.2f} (%{ret:+.2f}) · {bench_txt} · işlem {len(trades)} · {cost_txt} · "
+        f"kayıp sigortası {kill} · gözlem {obs_txt} · "
+        f"aşama 1 {gate['days_running']}/60 gün, {gate['fills']}/10 dolum ({gate['status']})"
+    )
+
+
 def terminal_snapshot(state: Optional[Dict[str, Any]], events: List[Dict[str, Any]], settings: ScannerSettings) -> Dict[str, Any]:
     """Read-only view for the web terminal / CLI status."""
     if not state:

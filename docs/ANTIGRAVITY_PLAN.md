@@ -221,13 +221,13 @@ Yasaklar:
 | G2.4 Küçük temizlikler | ✅ | `1362515` | `asdict` ve `US_ETF_SAFE_ASSETS` kaldırıldı; `run_strategy_tournament.py` çıktısı `BIL üstü Sharpe` gösteriyor |
 | G2.5 v4 kartı | ✅ | `1362515` | `GET /api/v1/alpha/research-v4` (`ok=false` dosya yoksa) + `TournamentTabPanel` kompakt v4 short testi kartı + backend/frontend testler |
 | G3.1 Kayma ölçümü (aylık) | ⏳ | — | Kullanıcı kararıyla ertelendi (`ALPACA_PAPER=true`, `ALPACA_AUTO_EXECUTE=false` kilitli) |
-| G3.2 Kontrol noktaları | ⏳ | `bd16ade` | `1/120` gün (`2026-11-24`) kayda geçti; ara noktalar: 21 Ara, 6 Oca, 19 Şub, 2 Nis |
+| G3.2 Kontrol noktaları | ⏳ | `bd16ade` | Günlük adım 20/30/60/90/120'ye ilk ulaşınca `forward_checkpoints.jsonl` yazar. 21 Ara, 6 Oca, 19 Şub, 2 Nis henüz gelmedi |
 | G3.4 Kapı kararı | ⏳ | — | 14 Mayıs 2027 |
 | G5.0 Canlı kural tarayıcı (aşama 1) | ✅ | `65b9a1b` | Claude; `docs/live-scanner.md` |
 | G5.0b Kanıt kapıları paneli | ✅ | `459f078` | Antigravity taslağından taşındı; taslak `antigravity-scanner-wip` dalında, birleştirilmeyecek |
 | G5.0c Aşama 1 dolum şartı | ✅ | `2a45d15` | 60 gün **ve** en az 10 sanal dolum; maliyet kararı 10 dolumdan sonra |
 | G5.1 Tarayıcıyı Windows'ta sürekli çalıştır | ✅ | (bu commit) | Claude; `-WithScanner` yerine Otomasyon Merkezi (`/automation`): tarayıcı sunucu içinde sürekli, açılışta başlatma düğmesi. **`start.ps1 -WithScanner` yazılmayacak.** |
-| G5.2 60 günlük tarayıcı ölçümü | ⏳ | — | 28 Kasım 2026'da başladı (kural şu an %100 nakitte) |
+| G5.2 60 günlük tarayıcı ölçümü | ⏳ | — | Haftalık rapora tek satır eklendi. Azure kaydı 1 Aralık'ta başladı, 0 dolum; 60 gün ve 10 dolum dolmadan kapanmaz |
 | G6.1 Kripto motor sağlaması (vectorbt) | ✅ | `0df7f59` | Dilim motoru birebir; turnuva motoru yılda 0,14 puan iyimser |
 | G6.2 Hisse motor sağlaması (vectorbt) | ✅ | `cef0756` | paa/meta_a/v3_trp motorları ≤ 0,06 puan; meta_a defteri beklentinin yılda ~1,2 puan gerisinde (yorum notu, kural değişmez) |
 | G5.3 Binance Testnet aynası | ⏳ | — | G5.2'ye ve kullanıcı onayına bağlı |

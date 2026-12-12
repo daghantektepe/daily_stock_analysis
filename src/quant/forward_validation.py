@@ -380,6 +380,79 @@ def _book_settings(book: Any) -> Dict[str, Any]:
             "rebalance_band_pct": book.rebalance_band_pct, "benchmark_symbol": book.benchmark_symbol}
 
 
+CHECKPOINT_DAYS = (20, 30, 60, 90, 120)
+
+
+def checkpoint_log_path(book_dir: Optional[Path] = None) -> Path:
+    """Milestone log lives next to the paper books, or under data/reports when the dir is the default."""
+    if book_dir:
+        return Path(book_dir) / "forward_checkpoints.jsonl"
+    return Path("data") / "reports" / "forward_checkpoints.jsonl"
+
+
+def record_forward_checkpoints(
+    results: Sequence[Dict[str, Any]],
+    *,
+    path: Optional[Path] = None,
+    now: Optional[datetime] = None,
+) -> List[Dict[str, Any]]:
+    """Append one line the first time a frozen strategy reaches 20, 30, 60, 90 or 120 forward days.
+
+    A later day count does not rewrite an earlier milestone. A percentile under 5 is stored as
+    ``overfit_warning``; the strategy code is not changed.
+    """
+    target = Path(path) if path is not None else checkpoint_log_path()
+    seen = set()
+    if target.is_file():
+        for line in target.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("strategy_key") and row.get("milestone") is not None:
+                seen.add((str(row["strategy_key"]), int(row["milestone"])))
+    stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+    new_rows: List[Dict[str, Any]] = []
+    for res in results:
+        key = str(res.get("strategy_key") or "")
+        days = int(res.get("forward_days") or 0)
+        if not key:
+            continue
+        for milestone in CHECKPOINT_DAYS:
+            if days < milestone or (key, milestone) in seen:
+                continue
+            pct = res.get("backtest_percentile")
+            row = {
+                "recorded_at": stamp,
+                "strategy_key": key,
+                "label": res.get("label"),
+                "milestone": milestone,
+                "forward_days": days,
+                "forward_return_pct": res.get("forward_return_pct"),
+                "benchmark_return_pct": res.get("benchmark_return_pct"),
+                "excess_sharpe": res.get("excess_sharpe"),
+                "excess_sharpe_se": res.get("excess_sharpe_se"),
+                "max_drawdown_pct": res.get("max_drawdown_pct"),
+                "backtest_percentile": pct,
+                "status": res.get("status"),
+                "fingerprint": res.get("fingerprint"),
+                "frozen_date": res.get("frozen_date"),
+                "overfit_warning": pct is not None and float(pct) < 5.0,
+            }
+            new_rows.append(row)
+            seen.add((key, milestone))
+    if not new_rows:
+        return []
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as handle:
+        for row in new_rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return new_rows
+
+
 def run_forward_validation(
     *,
     strategies: Optional[Sequence[str]] = None,
@@ -443,6 +516,7 @@ def run_forward_validation(
         result.setdefault("label", book.label)
         result["expectation"] = expectation_summary((frozen or {}).get("expectation") or {}, gate.min_trading_days)
         results.append(result)
+    record_forward_checkpoints(results, path=checkpoint_log_path(book_dir))
     return results
 
 

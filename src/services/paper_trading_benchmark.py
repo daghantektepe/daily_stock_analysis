@@ -1133,6 +1133,24 @@ def _crypto_trend_weekly_text() -> str:
         return ""
 
 
+def _live_scanner_weekly_text() -> str:
+    """One-line live scanner progress for the weekly report ("" when it has not started)."""
+    try:
+        from src.services.live_scanner import ScannerSettings, ScannerStore, format_scanner_weekly_line
+
+        state = ScannerStore().load_state()
+        if not state:
+            return ""
+        try:
+            fee_bps = ScannerSettings.from_config().fee_bps
+        except Exception:  # noqa: BLE001 - a config miss must not drop the rest of the report
+            fee_bps = 10.0
+        return format_scanner_weekly_line(state, fee_bps=fee_bps)
+    except Exception as exc:  # noqa: BLE001 - optional section, fail-open
+        logger.info("[weekly-report] live scanner section skipped: %s", exc)
+        return ""
+
+
 def _quant_paper_weekly_text() -> str:
     """PAA & Meta-Portfolio A StrategyPaperBook summary for the weekly report."""
     try:
@@ -1210,6 +1228,9 @@ def maybe_send_weekly_performance_report(
                 ),
             )
             text = format_simple_morning_summary(brief, weekly_watch=watch_stats)
+            scanner_text = _live_scanner_weekly_text()
+            if scanner_text:
+                text = f"{text}\n{scanner_text}"
             if notifier is None:
                 from src.notification import NotificationService
 
@@ -1233,12 +1254,13 @@ def maybe_send_weekly_performance_report(
         )
         crypto_text = _crypto_trend_weekly_text()
         quant_text = _quant_paper_weekly_text()
+        scanner_text = _live_scanner_weekly_text()
         stock_activity = (
             summary.get("trade_count", 0)
             or int(outcomes.get("total") or 0)
             or int(watch_stats.get("total") or 0)
         )
-        if not stock_activity and not crypto_text and not quant_text:
+        if not stock_activity and not crypto_text and not quant_text and not scanner_text:
             return False
         text = (
             format_paper_trading_report(summary, outcome_stats=outcomes, watch_stats=watch_stats)
@@ -1249,6 +1271,8 @@ def maybe_send_weekly_performance_report(
             text = f"{text}\n\n{crypto_text}" if text else crypto_text
         if quant_text:
             text = f"{text}\n\n{quant_text}" if text else quant_text
+        if scanner_text:
+            text = f"{text}\n\n{scanner_text}" if text else scanner_text
         if notifier is None:
             from src.notification import NotificationService
 

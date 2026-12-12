@@ -289,6 +289,33 @@ def test_scanner_never_touches_order_endpoints() -> None:
             assert forbidden not in text, f"{rel} references {forbidden}"
 
 
+def test_format_scanner_weekly_line_reports_gate_progress() -> None:
+    from datetime import datetime, timezone
+
+    from src.services.live_scanner import format_scanner_weekly_line
+
+    state = {
+        "created_at": "2026-12-01T00:00:00+00:00",
+        "capital_usdt": 10000.0,
+        "cash": 10000.0,
+        "kill_switch": False,
+        "trades": [],
+        "observations": [],
+        "last_cycle": {"equity": 10000.0, "benchmark_value": 9800.0},
+    }
+    line = format_scanner_weekly_line(
+        state, fee_bps=10.0, now=datetime(2026, 12, 13, tzinfo=timezone.utc),
+    )
+    assert "özsermaye $10,000.00 (%+0.00)" in line
+    assert "BTC al-tut %-2.00" in line
+    assert "işlem 0" in line
+    assert "dolum yok" in line
+    assert "kayıp sigortası kapalı" in line
+    assert "breakout_1h 0/30" in line
+    assert "12/60 gün, 0/10 dolum (collecting)" in line
+    assert format_scanner_weekly_line(None) == ""
+
+
 def test_proof_gates_are_read_only_and_report_progress(tmp_path: Path) -> None:
     from datetime import datetime, timezone
 
