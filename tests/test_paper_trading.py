@@ -782,6 +782,37 @@ def test_signal_benchmark_comparison_buy_sell_weekend_and_dedupe(db) -> None:
     assert "Endekse göre: azalt/sat sinyallerinin %100'i 10 günde endeksi geçti (n=1, ort. fark -13.00%, örnek yetersiz)" in report
 
 
+def test_bist_signal_report_adds_dollar_excess_without_replacing_the_local_beat(db) -> None:
+    from datetime import timedelta
+
+    from src.services.disclosure_candidates import usd_excess_return_pct
+    from src.services.paper_trading_benchmark import evaluate_signal_outcomes, format_paper_trading_report
+
+    _add_signal(db, "THYAO.IS", "2026-11-08", action="buy", market="tr")
+    _add_close(db, "THYAO.IS", date(2026, 11, 6), 100.0)
+    for offset in range(1, 12):
+        _add_close(db, "THYAO.IS", date(2026, 11, 8) + timedelta(days=offset), 100.0 + offset * (15.0 / 10.0))
+
+    prices = {
+        "XU100.IS": {date(2026, 11, 6): 10000.0, date(2026, 11, 18): 10500.0},
+        "TRY=X": {date(2026, 11, 6): 40.0, date(2026, 11, 18): 42.0},
+    }
+
+    def fake_hist(symbol, start, end):
+        return {day: close for day, close in prices.get(symbol, {}).items() if start <= day <= end}
+
+    outcomes = evaluate_signal_outcomes(
+        market="tr", db_manager=db, refill_missing_bars=False, history_provider=fake_hist,
+    )
+    buy = outcomes["benchmark_comparison"]["groups"]["buy"]
+    assert buy["avg_excess_pct"] == pytest.approx(10.0, abs=0.15)
+    assert buy["usd_n"] == 1
+    assert buy["avg_usd_excess_pct"] == pytest.approx(round(usd_excess_return_pct(15.0, 5.0, 5.0), 2), abs=0.05)
+    report = format_paper_trading_report(_service(db).get_summary(), outcome_stats=outcomes)
+    assert "Dolar bazında endeks farkı" in report
+    assert "Bu satır emir değildir." in report
+
+
 def test_signal_benchmark_comparison_unknown_market_reports_no_index(db) -> None:
     from datetime import timedelta
 

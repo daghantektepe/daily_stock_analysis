@@ -311,6 +311,13 @@ class KapWatchService:
                 "alerted_at": now_iso,
             }
             self.recent_alerts.append(entry)
+            if kind == "kap":
+                try:
+                    from src.services.disclosure_candidates import ingest_public_disclosure
+
+                    ingest_public_disclosure(entry)
+                except Exception as exc:  # noqa: BLE001 - candidate log must not stop alerts
+                    logger.info("[kap-watch] disclosure candidate skipped: %s", exc)
         self.recent_alerts = self.recent_alerts[-_MAX_RECENT_ALERTS:]
 
     # ------------------------------------------------------------- polling

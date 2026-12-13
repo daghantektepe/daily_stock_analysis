@@ -250,6 +250,25 @@ export interface PaperUpdateStopsPayload {
   take_profit?: number;
 }
 
+export interface DisclosureCandidateItem {
+  id: string;
+  status: string;
+  kind: string;
+  reason: string;
+  symbol: string;
+  source: string;
+  title?: string;
+  surprise_pct?: number | null;
+  order_allowed: boolean;
+  recorded_at?: string | null;
+}
+
+export interface DisclosureCandidateListResponse {
+  order_allowed: boolean;
+  note: string;
+  items: DisclosureCandidateItem[];
+}
+
 export const paperTradingApi = {
   async getSummary(benchmark = true, outcomes = true): Promise<PaperTradingSummaryResponse> {
     const response = await apiClient.get<PaperTradingSummaryResponse>('/api/v1/paper-trading/summary', {
@@ -262,6 +281,14 @@ export const paperTradingApi = {
     const response = await apiClient.get<PaperTradeListResponse>('/api/v1/paper-trading/trades', {
       params: { limit },
     });
+    return response.data;
+  },
+
+  async listDisclosureCandidates(limit = 50): Promise<DisclosureCandidateListResponse> {
+    const response = await apiClient.get<DisclosureCandidateListResponse>(
+      '/api/v1/paper-trading/disclosure-candidates',
+      { params: { limit } },
+    );
     return response.data;
   },
 

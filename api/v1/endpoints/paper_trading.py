@@ -9,6 +9,8 @@ from api.deps import get_database_manager
 from api.v1.schemas.paper_trading import (
     AlpacaOrderRequest,
     AlpacaStatusResponse,
+    DisclosureCandidateItem,
+    DisclosureCandidateListResponse,
     KapAlertItem,
     KapAlertListResponse,
     PaperEquityCurveResponse,
@@ -58,6 +60,27 @@ def list_kap_and_news_alerts(
     """Recent material KAP disclosures, multi-source confirmed news, and spreading rumor warnings."""
     items = get_recent_kap_and_news_alerts(live_fallback=live, max_items=limit)
     return KapAlertListResponse(items=[KapAlertItem(**item) for item in items])
+
+
+@router.get("/disclosure-candidates", response_model=DisclosureCandidateListResponse)
+def list_disclosure_candidates(
+    limit: int = Query(50, ge=1, le=200),
+) -> DisclosureCandidateListResponse:
+    """Public Form 4 / KAP candidates. Reading this list never places an order."""
+    from src.services.disclosure_candidates import ORDER_ALLOWED, CandidateBook
+
+    rows = CandidateBook().list_rows()[-limit:]
+    rows.reverse()
+    note = (
+        "Bunlar kamuya açıklanmış adaylardır. Tek bir olay al veya sat emri değildir. "
+        "order_allowed her zaman kapalıdır."
+    )
+    items = []
+    for row in rows:
+        payload = dict(row)
+        payload["order_allowed"] = ORDER_ALLOWED
+        items.append(DisclosureCandidateItem(**payload))
+    return DisclosureCandidateListResponse(order_allowed=ORDER_ALLOWED, note=note, items=items)
 
 
 @router.get("/equity-curve", response_model=PaperEquityCurveResponse)

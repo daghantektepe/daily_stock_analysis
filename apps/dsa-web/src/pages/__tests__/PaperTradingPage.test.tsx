@@ -63,6 +63,11 @@ vi.mock('../../api/paperTrading', () => ({
     }),
     listTrades: vi.fn().mockResolvedValue({ items: [] }),
     listKapAlerts: vi.fn().mockResolvedValue({ items: [] }),
+    listDisclosureCandidates: vi.fn().mockResolvedValue({
+      order_allowed: false,
+      note: 'Bunlar kamuya açıklanmış adaylardır.',
+      items: [],
+    }),
     getEquityCurve: vi.fn().mockResolvedValue({ points: [], currencies: [] }),
     getAlpacaStatus: vi.fn().mockResolvedValue(null),
   },

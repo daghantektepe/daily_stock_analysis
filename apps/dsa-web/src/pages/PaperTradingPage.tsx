@@ -25,6 +25,7 @@ import { getParsedApiError, type ParsedApiError } from '../api/error';
 import {
   paperTradingApi,
   type AlpacaStatusResponse,
+  type DisclosureCandidateItem,
   type KapAlertItem,
   type PaperEquityPoint,
   type PaperManualOrderPayload,
@@ -112,6 +113,8 @@ const PaperTradingPage: React.FC = () => {
   const [alpacaStatus, setAlpacaStatus] = useState<AlpacaStatusResponse | null>(null);
   const [trades, setTrades] = useState<PaperTradeItem[]>([]);
   const [kapAlerts, setKapAlerts] = useState<KapAlertItem[]>([]);
+  const [disclosureCandidates, setDisclosureCandidates] = useState<DisclosureCandidateItem[]>([]);
+  const [disclosureNote, setDisclosureNote] = useState('');
   const [equityPoints, setEquityPoints] = useState<PaperEquityPoint[]>([]);
   const [equityCurrencies, setEquityCurrencies] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -142,17 +145,24 @@ const PaperTradingPage: React.FC = () => {
     }
     setError(null);
     try {
-      const [summaryRes, tradesRes, alertsRes, equityRes, alpacaRes] = await Promise.all([
+      const [summaryRes, tradesRes, alertsRes, equityRes, alpacaRes, candidateRes] = await Promise.all([
         paperTradingApi.getSummary(true, true),
         paperTradingApi.listTrades(100),
         paperTradingApi.listKapAlerts(30, true),
         paperTradingApi.getEquityCurve(90).catch(() => ({ points: [], currencies: [] })),
         paperTradingApi.getAlpacaStatus().catch(() => null),
+        (paperTradingApi.listDisclosureCandidates?.(50) ?? Promise.resolve({
+          order_allowed: false,
+          note: '',
+          items: [],
+        })).catch(() => ({ order_allowed: false, note: '', items: [] })),
       ]);
       setSummary(summaryRes);
       setAlpacaStatus(alpacaRes);
       setTrades(tradesRes.items || []);
       setKapAlerts(alertsRes.items || []);
+      setDisclosureCandidates(candidateRes.items || []);
+      setDisclosureNote(candidateRes.note || '');
       setEquityPoints(equityRes.points || []);
       setEquityCurrencies(equityRes.currencies || []);
     } catch (err) {
@@ -943,6 +953,35 @@ const PaperTradingPage: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Kamuya açıklanmış adaylar"
+        subtitle="Form 4 ve KAP. Emir değildir."
+      >
+        <p className="mb-3 text-xs text-secondary-text" data-testid="disclosure-candidate-note">
+          {disclosureNote || 'Tek bir açıklama al veya sat emri değildir. Gizli bilgi kabul edilmez.'}
+        </p>
+        {disclosureCandidates.length === 0 ? (
+          <EmptyState
+            title="Kayıtlı aday yok"
+            description="Açık piyasa yönetici alımı, gerçekleşen geri alım veya sayısal bilanço sürprizi geldiğinde burada görünür. Satışlar ve program açıklamaları elenir."
+          />
+        ) : (
+          <div className="space-y-2">
+            {disclosureCandidates.map((item) => (
+              <Card key={item.id} variant="bordered" padding="sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs font-bold text-primary">{item.symbol}</span>
+                  <Badge variant="default">{item.kind}</Badge>
+                  <Badge variant={item.status === 'candidate' ? 'warning' : 'default'}>{item.status}</Badge>
+                  <Badge variant="danger">emir yok</Badge>
+                </div>
+                <p className="mt-1 text-sm text-foreground">{item.reason}</p>
+              </Card>
+            ))}
           </div>
         )}
       </SectionCard>

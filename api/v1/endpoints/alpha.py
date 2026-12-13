@@ -158,6 +158,12 @@ def get_live_form4_clusters(
     items: List[Form4ClusterItem] = []
     for cl in clusters:
         ev_score, reasons = score_insider_event(cl)
+        try:
+            from src.services.disclosure_candidates import record_form4_candidate
+
+            record_form4_candidate(cl)
+        except Exception as exc:  # noqa: BLE001 - the live screen must still return
+            logger.info("[form4] candidate log skipped: %s", exc)
         items.append(
             Form4ClusterItem(
                 symbol=cl.symbol,

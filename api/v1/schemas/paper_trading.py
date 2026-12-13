@@ -123,6 +123,25 @@ class KapAlertListResponse(BaseModel):
     items: List[KapAlertItem]
 
 
+class DisclosureCandidateItem(BaseModel):
+    id: str
+    status: str
+    kind: str
+    reason: str
+    symbol: str
+    source: str
+    title: str = ""
+    surprise_pct: Optional[float] = None
+    order_allowed: bool = False
+    recorded_at: Optional[str] = None
+
+
+class DisclosureCandidateListResponse(BaseModel):
+    order_allowed: bool = False
+    note: str
+    items: List[DisclosureCandidateItem]
+
+
 class PaperManualOrderRequest(BaseModel):
     stock_code: str = Field(..., min_length=1, max_length=32)
     action: str = Field("buy", pattern="^(buy|add|reduce|sell)$")

@@ -539,9 +539,12 @@ def _summarize_benchmark_bucket(samples: Sequence[Dict[str, Any]]) -> Dict[str, 
             "avg_excess_pct": None,
             "avg_excess_ci90_pct": None,
             "sample_sufficient": False,
+            "usd_n": 0,
+            "avg_usd_excess_pct": None,
         }
     beats = [100.0 if item["beat"] else 0.0 for item in samples]
     excesses = [float(item["excess_pct"]) for item in samples]
+    usd_excesses = [float(item["usd_excess_pct"]) for item in samples if item.get("usd_excess_pct") is not None]
     beat_count = sum(1 for item in samples if item["beat"])
     beat_rate = round(beat_count / n * 100.0, 2)
     avg_excess = round(sum(excesses) / n, 2)
@@ -553,6 +556,8 @@ def _summarize_benchmark_bucket(samples: Sequence[Dict[str, Any]]) -> Dict[str, 
         "avg_excess_pct": avg_excess,
         "avg_excess_ci90_pct": _bootstrap_ci90(excesses),
         "sample_sufficient": n >= MIN_SIGNAL_SAMPLE,
+        "usd_n": len(usd_excesses),
+        "avg_usd_excess_pct": round(sum(usd_excesses) / len(usd_excesses), 2) if usd_excesses else None,
     }
 
 
@@ -632,6 +637,7 @@ def _evaluate_signal_benchmark_comparison(
         })
 
     series_by_market: Dict[str, _Series] = {}
+    fx_by_market: Dict[str, _Series] = {}
     for market_key, (min_start, max_end) in market_spans.items():
         index_sym = BENCHMARKS[market_key]["index"]
         try:
@@ -640,6 +646,14 @@ def _evaluate_signal_benchmark_comparison(
             logger.info("[paper-benchmark] signal index fetch failed market=%s: %s", market_key, exc)
             closes = {}
         series_by_market[market_key] = _Series(closes)
+        fx_sym = BENCHMARKS[market_key].get("fx") or ""
+        if fx_sym:
+            try:
+                fx_closes = history(fx_sym, min_start - timedelta(days=10), max_end) or {}
+            except Exception as exc:  # noqa: BLE001 - dollar excess is optional
+                logger.info("[paper-benchmark] signal fx fetch failed market=%s: %s", market_key, exc)
+                fx_closes = {}
+            fx_by_market[market_key] = _Series(fx_closes)
 
     samples_by_horizon: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     missing_index_primary = 0
@@ -654,11 +668,20 @@ def _evaluate_signal_benchmark_comparison(
         index_ret = (end_idx - start_idx) / start_idx * 100.0
         excess = item["stock_return_pct"] - index_ret
         beat = excess > 0.0 if item["group"] == "buy" else excess < 0.0
+        sample: Dict[str, Any] = {"excess_pct": excess, "beat": beat}
+        fx_series = fx_by_market.get(item["market"])
+        if fx_series is not None:
+            fx_start = fx_series.at(item["anchor_date"])
+            fx_end = fx_series.at(item["end_date"])
+            if fx_start and fx_end and fx_start > 0:
+                from src.services.disclosure_candidates import usd_excess_return_pct
+
+                fx_ret = (fx_end - fx_start) / fx_start * 100.0
+                sample["usd_excess_pct"] = usd_excess_return_pct(
+                    item["stock_return_pct"], index_ret, fx_ret,
+                )
         bucket = samples_by_horizon.setdefault(item["horizon"], {"buy": [], "sell": []})
-        bucket[item["group"]].append({
-            "excess_pct": excess,
-            "beat": beat,
-        })
+        bucket[item["group"]].append(sample)
 
     by_horizon_summary = {
         horizon: {
@@ -797,6 +820,11 @@ def _format_signal_outcomes_section(outcomes: Dict[str, Any]) -> List[str]:
         if int(bucket.get("n") or 0) > 0:
             lines.append(_format_benchmark_group_line(label, bucket))
             printed_primary_bench = True
+            if int(bucket.get("usd_n") or 0) > 0:
+                lines.append(
+                    f"Dolar bazında endeks farkı (10g, {label}, maliyet düşülmedi): "
+                    f"ort. {_pct(bucket.get('avg_usd_excess_pct'))} (n={bucket.get('usd_n')}). Bu satır emir değildir."
+                )
     if not printed_primary_bench:
         by_h = bench.get("by_horizon") or {}
         for preview_h in ("5d", "3d", "1d"):
