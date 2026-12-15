@@ -30,10 +30,10 @@ def _create_sample_db(db_path: Path) -> None:
             operation_advice TEXT,
             trend_prediction TEXT,
             analysis_summary TEXT,
-            ideal_buy TEXT,
-            secondary_buy TEXT,
-            stop_loss TEXT,
-            take_profit TEXT,
+            ideal_buy REAL,
+            secondary_buy REAL,
+            stop_loss REAL,
+            take_profit REAL,
             created_at TEXT
         )
         """

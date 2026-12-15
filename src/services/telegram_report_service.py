@@ -209,6 +209,23 @@ def chunk_telegram_text(text: str, max_chars: int = 3900) -> List[str]:
     return [c for c in chunks if c]
 
 
+def _fmt_level(val: Any) -> str:
+    """Format numeric or string price level safely for display."""
+    if val is None:
+        return ""
+    if isinstance(val, (int, float)):
+        if val == 0:
+            return ""
+        return f"{val:.2f}".rstrip("0").rstrip(".")
+    return str(val).strip()
+
+
+def _safe_str(val: Any, default: str = "") -> str:
+    if val is None:
+        return default
+    return str(val).strip() or default
+
+
 class TelegramReportService:
     """Query & format analysis reports, market batches, and signals for Telegram."""
 
@@ -308,19 +325,19 @@ class TelegramReportService:
             results.append(
                 AnalysisRow(
                     code=code,
-                    name=(r["name"] or code).strip(),
+                    name=_safe_str(r["name"], code),
                     market=classify_market(code),
                     signal=normalize_signal(r["operation_advice"]),
-                    raw_advice=(r["operation_advice"] or "İzle").strip(),
+                    raw_advice=_safe_str(r["operation_advice"], "İzle"),
                     score=score,
-                    trend=(r["trend_prediction"] or "").strip(),
-                    summary=(r["analysis_summary"] or "").strip(),
-                    ideal_buy=(r["ideal_buy"] or "").strip(),
-                    secondary_buy=(r["secondary_buy"] or "").strip(),
-                    stop_loss=(r["stop_loss"] or "").strip(),
-                    take_profit=(r["take_profit"] or "").strip(),
-                    created_at=(r["created_at"] or "").strip(),
-                    report_date=(r["report_date"] or target_date).strip(),
+                    trend=_safe_str(r["trend_prediction"]),
+                    summary=_safe_str(r["analysis_summary"]),
+                    ideal_buy=_fmt_level(r["ideal_buy"]),
+                    secondary_buy=_fmt_level(r["secondary_buy"]),
+                    stop_loss=_fmt_level(r["stop_loss"]),
+                    take_profit=_fmt_level(r["take_profit"]),
+                    created_at=_safe_str(r["created_at"]),
+                    report_date=_safe_str(r["report_date"], target_date),
                 )
             )
         results.sort(key=lambda x: (x.score if x.score is not None else -1, x.code), reverse=True)
@@ -366,19 +383,19 @@ class TelegramReportService:
             out.append(
                 AnalysisRow(
                     code=code,
-                    name=(r["name"] or code).strip(),
+                    name=_safe_str(r["name"], code),
                     market=classify_market(code),
                     signal=normalize_signal(r["operation_advice"]),
-                    raw_advice=(r["operation_advice"] or "İzle").strip(),
+                    raw_advice=_safe_str(r["operation_advice"], "İzle"),
                     score=score,
-                    trend=(r["trend_prediction"] or "").strip(),
-                    summary=(r["analysis_summary"] or "").strip(),
-                    ideal_buy=(r["ideal_buy"] or "").strip(),
-                    secondary_buy=(r["secondary_buy"] or "").strip(),
-                    stop_loss=(r["stop_loss"] or "").strip(),
-                    take_profit=(r["take_profit"] or "").strip(),
-                    created_at=(r["created_at"] or "").strip(),
-                    report_date=(r["report_date"] or "").strip(),
+                    trend=_safe_str(r["trend_prediction"]),
+                    summary=_safe_str(r["analysis_summary"]),
+                    ideal_buy=_fmt_level(r["ideal_buy"]),
+                    secondary_buy=_fmt_level(r["secondary_buy"]),
+                    stop_loss=_fmt_level(r["stop_loss"]),
+                    take_profit=_fmt_level(r["take_profit"]),
+                    created_at=_safe_str(r["created_at"]),
+                    report_date=_safe_str(r["report_date"]),
                 )
             )
         return out
