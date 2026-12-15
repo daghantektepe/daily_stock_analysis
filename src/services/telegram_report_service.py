@@ -1,0 +1,770 @@
+# -*- coding: utf-8 -*-
+"""
+Smart Turkish Telegram bot query & formatting service.
+
+Reads persisted analysis_history from SQLite, quant forward status, live scanner
+state, and Tavily budget state to serve interactive Telegram queries:
+- /rapor [tarih]
+- /borsa <BIST|ABD|EU|HEPSI> [tarih]
+- /sinyaller [AL|SAT|IZLE|HEPSI] [tarih] [borsa] (plus /al, /sat, /izle)
+- /hisse <SEMBOL> [tarih]
+- /tarihler
+- /durum
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import urllib.request
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+
+EU_SUFFIXES = (
+    ".DE", ".PA", ".AS", ".L", ".MI", ".MC", ".SW", ".BR",
+    ".VI", ".CO", ".ST", ".HE", ".OL", ".LS", ".IR",
+)
+
+MARKET_LABELS = {
+    "BIST": "🇹🇷 BIST",
+    "ABD": "🇺🇸 ABD",
+    "EU": "🇪🇺 Avrupa",
+    "CN_HK": "🇨🇳 Çin/HK",
+    "CRYPTO": "🪙 Kripto",
+    "OTHER": "🌐 Diğer",
+}
+
+MARKET_ALIASES = {
+    "bist": "BIST",
+    "tr": "BIST",
+    "turkiye": "BIST",
+    "türkiye": "BIST",
+    "istanbul": "BIST",
+    "abd": "ABD",
+    "us": "ABD",
+    "usa": "ABD",
+    "amerika": "ABD",
+    "nasdaq": "ABD",
+    "nyse": "ABD",
+    "eu": "EU",
+    "avrupa": "EU",
+    "europe": "EU",
+    "cn": "CN_HK",
+    "hk": "CN_HK",
+    "cin": "CN_HK",
+    "çin": "CN_HK",
+    "kripto": "CRYPTO",
+    "crypto": "CRYPTO",
+    "hepsi": "ALL",
+    "all": "ALL",
+    "tumu": "ALL",
+    "tümü": "ALL",
+}
+
+SIGNAL_ALIASES = {
+    "al": "AL",
+    "buy": "AL",
+    "guclual": "AL",
+    "güçlüal": "AL",
+    "sat": "SAT",
+    "azalt": "SAT",
+    "sell": "SAT",
+    "reduce": "SAT",
+    "izle": "IZLE",
+    "tut": "IZLE",
+    "watch": "IZLE",
+    "hold": "IZLE",
+    "hepsi": "ALL",
+    "all": "ALL",
+    "tumu": "ALL",
+    "tümü": "ALL",
+}
+
+SIGNAL_ICONS = {
+    "AL": "🟢 AL",
+    "IZLE": "🟡 İZLE",
+    "SAT": "🔴 SAT/AZALT",
+}
+
+
+@dataclass
+class AnalysisRow:
+    code: str
+    name: str
+    market: str
+    signal: str
+    raw_advice: str
+    score: Optional[int]
+    trend: str
+    summary: str
+    ideal_buy: str
+    secondary_buy: str
+    stop_loss: str
+    take_profit: str
+    created_at: str
+    report_date: str
+
+
+def classify_market(code: str) -> str:
+    """Classify a ticker into BIST, ABD, EU, CN_HK, CRYPTO, or OTHER."""
+    sym = (code or "").strip().upper()
+    if not sym:
+        return "OTHER"
+    if sym.endswith(".IS"):
+        return "BIST"
+    if sym.endswith(("-USD", "USDT", "-EUR")):
+        return "CRYPTO"
+    if any(sym.endswith(suf) for suf in EU_SUFFIXES):
+        return "EU"
+    if sym.endswith((".HK", ".SS", ".SZ", ".BJ")) or re.fullmatch(r"\d{6}", sym):
+        return "CN_HK"
+    if re.fullmatch(r"[A-Z]{1,5}(?:[.-][A-Z])?", sym):
+        return "ABD"
+    return "OTHER"
+
+
+def normalize_signal(raw_advice: Optional[str]) -> str:
+    """Bucket TR/EN/ZH operation_advice strings into AL, SAT, or IZLE."""
+    text = (raw_advice or "").strip().lower()
+    if not text:
+        return "IZLE"
+    # Sell / reduce takes precedence on mixed labels like "İzle / Azalt" or "Azalt/Sat"
+    if any(k in text for k in ("azalt", "sell", "reduce", "卖出", "减仓", "清仓")) or re.search(r"\bsat\b", text):
+        return "SAT"
+    if any(k in text for k in ("strong buy", "买入", "加仓", "逢低买入")) or re.search(r"\b(al|buy)\b", text):
+        return "AL"
+    return "IZLE"
+
+
+def parse_date_arg(token: str, *, today: Optional[date] = None) -> Optional[str]:
+    """Parse TR/ISO date tokens into YYYY-MM-DD, or return None if not a date."""
+    raw = (token or "").strip().lower()
+    if not raw:
+        return None
+    ref = today or datetime.now().date()
+    if raw in ("bugun", "bugün", "today"):
+        return ref.isoformat()
+    if raw in ("dun", "dün", "yesterday"):
+        return (ref - timedelta(days=1)).isoformat()
+    if raw in ("evvelsi", "onceki", "önceki"):
+        return (ref - timedelta(days=2)).isoformat()
+    # YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
+    m = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", raw)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except ValueError:
+            return None
+    # DD.MM.YYYY or DD/MM/YYYY or DD-MM-YYYY
+    m = re.fullmatch(r"(\d{1,2})[./-](\d{1,2})[./-](\d{4})", raw)
+    if m:
+        try:
+            return date(int(m.group(3)), int(m.group(2)), int(m.group(1))).isoformat()
+        except ValueError:
+            return None
+    # DD.MM or DD/MM (current year)
+    m = re.fullmatch(r"(\d{1,2})[./-](\d{1,2})", raw)
+    if m:
+        try:
+            return date(ref.year, int(m.group(2)), int(m.group(1))).isoformat()
+        except ValueError:
+            return None
+    return None
+
+
+def chunk_telegram_text(text: str, max_chars: int = 3900) -> List[str]:
+    """Split long Telegram replies on line boundaries to stay under the 4096-char cap."""
+    content = (text or "").strip()
+    if not content:
+        return []
+    if len(content) <= max_chars:
+        return [content]
+
+    chunks: List[str] = []
+    current_lines: List[str] = []
+    current_len = 0
+    for line in content.splitlines():
+        line_len = len(line) + 1
+        if current_lines and (current_len + line_len) > max_chars:
+            chunks.append("\n".join(current_lines).strip())
+            current_lines = [line]
+            current_len = line_len
+        elif line_len > max_chars:
+            if current_lines:
+                chunks.append("\n".join(current_lines).strip())
+                current_lines = []
+                current_len = 0
+            for start in range(0, len(line), max_chars):
+                chunks.append(line[start : start + max_chars])
+        else:
+            current_lines.append(line)
+            current_len += line_len
+    if current_lines:
+        chunks.append("\n".join(current_lines).strip())
+    return [c for c in chunks if c]
+
+
+class TelegramReportService:
+    """Query & format analysis reports, market batches, and signals for Telegram."""
+
+    def __init__(
+        self,
+        db_path: str = "./data/stock_analysis.db",
+        *,
+        tavily_budget_file: str = "./data/tavily_budget.json",
+        api_base_url: str = "http://127.0.0.1:8000",
+    ):
+        self.db_path = Path(db_path)
+        self.tavily_budget_file = Path(tavily_budget_file)
+        self.api_base_url = api_base_url.rstrip("/")
+
+    @contextmanager
+    def _connect(self):
+        conn = sqlite3.connect(str(self.db_path), timeout=10)
+        conn.row_factory = sqlite3.Row
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def get_available_dates(self, limit: int = 15) -> List[Dict[str, Any]]:
+        if not self.db_path.exists():
+            return []
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT date(created_at) AS d, code, operation_advice, created_at
+                FROM analysis_history
+                WHERE created_at IS NOT NULL
+                ORDER BY d DESC, created_at DESC
+                """
+            ).fetchall()
+
+        # Deduplicate per (date, code) keeping latest analysis of that stock on that day
+        by_date: Dict[str, Dict[str, str]] = {}
+        for r in rows:
+            d = r["d"]
+            if not d:
+                continue
+            if d not in by_date and len(by_date) >= limit:
+                continue
+            code = (r["code"] or "").upper()
+            bucket = by_date.setdefault(d, {})
+            if code not in bucket:
+                bucket[code] = normalize_signal(r["operation_advice"])
+
+        summary: List[Dict[str, Any]] = []
+        for d in sorted(by_date.keys(), reverse=True)[:limit]:
+            sigs = list(by_date[d].values())
+            summary.append(
+                {
+                    "date": d,
+                    "total": len(sigs),
+                    "AL": sigs.count("AL"),
+                    "IZLE": sigs.count("IZLE"),
+                    "SAT": sigs.count("SAT"),
+                }
+            )
+        return summary
+
+    def get_latest_date(self) -> Optional[str]:
+        dates = self.get_available_dates(limit=1)
+        return dates[0]["date"] if dates else None
+
+    def get_rows_for_date(self, target_date: str) -> List[AnalysisRow]:
+        """Return deduplicated (latest per stock) analysis rows for YYYY-MM-DD."""
+        if not self.db_path.exists():
+            return []
+        with self._connect() as conn:
+            raw_rows = conn.execute(
+                """
+                SELECT code, name, sentiment_score, operation_advice, trend_prediction,
+                       analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
+                       created_at, date(created_at) AS report_date
+                FROM analysis_history
+                WHERE date(created_at) = ?
+                ORDER BY created_at DESC, id DESC
+                """,
+                (target_date,),
+            ).fetchall()
+
+        seen_codes = set()
+        results: List[AnalysisRow] = []
+        for r in raw_rows:
+            code = (r["code"] or "").strip().upper()
+            if not code or code in seen_codes:
+                continue
+            seen_codes.add(code)
+            score_val = r["sentiment_score"]
+            try:
+                score = int(score_val) if score_val is not None else None
+            except (TypeError, ValueError):
+                score = None
+            results.append(
+                AnalysisRow(
+                    code=code,
+                    name=(r["name"] or code).strip(),
+                    market=classify_market(code),
+                    signal=normalize_signal(r["operation_advice"]),
+                    raw_advice=(r["operation_advice"] or "İzle").strip(),
+                    score=score,
+                    trend=(r["trend_prediction"] or "").strip(),
+                    summary=(r["analysis_summary"] or "").strip(),
+                    ideal_buy=(r["ideal_buy"] or "").strip(),
+                    secondary_buy=(r["secondary_buy"] or "").strip(),
+                    stop_loss=(r["stop_loss"] or "").strip(),
+                    take_profit=(r["take_profit"] or "").strip(),
+                    created_at=(r["created_at"] or "").strip(),
+                    report_date=(r["report_date"] or target_date).strip(),
+                )
+            )
+        results.sort(key=lambda x: (x.score if x.score is not None else -1, x.code), reverse=True)
+        return results
+
+    def get_stock_history(self, symbol: str, *, target_date: Optional[str] = None, limit: int = 5) -> List[AnalysisRow]:
+        if not self.db_path.exists():
+            return []
+        sym = (symbol or "").strip().upper()
+        candidates = [sym]
+        if "." not in sym and re.fullmatch(r"[A-Z]{3,6}", sym):
+            candidates.append(f"{sym}.IS")
+
+        with self._connect() as conn:
+            placeholders = ",".join("?" for _ in candidates)
+            params: List[Any] = list(candidates)
+            where = f"UPPER(code) IN ({placeholders})"
+            if target_date:
+                where += " AND date(created_at) = ?"
+                params.append(target_date)
+            params.append(max(1, limit))
+            raw_rows = conn.execute(
+                f"""
+                SELECT code, name, sentiment_score, operation_advice, trend_prediction,
+                       analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
+                       created_at, date(created_at) AS report_date
+                FROM analysis_history
+                WHERE {where}
+                ORDER BY created_at DESC, id DESC
+                LIMIT ?
+                """,
+                params,
+            ).fetchall()
+
+        out: List[AnalysisRow] = []
+        for r in raw_rows:
+            score_val = r["sentiment_score"]
+            try:
+                score = int(score_val) if score_val is not None else None
+            except (TypeError, ValueError):
+                score = None
+            code = (r["code"] or "").strip().upper()
+            out.append(
+                AnalysisRow(
+                    code=code,
+                    name=(r["name"] or code).strip(),
+                    market=classify_market(code),
+                    signal=normalize_signal(r["operation_advice"]),
+                    raw_advice=(r["operation_advice"] or "İzle").strip(),
+                    score=score,
+                    trend=(r["trend_prediction"] or "").strip(),
+                    summary=(r["analysis_summary"] or "").strip(),
+                    ideal_buy=(r["ideal_buy"] or "").strip(),
+                    secondary_buy=(r["secondary_buy"] or "").strip(),
+                    stop_loss=(r["stop_loss"] or "").strip(),
+                    take_profit=(r["take_profit"] or "").strip(),
+                    created_at=(r["created_at"] or "").strip(),
+                    report_date=(r["report_date"] or "").strip(),
+                )
+            )
+        return out
+
+    def _resolve_date_or_latest(self, explicit_date: Optional[str]) -> Tuple[Optional[str], bool]:
+        if explicit_date:
+            return explicit_date, False
+        return self.get_latest_date(), True
+
+    @staticmethod
+    def _short(text: str, max_len: int = 110) -> str:
+        clean = re.sub(r"\s+", " ", (text or "")).strip()
+        if len(clean) <= max_len:
+            return clean
+        return clean[: max_len - 1].rstrip() + "…"
+
+    def format_help(self) -> str:
+        return "\n".join(
+            [
+                "🤖 Daily Stock Analysis — Akıllı Telegram Komutları",
+                "",
+                "📅 Tarihli Günlük Rapor:",
+                "• /rapor — En son günün özeti",
+                "• /rapor dün  |  /rapor 2026-12-11  |  /rapor 11.12.2026",
+                "",
+                "🏛️ Borsa Borsa Toplu Analiz:",
+                "• /borsa bist [tarih] — BIST hisseleri",
+                "• /borsa abd [tarih] — ABD hisseleri",
+                "• /borsa eu [tarih] — Avrupa hisseleri",
+                "• /borsa hepsi [tarih] — Tüm borsalar gruplu",
+                "",
+                "🚦 AL / SAT / İZLE Sinyalleri:",
+                "• /al [tarih] [borsa] — Tüm AL sinyalleri",
+                "• /sat [tarih] [borsa] — Tüm SAT / AZALT sinyalleri",
+                "• /izle [tarih] [borsa] — Tüm İZLE / TUT sinyalleri",
+                "• /sinyaller [al|sat|izle|hepsi] [tarih] [borsa]",
+                "",
+                "🔎 Hisse Detayı, Tarihler & Sunucu:",
+                "• /hisse THYAO [tarih] — Detaylı rapor + son 5 gün puanı",
+                "• /tarihler — Rapor bulunan son 15 gün",
+                "• /durum — 120G ileri sınav, kripto tarayıcı ve Tavily kotası",
+            ]
+        )
+
+    def format_dates_list(self, limit: int = 15) -> Tuple[str, List[str]]:
+        dates = self.get_available_dates(limit=limit)
+        if not dates:
+            return "📭 Veritabanında henüz kayıtlı analiz raporu yok.", []
+        lines = [f"📅 Rapor Bulunan Son {len(dates)} Tarih", ""]
+        for d in dates:
+            lines.append(
+                f"• {d['date']} — {d['total']} hisse "
+                f"(🟢 {d['AL']} AL · 🟡 {d['IZLE']} İZLE · 🔴 {d['SAT']} SAT)"
+            )
+        lines.append("")
+        lines.append("Bir günü görmek için: /rapor YYYY-MM-DD veya aşağıdaki butonlara dokunun.")
+        return "\n".join(lines), [d["date"] for d in dates[:6]]
+
+    def format_daily_report(self, args: Sequence[str], *, today: Optional[date] = None) -> str:
+        explicit_date = parse_date_arg(args[0], today=today) if args else None
+        if args and explicit_date is None and args[0].strip().lower() not in ("son", "latest"):
+            return f"⚠️ Geçersiz tarih: '{args[0]}'\nÖrnekler: /rapor dün, /rapor 2026-12-11, /rapor 11.12.2026"
+
+        target_date, is_latest = self._resolve_date_or_latest(explicit_date)
+        if not target_date:
+            return "📭 Veritabanında henüz kayıtlı analiz raporu yok."
+
+        rows = self.get_rows_for_date(target_date)
+        if not rows:
+            recent = ", ".join(d["date"] for d in self.get_available_dates(limit=5))
+            return f"📭 {target_date} tarihinde kayıtlı rapor yok.\nMevcut son tarihler: {recent or 'yok'}"
+
+        al_count = sum(1 for r in rows if r.signal == "AL")
+        izle_count = sum(1 for r in rows if r.signal == "IZLE")
+        sat_count = sum(1 for r in rows if r.signal == "SAT")
+
+        by_market: Dict[str, int] = {}
+        for r in rows:
+            by_market[r.market] = by_market.get(r.market, 0) + 1
+
+        market_line = " · ".join(
+            f"{MARKET_LABELS.get(m, m)}: {cnt}"
+            for m, cnt in sorted(by_market.items(), key=lambda kv: -kv[1])
+        )
+        tag = " (En Son)" if is_latest else ""
+        lines = [
+            f"📊 Günlük Analiz Özeti — {target_date}{tag}",
+            f"Toplam {len(rows)} hisse | 🟢 {al_count} AL · 🟡 {izle_count} İZLE · 🔴 {sat_count} SAT/AZALT",
+            market_line,
+            "",
+            "🏆 En Yüksek Puanlı 5 Hisse:",
+        ]
+        for r in rows[:5]:
+            sc = f"{r.score}" if r.score is not None else "-"
+            lines.append(f"• {r.code} ({sc}p · {SIGNAL_ICONS[r.signal]}) — {self._short(r.summary, 95)}")
+
+        if len(rows) > 5:
+            lines.append("")
+            lines.append("⚠️ En Düşük Puanlı 5 Hisse:")
+            for r in reversed(rows[-5:]):
+                sc = f"{r.score}" if r.score is not None else "-"
+                lines.append(f"• {r.code} ({sc}p · {SIGNAL_ICONS[r.signal]}) — {self._short(r.summary, 95)}")
+
+        lines.append("")
+        lines.append(f"Detay: /borsa bist {target_date} · /borsa abd {target_date} · /sinyaller al {target_date}")
+        return "\n".join(lines)
+
+    def format_market_batch(self, args: Sequence[str], *, today: Optional[date] = None) -> str:
+        market_filter: Optional[str] = None
+        explicit_date: Optional[str] = None
+        for tok in args:
+            low = tok.strip().lower()
+            if low in MARKET_ALIASES:
+                market_filter = MARKET_ALIASES[low]
+            else:
+                parsed = parse_date_arg(tok, today=today)
+                if parsed:
+                    explicit_date = parsed
+        if market_filter is None:
+            market_filter = "ALL"
+
+        target_date, _ = self._resolve_date_or_latest(explicit_date)
+        if not target_date:
+            return "📭 Veritabanında henüz kayıtlı analiz raporu yok."
+
+        rows = self.get_rows_for_date(target_date)
+        if not rows:
+            recent = ", ".join(d["date"] for d in self.get_available_dates(limit=5))
+            return f"📭 {target_date} tarihinde kayıtlı rapor yok.\nMevcut son tarihler: {recent or 'yok'}"
+
+        if market_filter != "ALL":
+            rows = [r for r in rows if r.market == market_filter]
+            if not rows:
+                return f"📭 {target_date} tarihinde {MARKET_LABELS.get(market_filter, market_filter)} için analiz bulunamadı."
+
+        grouped: Dict[str, List[AnalysisRow]] = {}
+        for r in rows:
+            grouped.setdefault(r.market, []).append(r)
+
+        order = ["BIST", "ABD", "EU", "CN_HK", "CRYPTO", "OTHER"]
+        header_mkt = "Tüm Borsalar" if market_filter == "ALL" else MARKET_LABELS.get(market_filter, market_filter)
+        lines = [f"🏛️ Borsa Bazlı Toplu Analiz — {header_mkt} ({target_date})", ""]
+
+        for m in order:
+            m_rows = grouped.get(m)
+            if not m_rows:
+                continue
+            al_c = sum(1 for r in m_rows if r.signal == "AL")
+            iz_c = sum(1 for r in m_rows if r.signal == "IZLE")
+            sa_c = sum(1 for r in m_rows if r.signal == "SAT")
+            lines.append(f"{MARKET_LABELS.get(m, m)} ({len(m_rows)} hisse | 🟢{al_c} 🟡{iz_c} 🔴{sa_c})")
+            for r in m_rows:
+                sc = f"{r.score}p" if r.score is not None else "-p"
+                levels = []
+                if r.ideal_buy:
+                    levels.append(f"Alım:{r.ideal_buy}")
+                if r.stop_loss:
+                    levels.append(f"Stop:{r.stop_loss}")
+                if r.take_profit:
+                    levels.append(f"Hedef:{r.take_profit}")
+                lvl_str = f" [{', '.join(levels)}]" if levels else ""
+                lines.append(f"• {r.code} | {sc} | {SIGNAL_ICONS[r.signal]} ({r.raw_advice}){lvl_str}")
+                if r.summary:
+                    lines.append(f"  ↳ {self._short(r.summary, 115)}")
+            lines.append("")
+        return "\n".join(lines).strip()
+
+    def format_signals_batch(
+        self,
+        args: Sequence[str],
+        *,
+        default_signal: str = "ALL",
+        today: Optional[date] = None,
+    ) -> str:
+        signal_filter = default_signal
+        market_filter = "ALL"
+        explicit_date: Optional[str] = None
+
+        for tok in args:
+            low = tok.strip().lower()
+            if low in SIGNAL_ALIASES:
+                signal_filter = SIGNAL_ALIASES[low]
+            elif low in MARKET_ALIASES:
+                market_filter = MARKET_ALIASES[low]
+            else:
+                parsed = parse_date_arg(tok, today=today)
+                if parsed:
+                    explicit_date = parsed
+
+        target_date, _ = self._resolve_date_or_latest(explicit_date)
+        if not target_date:
+            return "📭 Veritabanında henüz kayıtlı analiz raporu yok."
+
+        rows = self.get_rows_for_date(target_date)
+        if not rows:
+            recent = ", ".join(d["date"] for d in self.get_available_dates(limit=5))
+            return f"📭 {target_date} tarihinde kayıtlı rapor yok.\nMevcut son tarihler: {recent or 'yok'}"
+
+        if market_filter != "ALL":
+            rows = [r for r in rows if r.market == market_filter]
+
+        mkt_tag = f" · {MARKET_LABELS.get(market_filter, market_filter)}" if market_filter != "ALL" else ""
+        if signal_filter != "ALL":
+            filtered = [r for r in rows if r.signal == signal_filter]
+            title = f"🚦 {SIGNAL_ICONS[signal_filter]} Sinyalleri — {target_date}{mkt_tag} ({len(filtered)} hisse)"
+            if not filtered:
+                return f"{title}\n\nBu kriterde sinyal yok."
+            lines = [title, ""]
+            for r in filtered:
+                sc = f"{r.score}p" if r.score is not None else "-p"
+                lines.append(f"• {r.code} ({MARKET_LABELS.get(r.market, r.market)}) | {sc} | {r.raw_advice}")
+                if r.summary:
+                    lines.append(f"  ↳ {self._short(r.summary, 115)}")
+            return "\n".join(lines)
+
+        lines = [f"🚦 Toplu Sinyal Özeti — {target_date}{mkt_tag} ({len(rows)} hisse)", ""]
+        for bucket in ("AL", "SAT", "IZLE"):
+            b_rows = [r for r in rows if r.signal == bucket]
+            lines.append(f"{SIGNAL_ICONS[bucket]} ({len(b_rows)})")
+            if not b_rows:
+                lines.append("• Yok")
+            else:
+                for r in b_rows:
+                    sc = f"{r.score}p" if r.score is not None else "-p"
+                    lines.append(f"• {r.code} ({sc}) — {self._short(r.summary, 85)}")
+            lines.append("")
+        return "\n".join(lines).strip()
+
+    def format_stock_detail(self, args: Sequence[str], *, today: Optional[date] = None) -> str:
+        if not args:
+            return "Kullanım: /hisse THYAO [tarih]\nÖrnek: /hisse NVDA  veya  /hisse THYAO.IS 2026-12-11"
+        symbol = args[0].strip().upper()
+        explicit_date = parse_date_arg(args[1], today=today) if len(args) > 1 else None
+
+        rows = self.get_stock_history(symbol, target_date=explicit_date, limit=5)
+        if not rows:
+            date_note = f" ({explicit_date})" if explicit_date else ""
+            return f"📭 '{symbol}' için kayıtlı analiz bulunamadı{date_note}."
+
+        latest = rows[0]
+        sc = f"{latest.score}/100" if latest.score is not None else "-"
+        lines = [
+            f"🔎 {latest.code} — {latest.name} ({MARKET_LABELS.get(latest.market, latest.market)})",
+            f"Tarih: {latest.report_date} | Puan: {sc} | Sinyal: {SIGNAL_ICONS[latest.signal]} ({latest.raw_advice})",
+        ]
+        if latest.trend:
+            lines.append(f"Trend: {latest.trend}")
+        levels = []
+        if latest.ideal_buy:
+            levels.append(f"İdeal Alım: {latest.ideal_buy}")
+        if latest.secondary_buy:
+            levels.append(f"İkincil Alım: {latest.secondary_buy}")
+        if latest.stop_loss:
+            levels.append(f"Stop-Loss: {latest.stop_loss}")
+        if latest.take_profit:
+            levels.append(f"Hedef: {latest.take_profit}")
+        if levels:
+            lines.append("Seviyeler: " + " | ".join(levels))
+        if latest.summary:
+            lines.append("")
+            lines.append(f"Özet: {latest.summary}")
+
+        if len(rows) > 1 and not explicit_date:
+            lines.append("")
+            lines.append("📈 Son Kayıtlar:")
+            for r in rows:
+                rsc = f"{r.score}p" if r.score is not None else "-p"
+                lines.append(f"• {r.report_date}: {rsc} · {SIGNAL_ICONS[r.signal]} ({r.raw_advice})")
+        return "\n".join(lines)
+
+    def format_system_status(self) -> str:
+        lines = ["🖥️ Sunucu & Otomasyon Durumu", ""]
+        try:
+            with urllib.request.urlopen(f"{self.api_base_url}/api/v1/automation/status", timeout=6) as r:
+                auto = json.load(r)
+            for j in auto.get("jobs", []):
+                st = "🟢 Çalışıyor" if j.get("running") else ("✅ Aktif" if j.get("enabled") else "⚪ Kapalı")
+                extra = f" | son: {j['last_success_at'][:16]}" if j.get("last_success_at") else ""
+                lines.append(f"• {j.get('label', j['name'])}: {st}{extra}")
+        except Exception as exc:
+            lines.append(f"• Otomasyon API erişilemedi: {type(exc).__name__}")
+
+        try:
+            with urllib.request.urlopen(f"{self.api_base_url}/api/v1/scanner/terminal", timeout=6) as r:
+                sc = json.load(r)
+            st1 = (sc.get("proof_gates") or {}).get("scanner_stage1") or {}
+            lines.append("")
+            lines.append(
+                f"🪙 Kripto Tarayıcı: {sc.get('cycles', 0)} döngü · "
+                f"{st1.get('days_running', 0)}/{st1.get('min_days', 60)} gün · "
+                f"işlem {sc.get('trade_count', 0)}"
+            )
+            forwards = (sc.get("proof_gates") or {}).get("frozen_forward") or []
+            if forwards:
+                lines.append("")
+                lines.append("🧪 120 Günlük İleri Doğrulama:")
+                for f in forwards:
+                    lines.append(
+                        f"• {f['strategy_key']}: {f['forward_days']}/{f['min_trading_days']} gün "
+                        f"(son: {f['last_date']}, getiri: %{f['forward_return_pct']:+.2f})"
+                    )
+        except Exception as exc:
+            lines.append(f"• Tarayıcı API erişilemedi: {type(exc).__name__}")
+
+        if self.tavily_budget_file.exists():
+            try:
+                tb = json.loads(self.tavily_budget_file.read_text(encoding="utf-8"))
+                lines.append("")
+                lines.append(
+                    f"🔍 Tavily Kredi: bugün {tb.get('day_credits', 0)} · "
+                    f"bu ay {tb.get('month_credits', 0)}"
+                )
+            except Exception:
+                pass
+        else:
+            lines.append("")
+            lines.append("🔍 Tavily Kredi: 0 (tamamen ücretsiz akışta)")
+
+        latest_d = self.get_latest_date()
+        if latest_d:
+            lines.append(f"📅 Son AI Rapor Tarihi: {latest_d}")
+        return "\n".join(lines)
+
+    def handle_command(self, raw_text: str, *, today: Optional[date] = None) -> Tuple[str, Optional[List[List[Dict[str, str]]]]]:
+        """Dispatch a Telegram command text and return (reply_text, optional_inline_keyboard)."""
+        text = (raw_text or "").strip()
+        if not text:
+            return self.format_help(), self.main_menu_keyboard()
+
+        parts = text.split()
+        cmd_raw = parts[0].strip()
+        args = parts[1:]
+        # Strip leading '/' and '@BotUsername'
+        cmd = cmd_raw.lstrip("/").split("@", 1)[0].lower()
+
+        if cmd in ("start", "help", "yardim", "yardım", "menu", "menü"):
+            return self.format_help(), self.main_menu_keyboard()
+        if cmd in ("rapor", "report", "gun", "gün"):
+            return self.format_daily_report(args, today=today), self.main_menu_keyboard()
+        if cmd in ("borsa", "market", "piyasa"):
+            return self.format_market_batch(args, today=today), None
+        if cmd in ("sinyaller", "sinyal", "signals", "signal"):
+            return self.format_signals_batch(args, default_signal="ALL", today=today), None
+        if cmd in ("al", "buy"):
+            return self.format_signals_batch(args, default_signal="AL", today=today), None
+        if cmd in ("sat", "azalt", "sell"):
+            return self.format_signals_batch(args, default_signal="SAT", today=today), None
+        if cmd in ("izle", "tut", "watch", "hold"):
+            return self.format_signals_batch(args, default_signal="IZLE", today=today), None
+        if cmd in ("hisse", "stock", "detay"):
+            return self.format_stock_detail(args, today=today), None
+        if cmd in ("tarihler", "dates", "gunler", "günler"):
+            msg, top_dates = self.format_dates_list()
+            kb = None
+            if top_dates:
+                kb = [
+                    [{"text": f"📅 {d}", "callback_data": f"/rapor {d}"} for d in top_dates[i : i + 2]]
+                    for i in range(0, len(top_dates), 2)
+                ]
+            return msg, kb
+        if cmd in ("durum", "status", "ozet", "özet"):
+            return self.format_system_status(), self.main_menu_keyboard()
+
+        return (
+            f"❓ Bilinmeyen komut: /{cmd}\nKomut listesi için /yardim yazın veya aşağıdaki butonları kullanın.",
+            self.main_menu_keyboard(),
+        )
+
+    @staticmethod
+    def main_menu_keyboard() -> List[List[Dict[str, str]]]:
+        return [
+            [
+                {"text": "📊 Son Rapor", "callback_data": "/rapor"},
+                {"text": "📅 Tarihler", "callback_data": "/tarihler"},
+            ],
+            [
+                {"text": "🟢 AL", "callback_data": "/al"},
+                {"text": "🟡 İZLE", "callback_data": "/izle"},
+                {"text": "🔴 SAT/AZALT", "callback_data": "/sat"},
+            ],
+            [
+                {"text": "🇹🇷 BIST", "callback_data": "/borsa bist"},
+                {"text": "🇺🇸 ABD", "callback_data": "/borsa abd"},
+                {"text": "🇪🇺 Avrupa", "callback_data": "/borsa eu"},
+            ],
+            [
+                {"text": "🖥️ Sunucu & İleri Doğrulama", "callback_data": "/durum"},
+            ],
+        ]
