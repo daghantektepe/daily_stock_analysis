@@ -40,6 +40,16 @@ logger = logging.getLogger(__name__)
 
 MIDAS_BIST_BROKER = "midas_bist"
 MIDAS_US_BROKER = "midas_us"
+MIDAS_CRYPTO_BROKER = "midas_crypto"
+
+KNOWN_CRYPTO_BASES = frozenset({
+    "BTC", "ETH", "SOL", "BNB", "XRP", "AVAX", "LINK", "SUI", "ADA", "DOGE",
+    "DOT", "LTC", "TRX", "TON", "SHIB", "PEPE", "ARB", "OP", "NEAR", "APT",
+    "ATOM", "UNI", "AAVE", "XLM", "HBAR", "FIL", "ICP", "INJ", "SEI", "FET",
+    "RENDER", "WIF", "BONK", "FLOKI", "TAO", "ALGO", "VET", "SAND", "MANA",
+    "POL", "MATIC", "BCH", "ETC", "KAS", "TIA", "JUP", "ENA", "ONDO", "PENDLE",
+    "CRV", "LDO", "MKR", "RUNE", "STX", "IMX", "GALA", "AXS", "CHZ", "ENS",
+})
 
 KNOWN_BIST_ROOTS = frozenset({
     "THYAO", "PGSUS", "ASELS", "FROTO", "TOASO", "SISE", "EREGL", "ENKAI",
@@ -104,6 +114,17 @@ def normalize_midas_symbol(raw_symbol: str, *, market_hint: Optional[str] = None
     """Normalize a user/PDF/screenshot symbol into (canonical_symbol, market_bucket, currency)."""
     sym = (raw_symbol or "").strip().upper().replace(" ", "")
     hint = (market_hint or "").strip().upper()
+    if (
+        hint in {"CRYPTO", "KRIPTO", "USDT"}
+        or sym.endswith(("-USD", "USDT", "/USDT", "/USD"))
+        or ("." not in sym and sym in KNOWN_CRYPTO_BASES and hint not in {"BIST", "TR", "TRY", "ABD", "US"})
+    ):
+        base = sym.replace("/", "").replace("-", "")
+        for sfx in ("USDT", "USD"):
+            if base.endswith(sfx) and len(base) > len(sfx):
+                base = base[: -len(sfx)]
+                break
+        return f"{base}-USD", "CRYPTO", "USD"
     if sym.endswith(".IS"):
         return sym, "BIST", "TRY"
     if hint in {"BIST", "TR", "TRY"} and "." not in sym:
@@ -357,15 +378,15 @@ def parse_midas_screenshot_bytes(
 
     b64 = base64.b64encode(image_bytes).decode("ascii")
     prompt = (
-        "You are reading a Turkish Midas (Midas Mobil or Midas Atlas) stock portfolio screenshot. "
-        "Extract EVERY stock/ETF holding visible in the table. "
+        "You are reading a Turkish Midas (Midas Mobil, Midas Atlas, Midas Kripto) or crypto exchange (Binance/OKX/Bybit) portfolio screenshot. "
+        "Extract EVERY stock, ETF, or cryptocurrency holding visible in the table. "
         "Return ONLY valid JSON (no markdown fences, no commentary) as an array of objects: "
         '[{"symbol":"THYAO","market":"BIST","currency":"TRY","quantity":50,"avg_cost":295.50}]. '
         "Rules: "
-        "1) Use 'BIST' and 'TRY' for Turkish stocks (TL/₺ prices); use 'ABD' and 'USD' for US stocks ($ prices). "
+        "1) Use 'BIST' and 'TRY' for Turkish stocks (TL/₺ prices); use 'ABD' and 'USD' for US stocks ($ prices); use 'CRYPTO' and 'USD' for cryptocurrencies (BTC, ETH, SOL, etc.). "
         "2) Parse Turkish numbers carefully (e.g. '1.250,50' -> 1250.50). "
         "3) If avg_cost is not shown, use current unit price or total_value/quantity. "
-        "4) Only include real equity/ETF rows with quantity > 0; ignore cash, totals, headers."
+        "4) Only include real equity/ETF/crypto rows with quantity > 0; ignore fiat cash, USDT/USDC cash balances, totals, headers."
     )
     resp = litellm.completion(
         model=chosen_model,
@@ -451,13 +472,15 @@ class MidasPortfolioService:
         return collected
 
     def ensure_midas_accounts(self) -> Dict[str, int]:
-        """Ensure both 'Midas BIST' (TRY) and 'Midas ABD' (USD) accounts exist and return their IDs."""
+        """Ensure 'Midas BIST' (TRY), 'Midas ABD' (USD), and 'Kripto Portföy' (USD) accounts exist."""
         accounts = self.portfolio_service.list_accounts(include_inactive=False)
         found: Dict[str, int] = {}
         for acc in accounts:
             broker = (acc.get("broker") or "").strip().lower()
             name = (acc.get("name") or "").strip().lower()
-            if broker == MIDAS_BIST_BROKER or ("midas" in name and acc.get("base_currency") == "TRY"):
+            if broker == MIDAS_CRYPTO_BROKER or "kripto" in name or "crypto" in name:
+                found["CRYPTO"] = int(acc["id"])
+            elif broker == MIDAS_BIST_BROKER or ("midas" in name and acc.get("base_currency") == "TRY"):
                 found["BIST"] = int(acc["id"])
             elif broker == MIDAS_US_BROKER or ("midas" in name and acc.get("base_currency") == "USD"):
                 found["ABD"] = int(acc["id"])
@@ -478,12 +501,22 @@ class MidasPortfolioService:
                 base_currency="USD",
             )
             found["ABD"] = int(created["id"])
+        if "CRYPTO" not in found:
+            created = self.portfolio_service.create_account(
+                name="Kripto Portföy",
+                broker=MIDAS_CRYPTO_BROKER,
+                market="us",
+                base_currency="USD",
+            )
+            found["CRYPTO"] = int(created["id"])
         return found
 
     def _account_for_market(self, market: str) -> Tuple[int, str, str]:
         ids = self.ensure_midas_accounts()
         if market == "BIST":
             return ids["BIST"], "tr", "TRY"
+        if market == "CRYPTO":
+            return ids["CRYPTO"], "us", "USD"
         return ids["ABD"], "us", "USD"
 
     def record_quick_trade(
@@ -681,7 +714,11 @@ class MidasPortfolioService:
                 if qty <= 1e-6:
                     continue
                 avg_cost = total_cost / qty if qty > 0 else 0.0
-                mkt = classify_market(sym)
+                acc_broker = str(acc.get("broker") or "").strip().lower()
+                if acc_broker == MIDAS_CRYPTO_BROKER or sym.endswith("-USD"):
+                    mkt = "CRYPTO"
+                else:
+                    mkt = classify_market(sym)
                 raw_positions.append(
                     HeldPosition(
                         account_id=acc_id,
@@ -699,10 +736,12 @@ class MidasPortfolioService:
             return []
 
         price_map = self._latest_db_prices_and_risk([p.symbol for p in raw_positions])
+        crypto_snap_map = self._latest_crypto_snapshots([p.symbol for p in raw_positions if p.market == "CRYPTO"])
         totals_by_acc: Dict[int, float] = {}
         for p in raw_positions:
             info = price_map.get(p.symbol) or {}
-            px = info.get("close") or p.avg_cost
+            cinfo = crypto_snap_map.get(p.symbol) or {}
+            px = cinfo.get("price") or info.get("close") or p.avg_cost
             p.current_price = round(px, 4)
             p.market_value = round(px * p.quantity, 2)
             cost_val = p.avg_cost * p.quantity
@@ -717,8 +756,49 @@ class MidasPortfolioService:
         raw_positions.sort(key=lambda x: (x.currency, -(x.market_value or 0.0)))
         return raw_positions
 
-    def get_held_symbols(self) -> List[str]:
-        return sorted({p.symbol for p in self.get_held_positions()})
+    def _latest_crypto_snapshots(self, symbols: Sequence[str]) -> Dict[str, Dict[str, Any]]:
+        """Read latest crypto scan price/score/decision/stop from crypto_analysis_history."""
+        if not symbols or not self.db_path.exists():
+            return {}
+        out: Dict[str, Dict[str, Any]] = {}
+        conn = sqlite3.connect(str(self.db_path), timeout=10)
+        try:
+            exists = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='crypto_analysis_history'"
+            ).fetchone()
+            if not exists:
+                return {}
+            for sym in symbols:
+                base = sym.upper().replace("-USD", "").replace("USDT", "")
+                row = conn.execute(
+                    """
+                    SELECT price, score, raw_signal, decision_code, chandelier_stop, scan_date
+                    FROM crypto_analysis_history
+                    WHERE UPPER(symbol) = ?
+                    ORDER BY scan_date DESC, id DESC LIMIT 1
+                    """,
+                    (base,),
+                ).fetchone()
+                if row:
+                    out[sym] = {
+                        "price": float(row[0]) if row[0] is not None else None,
+                        "score": int(row[1]) if row[1] is not None else None,
+                        "raw_signal": str(row[2] or "IZLE"),
+                        "decision_code": str(row[3] or "TUT"),
+                        "chandelier_stop": float(row[4]) if row[4] is not None else None,
+                        "scan_date": str(row[5] or ""),
+                    }
+        except Exception:
+            return {}
+        finally:
+            conn.close()
+        return out
+
+    def get_held_symbols(self, *, include_crypto: bool = False) -> List[str]:
+        return sorted({p.symbol for p in self.get_held_positions() if include_crypto or p.market != "CRYPTO"})
+
+    def get_held_crypto_symbols(self) -> List[str]:
+        return sorted({p.symbol for p in self.get_held_positions() if p.market == "CRYPTO"})
 
     def build_portfolio_context_for_stock(self, symbol: str) -> Optional[Dict[str, Any]]:
         """Build structured portfolio_context dict for StockAnalysisPipeline if symbol is held."""
@@ -746,11 +826,41 @@ class MidasPortfolioService:
         if not positions:
             return []
         price_risk = self._latest_db_prices_and_risk([p.symbol for p in positions])
+        crypto_snaps = self._latest_crypto_snapshots([p.symbol for p in positions if p.market == "CRYPTO"])
         counts_by_acc: Dict[int, int] = {}
         for p in positions:
             counts_by_acc[p.account_id] = counts_by_acc.get(p.account_id, 0) + 1
         evaluated: List[Tuple[HeldPosition, Optional[AnalysisRow], PositionDecision]] = []
         for p in positions:
+            if p.market == "CRYPTO":
+                cs = crypto_snaps.get(p.symbol)
+                latest_row = (
+                    AnalysisRow(
+                        code=p.symbol,
+                        name=p.symbol.replace("-USD", ""),
+                        market="CRYPTO",
+                        signal=cs["raw_signal"],
+                        raw_advice=cs["raw_signal"],
+                        score=cs["score"],
+                        trend="",
+                        summary="",
+                        ideal_buy="",
+                        secondary_buy="",
+                        stop_loss=str(cs["chandelier_stop"]) if cs.get("chandelier_stop") else "",
+                        take_profit="",
+                        created_at=cs.get("scan_date") or "",
+                        report_date=cs.get("scan_date") or "",
+                    )
+                    if cs
+                    else None
+                )
+                dec = resolve_position_decision(
+                    held=p,
+                    analysis=latest_row,
+                    account_position_count=counts_by_acc.get(p.account_id, 1),
+                )
+                evaluated.append((p, latest_row, dec))
+                continue
             hist = self.report_service.get_stock_history(p.symbol, limit=1)
             latest_row = hist[0] if hist else None
             rk = price_risk.get(p.symbol) or {}

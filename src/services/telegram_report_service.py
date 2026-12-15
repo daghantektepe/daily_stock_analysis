@@ -434,11 +434,18 @@ class TelegramReportService:
                 "• /sinyaller [al|sat|izle|hepsi] [tarih] [borsa]",
                 "",
                 "💼 Midas Portföy & Pozisyon-Duyarlı TUT:",
-                "• /portfoy — BIST & ABD varlıkları, K/Z ve net aksiyonlar",
+                "• /portfoy — BIST, ABD & Kripto varlıkları, K/Z ve net aksiyonlar",
                 "• /portfoy ayarla THYAO 100 295.50 — Pozisyonu eşitle",
                 "• /portfoy al THYAO 50 310  |  /portfoy sat NVDA 5 140  |  /portfoy sil THYAO",
                 "• /tut — Portföyde TUT (HOLD) + iz süren stop çizgileri",
-                "• 📸 Midas Atlas/Mobil ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
+                "• 📸 Midas/Borsa ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
+                "",
+                "🪙 Kripto 100+ Coin Radarı & Sinyalleri:",
+                "• /kripto — 100+ likit coin makro rejimi, majörler, Top-8 & sıra dışı hareketler",
+                "• /kripto sinyaller — 100+ coinde AL / TUT / SAT / Squeeze / Kırılım listesi",
+                "• /kripto BTC (veya SOL, PEPE...) — Derin 5-sütun + 3-borsa türev & balina raporu",
+                "• /kripto tara — Canlı 100+ coin taraması başlat",
+                "• /kripto al|ayarla|sat|sil BTC 0.05 62000 — Kripto portföy kaydı",
                 "",
                 "🏆 Faktör Sıralaması, Detay & Sunucu:",
                 "• /qvm [bist|abd|eu|hepsi] — Kalite + Değer + Momentum sıralaması",
@@ -759,6 +766,8 @@ class TelegramReportService:
             return self._handle_portfolio_command(args), self.main_menu_keyboard()
         if cmd in ("qvm", "rank", "faktör", "faktor"):
             return self._handle_qvm_command(args), None
+        if cmd in ("kripto", "crypto", "coin"):
+            return self._handle_crypto_command(args, today=today)
         if cmd in ("hisse", "stock", "detay"):
             return self.format_stock_detail(args, today=today), None
         if cmd in ("tarihler", "dates", "gunler", "günler"):
@@ -783,6 +792,115 @@ class TelegramReportService:
 
         mkt = args[0] if args else "ALL"
         return QvmRanker(db_path=str(self.db_path)).format_qvm_report(market=mkt, limit=12)
+
+    @staticmethod
+    def crypto_menu_keyboard() -> List[List[Dict[str, str]]]:
+        return [
+            [
+                {"text": "🪙 100+ Özet", "callback_data": "/kripto"},
+                {"text": "🚦 Kripto Sinyaller", "callback_data": "/kripto sinyaller"},
+                {"text": "🔄 Canlı Tara", "callback_data": "/kripto tara"},
+            ],
+            [
+                {"text": "₿ BTC", "callback_data": "/kripto BTC"},
+                {"text": "Ξ ETH", "callback_data": "/kripto ETH"},
+                {"text": "◎ SOL", "callback_data": "/kripto SOL"},
+                {"text": "💼 Portföy", "callback_data": "/portfoy"},
+            ],
+        ]
+
+    def _handle_crypto_command(
+        self,
+        args: Sequence[str],
+        *,
+        today: Optional[date] = None,
+    ) -> Tuple[str, Optional[List[List[Dict[str, str]]]]]:
+        from src.services.crypto_signal_service import CryptoSignalService
+        from src.services.midas_portfolio_service import MidasPortfolioService, _parse_tr_or_us_number
+
+        kb = self.crypto_menu_keyboard()
+        c_svc = CryptoSignalService(db_path=str(self.db_path))
+
+        if not args:
+            report = c_svc.load_saved_scan()
+            if report is None:
+                report = c_svc.scan_universe(limit=100, save_to_db=True)
+            if not report.assets:
+                return "⚠️ Kripto verisi şu an alınamadı; biraz sonra /kripto tara ile tekrar deneyin.", kb
+            return c_svc.format_overview_report(report), kb
+
+        sub = args[0].strip().lower()
+        rest = list(args[1:])
+
+        # Kripto portfolio subcommands: /kripto al|sat|ayarla|sil ...
+        if sub in ("al", "buy", "sat", "sell", "ayarla", "set", "guncelle", "güncelle", "sync", "sil", "kaldir", "kaldır", "delete"):
+            m_svc = MidasPortfolioService(db_path=str(self.db_path), report_service=self)
+            if sub in ("sil", "kaldir", "kaldır", "delete"):
+                if not rest:
+                    return "Kullanım: /kripto sil BTC", kb
+                res = m_svc.sync_position(raw_symbol=rest[0], quantity=0.0, avg_cost=0.0, market_hint="CRYPTO")
+                return f"🗑️ {res['symbol']} kripto portföyünden çıkarıldı.\n\n" + m_svc.format_portfolio_report(), kb
+            if len(rest) < 3:
+                return f"Kullanım: /kripto {sub} COIN ADET FİYAT\nÖrnek: /kripto {sub} BTC 0.05 62000", kb
+            qty = _parse_tr_or_us_number(rest[1])
+            px = _parse_tr_or_us_number(rest[2])
+            if qty is None or qty < 0 or (qty > 0 and (px is None or px <= 0)):
+                return "⚠️ Geçerli adet ve USD fiyat girin.", kb
+            if sub in ("al", "buy", "sat", "sell"):
+                if qty <= 0:
+                    return "⚠️ Adet 0'dan büyük olmalıdır.", kb
+                side = "buy" if sub in ("al", "buy") else "sell"
+                res = m_svc.record_quick_trade(side=side, raw_symbol=rest[0], quantity=qty, price=px or 0.0, market_hint="CRYPTO")
+                icon = "🟢 Alış" if side == "buy" else "🔴 Satış"
+                return (
+                    f"✅ {icon} kaydedildi: {res['symbol']} · {qty:g} adet @ ${px:g}\n\n"
+                    + m_svc.format_portfolio_report()
+                ), kb
+            res = m_svc.sync_position(raw_symbol=rest[0], quantity=qty, avg_cost=px or 0.0, market_hint="CRYPTO")
+            return (
+                f"✅ Kripto pozisyonu eşitlendi: {res['symbol']} → {res['quantity']:g} adet @ ${res['avg_cost']:g}\n\n"
+                + m_svc.format_portfolio_report()
+            ), kb
+
+        if sub in ("tara", "scan", "yenile", "refresh"):
+            report = c_svc.scan_universe(limit=100, save_to_db=True, force_refresh=True)
+            if not report.assets:
+                return "⚠️ Canlı 100-coin taraması şu an veri döndüremedi.", kb
+            return c_svc.format_overview_report(report), kb
+
+        if sub in ("sinyaller", "sinyal", "signals", "firsatlar", "fırsatlar"):
+            explicit_date = parse_date_arg(rest[0], today=today) if rest else None
+            report = c_svc.load_saved_scan(scan_date=explicit_date)
+            if report is None and explicit_date is None:
+                report = c_svc.scan_universe(limit=100, save_to_db=True)
+            if report is None or not report.assets:
+                return f"📭 {explicit_date or 'Bugün'} için kayıtlı kripto taraması bulunamadı. /kripto tara ile başlatabilirsiniz.", kb
+            return c_svc.format_signals_report(report), kb
+
+        if sub in ("tarih", "date"):
+            dt = parse_date_arg(rest[0], today=today) if rest else None
+            if not dt:
+                return "Kullanım: /kripto tarih YYYY-MM-DD (veya /kripto dün)", kb
+            report = c_svc.load_saved_scan(scan_date=dt)
+            if report is None:
+                return f"📭 {dt} tarihinde kayıtlı kripto taraması yok.", kb
+            return c_svc.format_overview_report(report), kb
+
+        parsed_dt = parse_date_arg(args[0], today=today)
+        if parsed_dt:
+            report = c_svc.load_saved_scan(scan_date=parsed_dt)
+            if report is None:
+                return f"📭 {parsed_dt} tarihinde kayıtlı kripto taraması yok.", kb
+            return c_svc.format_overview_report(report), kb
+
+        # Otherwise treat first argument as ANY Binance USDT crypto symbol (BTC, SOL, PEPE, ...)
+        analysis, macro, btc_regime = c_svc.analyze_single_coin(args[0])
+        if analysis is None:
+            return (
+                f"📭 '{args[0].upper()}' için Binance USDT paritesi bulunamadı.\n"
+                "Örnekler: /kripto BTC · /kripto SOL · /kripto PEPE · /kripto sinyaller"
+            ), kb
+        return c_svc.format_single_coin_report(analysis, macro, btc_regime), kb
 
     def _handle_tut_command(self) -> str:
         from src.services.midas_portfolio_service import MidasPortfolioService
@@ -854,9 +972,10 @@ class TelegramReportService:
             [
                 {"text": "🇹🇷 BIST", "callback_data": "/borsa bist"},
                 {"text": "🇺🇸 ABD", "callback_data": "/borsa abd"},
-                {"text": "🏆 QVM", "callback_data": "/qvm"},
+                {"text": "🪙 Kripto (100+)", "callback_data": "/kripto"},
             ],
             [
-                {"text": "🖥️ Sunucu & İleri Doğrulama", "callback_data": "/durum"},
+                {"text": "🏆 QVM", "callback_data": "/qvm"},
+                {"text": "🖥️ Sunucu & Durum", "callback_data": "/durum"},
             ],
         ]

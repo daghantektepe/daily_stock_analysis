@@ -1236,6 +1236,23 @@ def run_full_analysis(
 
         # Send Midas portfolio TUT/EKLE/AZALT/SAT digest to Telegram if positions exist
         if portfolio_stock_codes is None and not args.no_notify and not getattr(args, "dry_run", False):
+            # Run 100+ coin crypto scan, persist to crypto_analysis_history, and push Telegram digest
+            try:
+                if getattr(config, "crypto_trend_enabled", True):
+                    from src.services.crypto_signal_service import CryptoSignalService
+                    from src.notification_sender.telegram_sender import TelegramSender
+
+                    crypto_svc = CryptoSignalService(
+                        db_path=getattr(config, "database_path", "./data/stock_analysis.db")
+                    )
+                    crypto_report = crypto_svc.scan_universe(limit=100, save_to_db=True)
+                    if crypto_report.assets:
+                        sender = TelegramSender(config)
+                        if sender._is_telegram_configured():
+                            sender.send_to_telegram(crypto_svc.format_overview_report(crypto_report))
+            except Exception as exc:
+                logger.warning("Kripto 100+ coin otomatik taraması atlandı: %s", exc)
+
             try:
                 from src.services.midas_portfolio_service import MidasPortfolioService
                 from src.notification_sender.telegram_sender import TelegramSender

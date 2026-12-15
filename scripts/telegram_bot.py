@@ -48,6 +48,7 @@ BOT_COMMANDS = [
     {"command": "izle", "description": "Portföy dışı İZLE sinyalleri (/izle [tarih] [borsa])"},
     {"command": "portfoy", "description": "Midas portföyüm & aksiyon danışmanı"},
     {"command": "qvm", "description": "QVM (Kalite+Değer+Momentum) sıralaması"},
+    {"command": "kripto", "description": "100+ kripto tarayıcı, sinyaller ve derin coin analizi"},
     {"command": "hisse", "description": "Tek hisse detayı (/hisse THYAO [tarih])"},
     {"command": "tarihler", "description": "Rapor bulunan son tarihler"},
     {"command": "durum", "description": "Sunucu, 120G ileri sınav ve kripto durumu"},
