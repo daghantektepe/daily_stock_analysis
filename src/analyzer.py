@@ -4020,6 +4020,13 @@ class GeminiAnalyzer:
                 for item in bottom_sectors[:3]
                 if isinstance(item, dict) and str(item.get("name", "")).strip()
             ) or "N/A"
+            flow_mode_note = ""
+            if isinstance(stock_flow, dict) and stock_flow.get("flow_source") == "ohlcv_proxy":
+                flow_mode_note = (
+                    f"\n| OHLCV量价资金代理 | CMF(20)={stock_flow.get('cmf_20', 'N/A')}, "
+                    f"MFI(14)={stock_flow.get('mfi_14', 'N/A')}, "
+                    f"判定={stock_flow.get('flow_bias', 'neutral')} | 基于真实日线量价的吸筹/派发代理 |"
+                )
             prompt += f"""
 ### 主力资金流向（操作建议过滤器）
 | 指标 | 数值 | 决策含义 |
@@ -4028,7 +4035,7 @@ class GeminiAnalyzer:
 | 5日净流入 | {stock_flow.get('inflow_5d', 'N/A')} | 用于判断资金持续性 |
 | 10日净流入 | {stock_flow.get('inflow_10d', 'N/A')} | 用于判断资金持续性 |
 | 资金流入靠前板块 | {top_sector_text} | 板块资金共振参考 |
-| 资金流出靠前板块 | {bottom_sector_text} | 板块风险参考 |
+| 资金流出靠前板块 | {bottom_sector_text} | 板块风险参考 |{flow_mode_note}
 
 > 资金流向只能作为价格位置的过滤器：接近压力且主力流出时不得追买；接近支撑且未放量跌破时，优先判断为持有观察、震荡或洗盘观察。
 """
@@ -4162,6 +4169,35 @@ class GeminiAnalyzer:
 **一致性约束**：
 {chr(10).join('- ' + note for note in consistency_notes)}
 """
+
+            ext_rows = []
+            if trend.get('atr_14') is not None:
+                ext_rows.append(
+                    f"| ATR(14) 波动率 | {trend['atr_14']} ({trend.get('atr_pct', 'N/A')}%) | "
+                    f"建议止损 {trend.get('suggested_stop_loss', 'N/A')} / 2:1目标 {trend.get('suggested_take_profit', 'N/A')} |"
+                )
+            if trend.get('adx_14') is not None:
+                adx_val = trend['adx_14']
+                adx_note = "强趋势(>25)" if adx_val >= 25 else ("震荡防假突破(<20)" if adx_val < 20 else "趋势形成中(20-25)")
+                ext_rows.append(
+                    f"| ADX(14) 趋势强度 | {adx_val} (+DI={trend.get('plus_di_14', 'N/A')}, -DI={trend.get('minus_di_14', 'N/A')}) | {adx_note} |"
+                )
+            if trend.get('bb_bandwidth_pct') is not None:
+                sq_note = "波动率收敛蓄势" if trend.get('bb_squeeze') else "正常波动带宽"
+                ext_rows.append(
+                    f"| 布林带(20,2) | 带宽 {trend['bb_bandwidth_pct']}%, %B={trend.get('bb_pct_b', 'N/A')} | {sq_note} |"
+                )
+            if trend.get('weekly_trend') not in (None, "", "UNKNOWN"):
+                ext_rows.append(
+                    f"| 周线多周期共振 | {trend['weekly_trend']} | 与日线同向时提高买点可信度 |"
+                )
+            if trend.get('rs_20d_diff') is not None and trend.get('benchmark_code'):
+                ext_rows.append(
+                    f"| 相对强弱(vs {trend['benchmark_code']}) | 20D {trend['rs_20d_diff']:+.2f}% / 5D {trend.get('rs_5d_diff', 'N/A')} | {trend.get('relative_strength_label', 'INLINE')} |"
+                )
+            if ext_rows:
+                prompt += "\n### 扩展技术与风控指标（多因子共振参考）\n| 指标 | 数值 | 参考含义 |\n|------|------|----------|\n"
+                prompt += "\n".join(ext_rows) + "\n"
         
         # 添加昨日对比数据
         if 'yesterday' in context:

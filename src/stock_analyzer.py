@@ -17,8 +17,9 @@
 """
 
 import logging
+import math
 from dataclasses import dataclass, field
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from enum import Enum
 
 import pandas as pd
@@ -80,6 +81,30 @@ class RSIStatus(Enum):
     OVERSOLD = "超卖"         # RSI < 30
 
 
+_EU_BENCHMARK_SUFFIXES = (
+    ".DE", ".PA", ".AS", ".L", ".MI", ".MC", ".SW", ".BR",
+    ".VI", ".CO", ".ST", ".HE", ".OL", ".LS", ".IR",
+)
+
+
+def benchmark_for_stock(code: str) -> Optional[str]:
+    """Return the canonical index benchmark symbol for a given ticker, or None for indices themselves."""
+    sym = (code or "").strip().upper()
+    if not sym:
+        return None
+    if sym in {"SPY", "QQQ", "IWM", "XU100.IS", "000300.SS", "^GSPC", "^NDX", "^DJI"}:
+        return None
+    if sym.endswith(".IS"):
+        return "XU100.IS"
+    if sym.endswith((".SS", ".SZ", ".BJ")):
+        return "000300.SS"
+    if sym.endswith(_EU_BENCHMARK_SUFFIXES):
+        return "SPY"
+    if sym.endswith(("-USD", "USDT")):
+        return "BTC-USD" if sym != "BTC-USD" else None
+    return "SPY"
+
+
 @dataclass
 class TrendAnalysisResult:
     """趋势分析结果"""
@@ -132,6 +157,31 @@ class TrendAnalysisResult:
     signal_score: int = 0            # 综合评分 0-100
     signal_reasons: List[str] = field(default_factory=list)
     risk_factors: List[str] = field(default_factory=list)
+
+    # A: Universal OHLCV capital-flow proxy (CMF20 + MFI14 + OBV)
+    cmf_20: Optional[float] = None
+    mfi_14: Optional[float] = None
+    obv_delta_5d: Optional[float] = None
+    obv_delta_10d: Optional[float] = None
+    ohlcv_flow_bias: str = "unavailable"   # inflow | outflow | neutral | unavailable
+    ohlcv_flow_label: str = ""
+
+    # B: Volatility (ATR), trend strength (ADX), Bollinger squeeze, weekly alignment & Relative Strength
+    atr_14: Optional[float] = None
+    atr_pct: Optional[float] = None
+    suggested_stop_loss: Optional[float] = None
+    suggested_take_profit: Optional[float] = None
+    adx_14: Optional[float] = None
+    plus_di_14: Optional[float] = None
+    minus_di_14: Optional[float] = None
+    bb_bandwidth_pct: Optional[float] = None
+    bb_pct_b: Optional[float] = None
+    bb_squeeze: bool = False
+    weekly_trend: str = "UNKNOWN"          # BULLISH | BEARISH | NEUTRAL | UNKNOWN
+    benchmark_code: Optional[str] = None
+    rs_5d_diff: Optional[float] = None
+    rs_20d_diff: Optional[float] = None
+    relative_strength_label: str = "UNKNOWN"  # OUTPERFORM | UNDERPERFORM | INLINE | UNKNOWN
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -152,6 +202,8 @@ class TrendAnalysisResult:
             'volume_trend': self.volume_trend,
             'support_ma5': self.support_ma5,
             'support_ma10': self.support_ma10,
+            'support_levels': list(self.support_levels),
+            'resistance_levels': list(self.resistance_levels),
             'buy_signal': self.buy_signal.value,
             'signal_score': self.signal_score,
             'signal_reasons': self.signal_reasons,
@@ -166,6 +218,27 @@ class TrendAnalysisResult:
             'rsi_24': self.rsi_24,
             'rsi_status': self.rsi_status.value,
             'rsi_signal': self.rsi_signal,
+            'cmf_20': self.cmf_20,
+            'mfi_14': self.mfi_14,
+            'obv_delta_5d': self.obv_delta_5d,
+            'obv_delta_10d': self.obv_delta_10d,
+            'ohlcv_flow_bias': self.ohlcv_flow_bias,
+            'ohlcv_flow_label': self.ohlcv_flow_label,
+            'atr_14': self.atr_14,
+            'atr_pct': self.atr_pct,
+            'suggested_stop_loss': self.suggested_stop_loss,
+            'suggested_take_profit': self.suggested_take_profit,
+            'adx_14': self.adx_14,
+            'plus_di_14': self.plus_di_14,
+            'minus_di_14': self.minus_di_14,
+            'bb_bandwidth_pct': self.bb_bandwidth_pct,
+            'bb_pct_b': self.bb_pct_b,
+            'bb_squeeze': self.bb_squeeze,
+            'weekly_trend': self.weekly_trend,
+            'benchmark_code': self.benchmark_code,
+            'rs_5d_diff': self.rs_5d_diff,
+            'rs_20d_diff': self.rs_20d_diff,
+            'relative_strength_label': self.relative_strength_label,
         }
 
 
@@ -203,13 +276,19 @@ class StockTrendAnalyzer:
         """初始化分析器"""
         pass
     
-    def analyze(self, df: pd.DataFrame, code: str) -> TrendAnalysisResult:
+    def analyze(
+        self,
+        df: pd.DataFrame,
+        code: str,
+        benchmark_df: Optional[pd.DataFrame] = None,
+    ) -> TrendAnalysisResult:
         """
         分析股票趋势
         
         Args:
             df: 包含 OHLCV 数据的 DataFrame
             code: 股票代码
+            benchmark_df: 可选基准指数 OHLCV DataFrame（用于相对强弱 RS）
             
         Returns:
             TrendAnalysisResult 分析结果
@@ -256,6 +335,16 @@ class StockTrendAnalyzer:
 
         # 6. RSI 分析
         self._analyze_rsi(df, result)
+
+        # 6b. 通用量价资金流代理 (CMF20 + MFI14 + OBV)
+        self._analyze_ohlcv_capital_flow(df, result)
+
+        # 6c. 波动率 ATR(14)、趋势强度 ADX(14)、布林带收敛、周线趋势与相对强弱 RS
+        self._analyze_volatility_atr(df, result)
+        self._analyze_adx(df, result)
+        self._analyze_bollinger(df, result)
+        self._analyze_weekly_trend(df, result)
+        self._analyze_relative_strength(df, benchmark_df, code, result)
 
         # 7. 生成买入信号
         self._generate_signal(result)
@@ -582,6 +671,220 @@ class StockTrendAnalyzer:
             result.rsi_status = RSIStatus.OVERSOLD
             result.rsi_signal = f"⭐ RSI超卖({rsi_mid:.1f}<30)，反弹机会大"
 
+    def _analyze_ohlcv_capital_flow(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
+        """Compute universal OHLCV accumulation/distribution metrics (CMF20, MFI14, OBV)."""
+        if not {"high", "low", "close", "volume"}.issubset(df.columns):
+            return
+        high = pd.to_numeric(df["high"], errors="coerce")
+        low = pd.to_numeric(df["low"], errors="coerce")
+        close = pd.to_numeric(df["close"], errors="coerce")
+        volume = pd.to_numeric(df["volume"], errors="coerce").fillna(0.0).clip(lower=0.0)
+
+        recent_vol_sum = float(volume.tail(20).sum())
+        if not math.isfinite(recent_vol_sum) or recent_vol_sum <= 0:
+            result.ohlcv_flow_bias = "unavailable"
+            return
+
+        hl_span = (high - low).replace(0.0, np.nan)
+        mfm = (((close - low) - (high - close)) / hl_span).fillna(0.0)
+        mfv = mfm * volume
+
+        cmf_window = min(20, len(df))
+        vol_sum_w = float(volume.tail(cmf_window).sum())
+        cmf_val = float(mfv.tail(cmf_window).sum() / vol_sum_w) if vol_sum_w > 0 else 0.0
+        result.cmf_20 = round(cmf_val, 4)
+
+        # MFI(14)
+        if len(df) >= 15:
+            tp = (high + low + close) / 3.0
+            raw_mf = tp * volume
+            tp_diff = tp.diff()
+            pos_mf = raw_mf.where(tp_diff > 0, 0.0).tail(14).sum()
+            neg_mf = raw_mf.where(tp_diff < 0, 0.0).tail(14).sum()
+            if neg_mf > 0:
+                mfi_val = 100.0 - (100.0 / (1.0 + float(pos_mf) / float(neg_mf)))
+            elif pos_mf > 0:
+                mfi_val = 100.0
+            else:
+                mfi_val = 50.0
+            if math.isfinite(mfi_val):
+                result.mfi_14 = round(mfi_val, 1)
+
+        # OBV 5-day and 10-day delta
+        direction = np.sign(close.diff().fillna(0.0))
+        obv = (direction * volume).cumsum()
+        if len(obv) >= 6:
+            result.obv_delta_5d = round(float(obv.iloc[-1] - obv.iloc[-6]), 2)
+        if len(obv) >= 11:
+            result.obv_delta_10d = round(float(obv.iloc[-1] - obv.iloc[-11]), 2)
+
+        cmf_v = result.cmf_20 or 0.0
+        obv5 = result.obv_delta_5d
+        obv10 = result.obv_delta_10d
+        mfi_v = result.mfi_14
+
+        obv_pos = (obv5 is not None and obv5 > 0) and (obv10 is None or obv10 >= 0)
+        obv_neg = (obv5 is not None and obv5 < 0) and (obv10 is None or obv10 <= 0)
+
+        if (cmf_v >= 0.05 and obv_pos) or (cmf_v >= 0.03 and mfi_v is not None and mfi_v >= 55.0 and obv_pos):
+            result.ohlcv_flow_bias = "inflow"
+            result.ohlcv_flow_label = "量价资金净流入 (CMF>0 且 OBV 上行)"
+        elif (cmf_v <= -0.05 and obv_neg) or (cmf_v <= -0.03 and mfi_v is not None and mfi_v <= 45.0 and obv_neg):
+            result.ohlcv_flow_bias = "outflow"
+            result.ohlcv_flow_label = "量价资金净流出 (CMF<0 且 OBV 下行)"
+        else:
+            result.ohlcv_flow_bias = "neutral"
+            result.ohlcv_flow_label = "量价资金多空均衡"
+
+    def _analyze_volatility_atr(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
+        """Compute ATR(14), ATR%, and 2:1 volatility-scaled stop/target levels."""
+        if len(df) < 15 or not {"high", "low", "close"}.issubset(df.columns):
+            return
+        high = pd.to_numeric(df["high"], errors="coerce")
+        low = pd.to_numeric(df["low"], errors="coerce")
+        close = pd.to_numeric(df["close"], errors="coerce")
+        prev_close = close.shift(1)
+        tr = pd.concat(
+            [
+                (high - low).abs(),
+                (high - prev_close).abs(),
+                (low - prev_close).abs(),
+            ],
+            axis=1,
+        ).max(axis=1)
+        atr_series = tr.ewm(alpha=1 / 14, adjust=False).mean()
+        atr_val = float(atr_series.iloc[-1])
+        price = result.current_price
+        if math.isfinite(atr_val) and atr_val > 0 and price > 0:
+            result.atr_14 = round(atr_val, 4)
+            result.atr_pct = round(atr_val / price * 100.0, 2)
+            stop_val = price - 2.0 * atr_val
+            if stop_val > 0:
+                result.suggested_stop_loss = round(stop_val, 2)
+            result.suggested_take_profit = round(price + 4.0 * atr_val, 2)
+
+    def _analyze_adx(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
+        """Compute Wilder ADX(14), +DI(14), and -DI(14) to measure trend vs. chop."""
+        if len(df) < 28 or not {"high", "low", "close"}.issubset(df.columns):
+            return
+        high = pd.to_numeric(df["high"], errors="coerce")
+        low = pd.to_numeric(df["low"], errors="coerce")
+        close = pd.to_numeric(df["close"], errors="coerce")
+        prev_close = close.shift(1)
+        tr = pd.concat(
+            [
+                (high - low).abs(),
+                (high - prev_close).abs(),
+                (low - prev_close).abs(),
+            ],
+            axis=1,
+        ).max(axis=1)
+
+        up_move = high.diff()
+        down_move = -low.diff()
+        plus_dm = pd.Series(np.where((up_move > down_move) & (up_move > 0), up_move, 0.0), index=df.index)
+        minus_dm = pd.Series(np.where((down_move > up_move) & (down_move > 0), down_move, 0.0), index=df.index)
+
+        tr_14 = tr.ewm(alpha=1 / 14, adjust=False).mean().replace(0.0, np.nan)
+        plus_di = 100.0 * plus_dm.ewm(alpha=1 / 14, adjust=False).mean() / tr_14
+        minus_di = 100.0 * minus_dm.ewm(alpha=1 / 14, adjust=False).mean() / tr_14
+        di_sum = (plus_di + minus_di).replace(0.0, np.nan)
+        dx = 100.0 * (plus_di - minus_di).abs() / di_sum
+        adx = dx.ewm(alpha=1 / 14, adjust=False).mean()
+
+        adx_val = float(adx.iloc[-1])
+        pdi_val = float(plus_di.iloc[-1])
+        mdi_val = float(minus_di.iloc[-1])
+        if math.isfinite(adx_val) and math.isfinite(pdi_val) and math.isfinite(mdi_val):
+            result.adx_14 = round(adx_val, 1)
+            result.plus_di_14 = round(pdi_val, 1)
+            result.minus_di_14 = round(mdi_val, 1)
+
+    def _analyze_bollinger(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
+        """Compute Bollinger(20, 2) bandwidth, %B, and volatility squeeze flag."""
+        if len(df) < 20 or "close" not in df.columns:
+            return
+        close = pd.to_numeric(df["close"], errors="coerce")
+        mid = close.rolling(20).mean()
+        std = close.rolling(20).std(ddof=0)
+        upper = mid + 2.0 * std
+        lower = mid - 2.0 * std
+        band_span = upper - lower
+        bw = (band_span / mid.replace(0.0, np.nan)) * 100.0
+
+        curr_bw = float(bw.iloc[-1])
+        curr_span = float(band_span.iloc[-1])
+        curr_lower = float(lower.iloc[-1])
+        if math.isfinite(curr_bw):
+            result.bb_bandwidth_pct = round(curr_bw, 2)
+            recent_bw = bw.dropna().tail(20)
+            low_quantile = float(recent_bw.quantile(0.25)) if len(recent_bw) >= 5 else curr_bw
+            result.bb_squeeze = bool(curr_bw <= max(low_quantile, 6.0) and curr_bw <= 10.0)
+        if math.isfinite(curr_span) and curr_span > 0 and math.isfinite(curr_lower):
+            result.bb_pct_b = round((result.current_price - curr_lower) / curr_span, 2)
+
+    def _analyze_weekly_trend(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
+        """Resample daily bars to weekly frequency for higher-timeframe trend alignment."""
+        if "date" not in df.columns or "close" not in df.columns:
+            return
+        work = df[["date", "close"]].copy()
+        work["date"] = pd.to_datetime(work["date"], errors="coerce")
+        work["close"] = pd.to_numeric(work["close"], errors="coerce")
+        work = work.dropna(subset=["date", "close"]).sort_values("date")
+        if len(work) < 20:
+            return
+        weekly = work.set_index("date")["close"].resample("W-FRI").last().dropna()
+        if len(weekly) < 4:
+            return
+        w_close = float(weekly.iloc[-1])
+        prev_w = float(weekly.iloc[-2])
+        w_ma4 = float(weekly.tail(4).mean())
+        w_ma8 = float(weekly.tail(8).mean()) if len(weekly) >= 8 else w_ma4
+        if w_close > w_ma4 and w_ma4 >= w_ma8 and w_close >= prev_w * 0.99:
+            result.weekly_trend = "BULLISH"
+        elif w_close < w_ma4 and w_ma4 <= w_ma8 and w_close <= prev_w * 1.01:
+            result.weekly_trend = "BEARISH"
+        else:
+            result.weekly_trend = "NEUTRAL"
+
+    def _analyze_relative_strength(
+        self,
+        df: pd.DataFrame,
+        benchmark_df: Optional[pd.DataFrame],
+        code: str,
+        result: TrendAnalysisResult,
+    ) -> None:
+        """Compute 5d and 20d excess return against the stock's market benchmark."""
+        bench_code = benchmark_for_stock(code)
+        result.benchmark_code = bench_code
+        if not bench_code or benchmark_df is None or benchmark_df.empty:
+            return
+        if "close" not in df.columns or "close" not in benchmark_df.columns:
+            return
+
+        s_close = pd.to_numeric(df["close"], errors="coerce").dropna()
+        b_sorted = benchmark_df.sort_values("date") if "date" in benchmark_df.columns else benchmark_df
+        b_close = pd.to_numeric(b_sorted["close"], errors="coerce").dropna()
+
+        if len(s_close) >= 6 and len(b_close) >= 6:
+            s5 = (float(s_close.iloc[-1]) / float(s_close.iloc[-6]) - 1.0) * 100.0
+            b5 = (float(b_close.iloc[-1]) / float(b_close.iloc[-6]) - 1.0) * 100.0
+            if math.isfinite(s5) and math.isfinite(b5):
+                result.rs_5d_diff = round(s5 - b5, 2)
+
+        if len(s_close) >= 21 and len(b_close) >= 21:
+            s20 = (float(s_close.iloc[-1]) / float(s_close.iloc[-21]) - 1.0) * 100.0
+            b20 = (float(b_close.iloc[-1]) / float(b_close.iloc[-21]) - 1.0) * 100.0
+            if math.isfinite(s20) and math.isfinite(b20):
+                diff20 = round(s20 - b20, 2)
+                result.rs_20d_diff = diff20
+                if diff20 >= 2.0:
+                    result.relative_strength_label = "OUTPERFORM"
+                elif diff20 <= -2.0:
+                    result.relative_strength_label = "UNDERPERFORM"
+                else:
+                    result.relative_strength_label = "INLINE"
+
     def _generate_signal(self, result: TrendAnalysisResult) -> None:
         """
         生成买入信号
@@ -726,6 +1029,60 @@ class StockTrendAnalyzer:
         else:
             reasons.append(result.rsi_signal)
 
+        # === 多因子加减分与风控收敛 (OHLCV 资金 / 周线 / ADX / 布林收敛 / 相对强弱) ===
+        if result.ohlcv_flow_bias == "inflow":
+            score += 5
+            reasons.append(
+                f"✅ {result.ohlcv_flow_label} (CMF20={result.cmf_20:+.2f}, MFI={result.mfi_14 or '-'})"
+            )
+        elif result.ohlcv_flow_bias == "outflow":
+            score -= 5
+            risks.append(
+                f"⚠️ {result.ohlcv_flow_label} (CMF20={result.cmf_20:+.2f}, MFI={result.mfi_14 or '-'})"
+            )
+
+        if result.weekly_trend == "BULLISH":
+            score += 5
+            reasons.append("✅ 周线级别多头共振")
+        elif result.weekly_trend == "BEARISH":
+            score -= 5
+            risks.append("⚠️ 周线级别偏空，谨慎逆势做多")
+
+        if result.adx_14 is not None:
+            if result.adx_14 >= 25.0 and (result.plus_di_14 or 0.0) > (result.minus_di_14 or 0.0):
+                score += 4
+                reasons.append(f"✅ ADX(14)={result.adx_14:.1f} 趋势强劲 (+DI>{result.minus_di_14:.1f})")
+            elif result.adx_14 >= 25.0 and (result.minus_di_14 or 0.0) > (result.plus_di_14 or 0.0):
+                score -= 4
+                risks.append(f"⚠️ ADX(14)={result.adx_14:.1f} 空头趋势强劲 (-DI>{result.plus_di_14:.1f})")
+            elif result.adx_14 < 20.0:
+                score -= 4
+                risks.append(f"⚠️ ADX(14)={result.adx_14:.1f}<20，无明显趋势（震荡防假突破）")
+
+        if result.bb_squeeze and (result.bb_pct_b or 0.5) >= 0.5:
+            reasons.append(
+                f"⚡ 布林带波动率收敛蓄势 (带宽 {result.bb_bandwidth_pct:.1f}%, %B={result.bb_pct_b:.2f})"
+            )
+
+        if result.rs_20d_diff is not None and result.benchmark_code:
+            if result.relative_strength_label == "OUTPERFORM":
+                score += 4
+                reasons.append(
+                    f"✅ 20日相对强弱跑赢基准 {result.benchmark_code} ({result.rs_20d_diff:+.2f}%)"
+                )
+            elif result.relative_strength_label == "UNDERPERFORM":
+                score -= 4
+                risks.append(
+                    f"⚠️ 20日相对强弱跑输基准 {result.benchmark_code} ({result.rs_20d_diff:+.2f}%)"
+                )
+
+        if result.atr_14 is not None and result.suggested_stop_loss is not None:
+            reasons.append(
+                f"📐 ATR(14)波动风控: 建议止损 {result.suggested_stop_loss:.2f} / 2:1目标 {result.suggested_take_profit:.2f} (ATR={result.atr_pct:.2f}%)"
+            )
+
+        score = max(0, min(100, int(round(score))))
+
         # === 综合判断 ===
         result.signal_score = score
         result.signal_reasons = reasons
@@ -791,10 +1148,37 @@ class StockTrendAnalyzer:
             f"   RSI(12): {result.rsi_12:.1f}",
             f"   RSI(24): {result.rsi_24:.1f}",
             f"   信号: {result.rsi_signal}",
+        ]
+        if result.ohlcv_flow_bias != "unavailable" or result.atr_14 is not None:
+            lines.append("")
+            lines.append("🔬 扩展量化指标:")
+            if result.ohlcv_flow_bias != "unavailable":
+                lines.append(
+                    f"   量价资金代理: {result.ohlcv_flow_bias} (CMF20={result.cmf_20}, MFI14={result.mfi_14}, OBV5D={result.obv_delta_5d})"
+                )
+            if result.atr_14 is not None:
+                lines.append(
+                    f"   ATR(14): {result.atr_14:.4f} ({result.atr_pct:.2f}%) | 止损={result.suggested_stop_loss} | 目标={result.suggested_take_profit}"
+                )
+            if result.adx_14 is not None:
+                lines.append(
+                    f"   ADX(14): {result.adx_14:.1f} (+DI={result.plus_di_14:.1f}, -DI={result.minus_di_14:.1f})"
+                )
+            if result.bb_bandwidth_pct is not None:
+                lines.append(
+                    f"   布林带(20,2): 带宽={result.bb_bandwidth_pct:.2f}%, %B={result.bb_pct_b}, 收敛={result.bb_squeeze}"
+                )
+            if result.weekly_trend != "UNKNOWN":
+                lines.append(f"   周线共振: {result.weekly_trend}")
+            if result.rs_20d_diff is not None and result.benchmark_code:
+                lines.append(
+                    f"   相对强弱({result.benchmark_code}): 20D={result.rs_20d_diff:+.2f}% ({result.relative_strength_label})"
+                )
+        lines.extend([
             f"",
             f"🎯 操作建议: {result.buy_signal.value}",
             f"   综合评分: {result.signal_score}/100",
-        ]
+        ])
 
         if result.signal_reasons:
             lines.append(f"")

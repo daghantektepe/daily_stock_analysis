@@ -91,7 +91,7 @@ from src.services.decision_signal_extractor import (
 )
 from src.services.decision_signal_summary import summarize_decision_signal
 from src.enums import ReportType
-from src.stock_analyzer import StockTrendAnalyzer, TrendAnalysisResult
+from src.stock_analyzer import StockTrendAnalyzer, TrendAnalysisResult, benchmark_for_stock
 from src.core.trading_calendar import (
     build_market_phase_context,
     get_effective_trading_date,
@@ -571,14 +571,30 @@ class StockAnalysisPipeline:
                 _mkt = get_market_for_stock(normalize_stock_code(code))
                 frozen = get_frozen_target_date()
                 end_date = frozen if frozen else get_market_now(_mkt).date()
-                start_date = end_date - timedelta(days=89)  # ~60 trading days for MA60
+                start_date = end_date - timedelta(days=120)  # ~85 trading days for MA60 / weekly / RS
                 historical_bars = self.db.get_data_range(code, start_date, end_date)
                 if historical_bars:
                     df = pd.DataFrame([bar.to_dict() for bar in historical_bars])
                     # Issue #234: Augment with realtime for intraday MA calculation
                     if self.config.enable_realtime_quote and realtime_quote:
                         df = self._augment_historical_with_realtime(df, realtime_quote, code)
-                    trend_result = self.trend_analyzer.analyze(df, code)
+                    benchmark_df = None
+                    bench_code = benchmark_for_stock(code)
+                    if bench_code:
+                        try:
+                            bench_bars = self.db.get_data_range(bench_code, start_date, end_date)
+                            if bench_bars:
+                                benchmark_df = pd.DataFrame([b.to_dict() for b in bench_bars])
+                        except Exception:
+                            benchmark_df = None
+                    if benchmark_df is not None:
+                        trend_result = self.trend_analyzer.analyze(df, code, benchmark_df=benchmark_df)
+                    else:
+                        trend_result = self.trend_analyzer.analyze(df, code)
+                    fundamental_context = self._enrich_capital_flow_from_ohlcv(
+                        fundamental_context,
+                        trend_result,
+                    )
                     logger.info(f"{stock_name}({code}) 趋势分析: {trend_result.trend_status.value}, "
                               f"买入信号={trend_result.buy_signal.value}, 评分={trend_result.signal_score}")
             except Exception as e:
@@ -988,7 +1004,7 @@ class StockAnalysisPipeline:
         
         # 添加趋势分析结果
         if trend_result:
-            enhanced['trend_analysis'] = {
+            trend_payload = {
                 'trend_status': trend_result.trend_status.value,
                 'ma_alignment': trend_result.ma_alignment,
                 'trend_strength': trend_result.trend_strength,
@@ -1001,6 +1017,19 @@ class StockAnalysisPipeline:
                 'signal_reasons': trend_result.signal_reasons,
                 'risk_factors': trend_result.risk_factors,
             }
+            for extra_key in (
+                'cmf_20', 'mfi_14', 'obv_delta_5d', 'obv_delta_10d',
+                'ohlcv_flow_bias', 'ohlcv_flow_label',
+                'atr_14', 'atr_pct', 'suggested_stop_loss', 'suggested_take_profit',
+                'adx_14', 'plus_di_14', 'minus_di_14',
+                'bb_bandwidth_pct', 'bb_pct_b', 'bb_squeeze',
+                'weekly_trend', 'benchmark_code', 'rs_5d_diff', 'rs_20d_diff',
+                'relative_strength_label',
+            ):
+                val = getattr(trend_result, extra_key, None)
+                if isinstance(val, (bool, int, float, str)):
+                    trend_payload[extra_key] = val
+            enhanced['trend_analysis'] = trend_payload
 
         # Issue #234：盘中分析使用实时 OHLC 与趋势 MA 覆盖 today。
         # 防护条件：trend_result.ma5 > 0 表示 MA 计算已成功且数据量充足。
@@ -1119,6 +1148,64 @@ class StockAnalysisPipeline:
         )
 
         return enhanced
+
+    @staticmethod
+    def _enrich_capital_flow_from_ohlcv(
+        fundamental_context: Optional[Dict[str, Any]],
+        trend_result: Optional[TrendAnalysisResult],
+    ) -> Optional[Dict[str, Any]]:
+        """Populate universal OHLCV money-flow proxy when market-native capital flow is unsupported."""
+        if not isinstance(fundamental_context, dict) or trend_result is None:
+            return fundamental_context
+        flow_bias = getattr(trend_result, "ohlcv_flow_bias", None)
+        if not isinstance(flow_bias, str) or flow_bias not in {"inflow", "outflow", "neutral"}:
+            return fundamental_context
+
+        existing_cf = fundamental_context.get("capital_flow")
+        existing_data = existing_cf.get("data", {}) if isinstance(existing_cf, dict) else {}
+        existing_sf = existing_data.get("stock_flow", {}) if isinstance(existing_data, dict) else {}
+        existing_status = str(existing_cf.get("status") or "").strip().lower() if isinstance(existing_cf, dict) else ""
+        has_native_flow = (
+            existing_status == "ok"
+            and isinstance(existing_sf, dict)
+            and any(v is not None for v in existing_sf.values())
+        )
+        if has_native_flow:
+            return fundamental_context
+
+        cmf_20 = getattr(trend_result, "cmf_20", None)
+        mfi_14 = getattr(trend_result, "mfi_14", None)
+        obv5 = getattr(trend_result, "obv_delta_5d", None)
+        obv10 = getattr(trend_result, "obv_delta_10d", None)
+        main_val = round(float(cmf_20) * 100.0, 2) if isinstance(cmf_20, (int, float)) else 0.0
+
+        enriched = dict(fundamental_context)
+        sector_rankings = existing_data.get("sector_rankings", {}) if isinstance(existing_data, dict) else {}
+        source_chain = list(existing_cf.get("source_chain", [])) if isinstance(existing_cf, dict) else []
+        source_chain.append({"provider": "ohlcv_flow_proxy", "result": "ok", "duration_ms": 0})
+        enriched["capital_flow"] = {
+            "status": "ok",
+            "source": "ohlcv_flow_proxy",
+            "data": {
+                "stock_flow": {
+                    "main_net_inflow": main_val,
+                    "inflow_5d": obv5 if isinstance(obv5, (int, float)) else None,
+                    "inflow_10d": obv10 if isinstance(obv10, (int, float)) else None,
+                    "cmf_20": cmf_20 if isinstance(cmf_20, (int, float)) else None,
+                    "mfi_14": mfi_14 if isinstance(mfi_14, (int, float)) else None,
+                    "flow_source": "ohlcv_proxy",
+                    "flow_bias": flow_bias,
+                },
+                "sector_rankings": sector_rankings,
+            },
+            "source_chain": source_chain,
+        }
+        coverage = enriched.get("coverage")
+        if isinstance(coverage, dict):
+            cov = dict(coverage)
+            cov["capital_flow"] = "ok"
+            enriched["coverage"] = cov
+        return enriched
 
     def _attach_belong_boards_to_fundamental_context(
         self,
