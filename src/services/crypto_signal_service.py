@@ -549,6 +549,12 @@ def score_crypto_asset(
     res.score_sentiment = round(_clamp(p5, 0.0, 10.0), 1)
 
     total = int(round(_clamp(res.score_trend + res.score_momentum + res.score_derivatives + res.score_onchain + res.score_sentiment, 0.0, 100.0)))
+    # Short-history guard: newly listed coins (<120 daily bars) cannot be validated by the
+    # 5-SMA ensemble / 90d momentum, so their score is capped and fresh AL is vetoed below.
+    short_history = 0 < res.bars_count < 120
+    if short_history:
+        total = min(total, 64)
+        res.anomaly_tags.append(f"🆕 KISA GEÇMİŞ ({res.bars_count}g)")
     res.total_score = total
 
     # ------------------------------------------------------------------

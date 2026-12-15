@@ -241,6 +241,23 @@ class TestCryptoScoringAndVetoes(unittest.TestCase):
         self.assertIn("🩸 SERT DÜŞÜŞ", res_sat.anomaly_tags)
 
 
+class TestShortHistoryGuard(unittest.TestCase):
+    def test_new_listing_score_capped_and_never_al(self) -> None:
+        macro = CryptoMacroSnapshot(fetched_at="x", fear_greed_value=50, stablecoin_change_30d_pct=3.0)
+        df = _make_ohlcv(0.05, 0.16, bars=40, vol_spike=3.0)
+        ticker = CryptoTickerSnapshot("NEWC", "NEWCUSDT", price=0.16, change_24h_pct=12.0, quote_volume_24h_usd=80e6)
+        deriv = CryptoDerivativesSnapshot(
+            "NEWC", "NEWCUSDT", funding_consensus_pct=0.01, oi_change_7d_pct=12.0,
+            whale_vs_retail_ratio=1.3, taker_buy_sell_ratio=1.12, deep_fetched=True,
+        )
+        res = score_crypto_asset(
+            ticker=ticker, ohlcv_df=df, btc_ret_30d=1.0, btc_regime="BULL", derivatives=deriv, macro=macro
+        )
+        self.assertLessEqual(res.total_score, 64)
+        self.assertNotEqual(res.decision_code, "AL")
+        self.assertTrue(any("KISA GEÇMİŞ" in t for t in res.anomaly_tags))
+
+
 class TestCryptoScanPersistenceAndTelegramFlow(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
