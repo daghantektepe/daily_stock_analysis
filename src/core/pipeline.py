@@ -387,9 +387,16 @@ class StockAnalysisPipeline:
                 )
                 return True, None
 
-            # 从数据源获取数据
-            logger.info(f"{stock_name}({code}) 开始从数据源获取数据...")
-            df, source_name = self.fetcher_manager.get_daily_data(code, days=30)
+            # 从数据源获取数据（本地历史不足 200 个交易日时自动回溯 1 年，满足 SMA200 / 12-1M 动量计算）
+            fetch_days = 30
+            try:
+                hist_check = self.db.get_data_range(code, target_date - timedelta(days=400), target_date)
+                if isinstance(hist_check, (list, tuple)) and len(hist_check) < 200:
+                    fetch_days = 365
+            except Exception:
+                fetch_days = 30
+            logger.info(f"{stock_name}({code}) 开始从数据源获取数据 (days={fetch_days})...")
+            df, source_name = self.fetcher_manager.get_daily_data(code, days=fetch_days)
 
             if df is None or df.empty:
                 return False, "获取数据为空"
@@ -437,6 +444,14 @@ class StockAnalysisPipeline:
             portfolio_context = getattr(self, "portfolio_context", None)
             if not isinstance(portfolio_context, dict):
                 portfolio_context = None
+            if portfolio_context is None:
+                try:
+                    from src.services.midas_portfolio_service import MidasPortfolioService
+                    portfolio_context = MidasPortfolioService(
+                        db_path=getattr(self.config, "database_path", "./data/stock_analysis.db")
+                    ).build_portfolio_context_for_stock(code)
+                except Exception:
+                    portfolio_context = None
             market = get_market_for_stock(normalize_stock_code(code))
             market_phase_context = build_market_phase_context(
                 market=market,
@@ -571,7 +586,7 @@ class StockAnalysisPipeline:
                 _mkt = get_market_for_stock(normalize_stock_code(code))
                 frozen = get_frozen_target_date()
                 end_date = frozen if frozen else get_market_now(_mkt).date()
-                start_date = end_date - timedelta(days=120)  # ~85 trading days for MA60 / weekly / RS
+                start_date = end_date - timedelta(days=390)  # ~265 trading days for SMA200 / 12-1M RS
                 historical_bars = self.db.get_data_range(code, start_date, end_date)
                 if historical_bars:
                     df = pd.DataFrame([bar.to_dict() for bar in historical_bars])
@@ -1024,7 +1039,8 @@ class StockAnalysisPipeline:
                 'adx_14', 'plus_di_14', 'minus_di_14',
                 'bb_bandwidth_pct', 'bb_pct_b', 'bb_squeeze',
                 'weekly_trend', 'benchmark_code', 'rs_5d_diff', 'rs_20d_diff',
-                'relative_strength_label',
+                'rs_126d_diff', 'rs_12_1_diff', 'relative_strength_label',
+                'ma200', 'above_ma200', 'bias_ma200', 'benchmark_above_ma200', 'chandelier_stop',
             ):
                 val = getattr(trend_result, extra_key, None)
                 if isinstance(val, (bool, int, float, str)):

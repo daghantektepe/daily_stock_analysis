@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import secrets
 import signal
 import sys
 import time
@@ -42,8 +43,11 @@ BOT_COMMANDS = [
     {"command": "borsa", "description": "Borsa bazlı toplu analiz (/borsa bist|abd|eu [tarih])"},
     {"command": "sinyaller", "description": "Toplu AL/SAT/İZLE sinyalleri"},
     {"command": "al", "description": "AL sinyalleri (/al [tarih] [borsa])"},
+    {"command": "tut", "description": "Portföyde TUT pozisyonları & iz süren stoplar"},
     {"command": "sat", "description": "SAT/AZALT sinyalleri (/sat [tarih] [borsa])"},
-    {"command": "izle", "description": "İZLE/TUT sinyalleri (/izle [tarih] [borsa])"},
+    {"command": "izle", "description": "Portföy dışı İZLE sinyalleri (/izle [tarih] [borsa])"},
+    {"command": "portfoy", "description": "Midas portföyüm & aksiyon danışmanı"},
+    {"command": "qvm", "description": "QVM (Kalite+Değer+Momentum) sıralaması"},
     {"command": "hisse", "description": "Tek hisse detayı (/hisse THYAO [tarih])"},
     {"command": "tarihler", "description": "Rapor bulunan son tarihler"},
     {"command": "durum", "description": "Sunucu, 120G ileri sınav ve kripto durumu"},
@@ -54,22 +58,39 @@ BOT_COMMANDS = [
 class TelegramBotRunner:
     """Lightweight long-polling Telegram bot locked to allowed chat IDs."""
 
+    MAX_FILE_BYTES = 15 * 1024 * 1024
+    PENDING_TTL_SECONDS = 600
+
     def __init__(
         self,
         bot_token: str,
         allowed_chat_ids: Set[str],
         report_service: TelegramReportService,
         *,
+        midas_service: Optional[Any] = None,
         poll_timeout: int = 25,
     ):
         self.bot_token = bot_token
         self.allowed_chat_ids = {str(cid).strip() for cid in allowed_chat_ids if str(cid).strip()}
         self.report_service = report_service
+        self._midas_service = midas_service
         self.poll_timeout = max(5, int(poll_timeout))
         self.api_base = f"https://api.telegram.org/bot{bot_token}"
+        self.file_base = f"https://api.telegram.org/file/bot{bot_token}"
         self.session = requests.Session()
         self._stop = False
         self._offset: Optional[int] = None
+        self._pending_imports: Dict[str, Dict[str, Any]] = {}
+
+    def _get_midas_service(self):
+        if self._midas_service is None:
+            from src.services.midas_portfolio_service import MidasPortfolioService
+
+            self._midas_service = MidasPortfolioService(
+                db_path=str(self.report_service.db_path),
+                report_service=self.report_service,
+            )
+        return self._midas_service
 
     def stop(self) -> None:
         self._stop = True
@@ -139,6 +160,198 @@ class TelegramBotRunner:
         except Exception:
             pass
 
+    def _download_telegram_file(self, file_id: str) -> bytes:
+        meta_resp = self.session.get(
+            f"{self.api_base}/getFile",
+            params={"file_id": file_id},
+            timeout=15,
+        )
+        meta_resp.raise_for_status()
+        meta_json = meta_resp.json()
+        if not meta_json.get("ok"):
+            raise RuntimeError("Telegram getFile başarısız")
+        result = meta_json.get("result") or {}
+        file_size = int(result.get("file_size") or 0)
+        if file_size > self.MAX_FILE_BYTES:
+            raise ValueError("Dosya 15 MB sınırını aşıyor.")
+        file_path = result.get("file_path")
+        if not file_path:
+            raise RuntimeError("Telegram dosya yolu alınamadı.")
+        dl_resp = self.session.get(f"{self.file_base}/{file_path}", timeout=30)
+        dl_resp.raise_for_status()
+        if len(dl_resp.content) > self.MAX_FILE_BYTES:
+            raise ValueError("Dosya 15 MB sınırını aşıyor.")
+        return dl_resp.content
+
+    def _prune_pending_imports(self) -> None:
+        now = time.time()
+        expired = [k for k, v in self._pending_imports.items() if (now - v.get("ts", 0.0)) > self.PENDING_TTL_SECONDS]
+        for k in expired:
+            self._pending_imports.pop(k, None)
+
+    def _stage_pending_import(self, chat_id: str, kind: str, items: Any, preview_text: str) -> None:
+        self._prune_pending_imports()
+        token = secrets.token_hex(6)
+        self._pending_imports[token] = {
+            "chat_id": str(chat_id),
+            "kind": kind,
+            "items": items,
+            "ts": time.time(),
+        }
+        kb = [
+            [
+                {"text": "✅ Onayla ve Güncelle", "callback_data": f"midas_confirm:{token}"},
+                {"text": "❌ İptal", "callback_data": f"midas_cancel:{token}"},
+            ]
+        ]
+        self.send_text(str(chat_id), preview_text, inline_keyboard=kb)
+
+    def _handle_pending_callback(self, chat_id: str, data: str) -> bool:
+        if not data.startswith(("midas_confirm:", "midas_cancel:")):
+            return False
+        self._prune_pending_imports()
+        action, token = data.split(":", 1)
+        entry = self._pending_imports.pop(token, None)
+        if not entry or str(entry.get("chat_id")) != str(chat_id):
+            self.send_text(str(chat_id), "⏳ Bu içe aktarma isteğinin süresi dolmuş veya iptal edilmiş.")
+            return True
+        if action == "midas_cancel":
+            self.send_text(str(chat_id), "❌ İçe aktarma iptal edildi, portföyünüz değiştirilmedi.")
+            return True
+
+        midas_svc = self._get_midas_service()
+        kind = entry.get("kind")
+        items = entry.get("items")
+        if kind == "snapshots":
+            res = midas_svc.commit_parsed_snapshots(items)
+            msg = (
+                f"✅ Midas portföyü ekran görüntüsünden güncellendi "
+                f"({res['updated']} hisse işlendi"
+                + (f", {res['failed']} hata" if res["failed"] else "")
+                + ").\n\n"
+                + midas_svc.format_portfolio_report()
+            )
+            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.main_menu_keyboard())
+        elif kind == "trades":
+            res = midas_svc.commit_parsed_trades(items)
+            msg = (
+                f"✅ Midas PDF ekstresi işlendi "
+                f"(eklenen: {res['inserted']}, zaten kayıtlı: {res['skipped']}"
+                + (f", atlanan: {res['failed']}" if res["failed"] else "")
+                + ").\n\n"
+                + midas_svc.format_portfolio_report()
+            )
+            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.main_menu_keyboard())
+        return True
+
+    def _handle_photo_upload(self, chat_id: str, msg: Dict[str, Any]) -> None:
+        from src.services.midas_portfolio_service import parse_midas_screenshot_bytes
+
+        photos = msg.get("photo") or []
+        if not photos:
+            return
+        best = max(photos, key=lambda p: int(p.get("file_size") or 0))
+        file_id = best.get("file_id")
+        if not file_id:
+            return
+        self.send_text(str(chat_id), "📸 Midas ekran görüntüsü okunuyor...")
+        try:
+            img_bytes = self._download_telegram_file(str(file_id))
+            snapshots = parse_midas_screenshot_bytes(img_bytes, mime_type="image/jpeg")
+        except Exception as exc:
+            logger.warning("Midas screenshot parse failed: %s", exc)
+            self.send_text(str(chat_id), f"⚠️ Ekran görüntüsü okunamadı: {exc}")
+            return
+        if not snapshots:
+            self.send_text(
+                str(chat_id),
+                "📭 Görselden hisse pozisyonu çıkarılamadı. Lütfen Midas 'Portföyüm' tablosunun net göründüğü bir ekran görüntüsü gönderin.",
+            )
+            return
+
+        lines = [f"📸 Midas Görselinden {len(snapshots)} Pozisyon Okundu (Onay Bekliyor):", ""]
+        for s in snapshots:
+            lines.append(f"• {s.symbol} ({s.market}) — {s.quantity:g} adet @ {s.avg_cost:g} {s.currency}")
+        lines.append("")
+        lines.append("Doğruysa '✅ Onayla ve Güncelle' butonuna basın:")
+        self._stage_pending_import(str(chat_id), "snapshots", snapshots, "\n".join(lines))
+
+    def _handle_document_upload(self, chat_id: str, msg: Dict[str, Any]) -> None:
+        from src.services.midas_portfolio_service import extract_pdf_text, parse_midas_pdf_text
+
+        doc = msg.get("document") or {}
+        file_id = doc.get("file_id")
+        fname = (doc.get("file_name") or "").strip()
+        mime = (doc.get("mime_type") or "").lower()
+        if not file_id:
+            return
+
+        is_image = mime.startswith("image/") or fname.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))
+        is_pdf = mime == "application/pdf" or fname.lower().endswith(".pdf")
+        is_csv = fname.lower().endswith((".csv", ".txt")) or "csv" in mime
+
+        if is_image:
+            from src.services.midas_portfolio_service import parse_midas_screenshot_bytes
+            self.send_text(str(chat_id), "📸 Görsel dosya okunuyor...")
+            try:
+                raw_bytes = self._download_telegram_file(str(file_id))
+                snapshots = parse_midas_screenshot_bytes(raw_bytes, mime_type=mime or "image/png")
+            except Exception as exc:
+                self.send_text(str(chat_id), f"⚠️ Görsel okunamadı: {exc}")
+                return
+            if not snapshots:
+                self.send_text(str(chat_id), "📭 Görselden pozisyon çıkarılamadı.")
+                return
+            lines = [f"📸 Midas Görselinden {len(snapshots)} Pozisyon Okundu (Onay Bekliyor):", ""]
+            for s in snapshots:
+                lines.append(f"• {s.symbol} ({s.market}) — {s.quantity:g} adet @ {s.avg_cost:g} {s.currency}")
+            self._stage_pending_import(str(chat_id), "snapshots", snapshots, "\n".join(lines))
+            return
+
+        if is_pdf:
+            self.send_text(str(chat_id), "📄 Midas PDF ekstresi ayrıştırılıyor...")
+            try:
+                pdf_bytes = self._download_telegram_file(str(file_id))
+                raw_text = extract_pdf_text(pdf_bytes)
+                trades = parse_midas_pdf_text(raw_text)
+            except Exception as exc:
+                self.send_text(str(chat_id), f"⚠️ PDF okunamadı: {exc}")
+                return
+            if not trades:
+                self.send_text(
+                    str(chat_id),
+                    "📭 PDF içinde işlenebilir Midas Alış/Satış satırı bulunamadı.\n"
+                    "İpucu: Midas Atlas/Mobil portföy ekran görüntüsünü doğrudan fotoğraf olarak da gönderebilirsiniz.",
+                )
+                return
+            lines = [f"📄 PDF Ekstresinden {len(trades)} İşlem Okundu (Onay Bekliyor):", ""]
+            for t in trades[:15]:
+                side_tr = "Alış" if t.side == "buy" else "Satış"
+                lines.append(f"• {t.trade_date.isoformat()} | {t.symbol} | {side_tr} | {t.quantity:g} @ {t.price:g} {t.currency}")
+            if len(trades) > 15:
+                lines.append(f"… ve {len(trades) - 15} işlem daha.")
+            self._stage_pending_import(str(chat_id), "trades", trades, "\n".join(lines))
+            return
+
+        if is_csv:
+            try:
+                csv_bytes = self._download_telegram_file(str(file_id))
+                res = self._get_midas_service().import_csv_bytes(csv_bytes)
+                msg_text = (
+                    f"✅ Midas CSV içe aktarıldı (eklenen: {res.get('inserted_count', 0)}, "
+                    f"atlanan: {res.get('skipped_count', 0)}, hatalı: {res.get('failed_count', 0)}).\n\n"
+                    + self._get_midas_service().format_portfolio_report()
+                )
+                self.send_text(str(chat_id), msg_text, inline_keyboard=self.report_service.main_menu_keyboard())
+            except Exception as exc:
+                self.send_text(str(chat_id), f"⚠️ CSV aktarılamadı: {exc}")
+            return
+
+        self.send_text(
+            str(chat_id),
+            "⚠️ Desteklenen dosyalar: Midas Ekran Görüntüsü (Fotoğraf/PNG/JPG), Hesap Ekstresi (PDF) veya CSV.",
+        )
+
     def handle_update(self, update: Dict[str, Any]) -> None:
         if "callback_query" in update:
             cb = update["callback_query"] or {}
@@ -153,6 +366,8 @@ class TelegramBotRunner:
             if not self.is_authorized(chat_id):
                 logger.warning("Yetkisiz callback_query reddedildi: chat_id=%s", chat_id)
                 return
+            if self._handle_pending_callback(str(chat_id), data):
+                return
             reply_text, kb = self.report_service.handle_command(data)
             self.send_text(str(chat_id), reply_text, inline_keyboard=kb)
             return
@@ -161,11 +376,21 @@ class TelegramBotRunner:
         if not msg:
             return
         chat_id = (msg.get("chat") or {}).get("id")
-        text = (msg.get("text") or "").strip()
-        if not chat_id or not text:
+        if not chat_id:
             return
         if not self.is_authorized(chat_id):
             logger.warning("Yetkisiz mesaj reddedildi: chat_id=%s", chat_id)
+            return
+
+        if msg.get("photo"):
+            self._handle_photo_upload(str(chat_id), msg)
+            return
+        if msg.get("document"):
+            self._handle_document_upload(str(chat_id), msg)
+            return
+
+        text = (msg.get("text") or "").strip()
+        if not text:
             return
 
         logger.info("Komut alındı (chat=%s): %s", chat_id, text[:80])

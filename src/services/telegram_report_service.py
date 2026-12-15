@@ -430,10 +430,18 @@ class TelegramReportService:
                 "🚦 AL / SAT / İZLE Sinyalleri:",
                 "• /al [tarih] [borsa] — Tüm AL sinyalleri",
                 "• /sat [tarih] [borsa] — Tüm SAT / AZALT sinyalleri",
-                "• /izle [tarih] [borsa] — Tüm İZLE / TUT sinyalleri",
+                "• /izle [tarih] [borsa] — Portföy dışı İZLE listesi",
                 "• /sinyaller [al|sat|izle|hepsi] [tarih] [borsa]",
                 "",
-                "🔎 Hisse Detayı, Tarihler & Sunucu:",
+                "💼 Midas Portföy & Pozisyon-Duyarlı TUT:",
+                "• /portfoy — BIST & ABD varlıkları, K/Z ve net aksiyonlar",
+                "• /portfoy ayarla THYAO 100 295.50 — Pozisyonu eşitle",
+                "• /portfoy al THYAO 50 310  |  /portfoy sat NVDA 5 140  |  /portfoy sil THYAO",
+                "• /tut — Portföyde TUT (HOLD) + iz süren stop çizgileri",
+                "• 📸 Midas Atlas/Mobil ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
+                "",
+                "🏆 Faktör Sıralaması, Detay & Sunucu:",
+                "• /qvm [bist|abd|eu|hepsi] — Kalite + Değer + Momentum sıralaması",
                 "• /hisse THYAO [tarih] — Detaylı rapor + son 5 gün puanı",
                 "• /tarihler — Rapor bulunan son 15 gün",
                 "• /durum — 120G ileri sınav, kripto tarayıcı ve Tavily kotası",
@@ -743,8 +751,14 @@ class TelegramReportService:
             return self.format_signals_batch(args, default_signal="AL", today=today), None
         if cmd in ("sat", "azalt", "sell"):
             return self.format_signals_batch(args, default_signal="SAT", today=today), None
-        if cmd in ("izle", "tut", "watch", "hold"):
+        if cmd in ("izle", "watch"):
             return self.format_signals_batch(args, default_signal="IZLE", today=today), None
+        if cmd in ("tut", "hold"):
+            return self._handle_tut_command(), self.main_menu_keyboard()
+        if cmd in ("portfoy", "portföy", "portfolio", "midas"):
+            return self._handle_portfolio_command(args), self.main_menu_keyboard()
+        if cmd in ("qvm", "rank", "faktör", "faktor"):
+            return self._handle_qvm_command(args), None
         if cmd in ("hisse", "stock", "detay"):
             return self.format_stock_detail(args, today=today), None
         if cmd in ("tarihler", "dates", "gunler", "günler"):
@@ -764,22 +778,83 @@ class TelegramReportService:
             self.main_menu_keyboard(),
         )
 
+    def _handle_qvm_command(self, args: Sequence[str]) -> str:
+        from src.services.qvm_ranker import QvmRanker
+
+        mkt = args[0] if args else "ALL"
+        return QvmRanker(db_path=str(self.db_path)).format_qvm_report(market=mkt, limit=12)
+
+    def _handle_tut_command(self) -> str:
+        from src.services.midas_portfolio_service import MidasPortfolioService
+
+        return MidasPortfolioService(db_path=str(self.db_path), report_service=self).format_tut_report()
+
+    def _handle_portfolio_command(self, args: Sequence[str]) -> str:
+        from src.services.midas_portfolio_service import MidasPortfolioService, _parse_tr_or_us_number
+
+        svc = MidasPortfolioService(db_path=str(self.db_path), report_service=self)
+        if not args:
+            return svc.format_portfolio_report()
+
+        sub = args[0].strip().lower()
+        rest = list(args[1:])
+        if sub in ("al", "buy", "sat", "sell"):
+            if len(rest) < 3:
+                return f"Kullanım: /portfoy {sub} SEMBOL ADET FİYAT\nÖrnek: /portfoy {sub} THYAO 50 312.50"
+            qty = _parse_tr_or_us_number(rest[1])
+            px = _parse_tr_or_us_number(rest[2])
+            if not qty or qty <= 0 or not px or px <= 0:
+                return "⚠️ Adet ve fiyat 0'dan büyük sayı olmalıdır."
+            side = "buy" if sub in ("al", "buy") else "sell"
+            try:
+                res = svc.record_quick_trade(side=side, raw_symbol=rest[0], quantity=qty, price=px)
+                icon = "🟢 Alış" if side == "buy" else "🔴 Satış"
+                return (
+                    f"✅ {icon} kaydedildi: {res['symbol']} · {qty:g} adet @ {px:g} {res['currency']}\n\n"
+                    + svc.format_portfolio_report()
+                )
+            except Exception as exc:
+                return f"⚠️ İşlem kaydedilemedi: {exc}"
+
+        if sub in ("ayarla", "set", "guncelle", "güncelle", "sync"):
+            if len(rest) < 3:
+                return "Kullanım: /portfoy ayarla SEMBOL ADET ORTALAMA_MALİYET\nÖrnek: /portfoy ayarla THYAO 100 295.50"
+            qty = _parse_tr_or_us_number(rest[1])
+            avg = _parse_tr_or_us_number(rest[2])
+            if qty is None or qty < 0 or (qty > 0 and (avg is None or avg <= 0)):
+                return "⚠️ Geçerli adet ve ortalama maliyet girin."
+            res = svc.sync_position(raw_symbol=rest[0], quantity=qty, avg_cost=avg or 0.0)
+            return (
+                f"✅ Midas pozisyonu eşitlendi: {res['symbol']} → {res['quantity']:g} adet @ {res['avg_cost']:g} {res['currency']}\n\n"
+                + svc.format_portfolio_report()
+            )
+
+        if sub in ("sil", "kaldir", "kaldır", "delete", "remove"):
+            if not rest:
+                return "Kullanım: /portfoy sil SEMBOL"
+            res = svc.sync_position(raw_symbol=rest[0], quantity=0.0, avg_cost=0.0)
+            return f"🗑️ {res['symbol']} Midas portföyünden çıkarıldı.\n\n" + svc.format_portfolio_report()
+
+        return "Kullanım: /portfoy [al|sat|ayarla|sil] SEMBOL ADET FİYAT"
+
     @staticmethod
     def main_menu_keyboard() -> List[List[Dict[str, str]]]:
         return [
             [
                 {"text": "📊 Son Rapor", "callback_data": "/rapor"},
                 {"text": "📅 Tarihler", "callback_data": "/tarihler"},
+                {"text": "💼 Portföyüm", "callback_data": "/portfoy"},
             ],
             [
                 {"text": "🟢 AL", "callback_data": "/al"},
+                {"text": "🔵 TUT", "callback_data": "/tut"},
                 {"text": "🟡 İZLE", "callback_data": "/izle"},
-                {"text": "🔴 SAT/AZALT", "callback_data": "/sat"},
+                {"text": "🔴 SAT", "callback_data": "/sat"},
             ],
             [
                 {"text": "🇹🇷 BIST", "callback_data": "/borsa bist"},
                 {"text": "🇺🇸 ABD", "callback_data": "/borsa abd"},
-                {"text": "🇪🇺 Avrupa", "callback_data": "/borsa eu"},
+                {"text": "🏆 QVM", "callback_data": "/qvm"},
             ],
             [
                 {"text": "🖥️ Sunucu & İleri Doğrulama", "callback_data": "/durum"},

@@ -956,6 +956,23 @@ def run_full_analysis(
             merged_codes = _merge_screener_stock_codes(config, args)
             if merged_codes:
                 stock_codes = merged_codes
+            # Union held Midas BIST/ABD positions so portfolio holdings are always analyzed
+            try:
+                from src.services.midas_portfolio_service import MidasPortfolioService
+
+                held_syms = MidasPortfolioService(
+                    db_path=getattr(config, "database_path", "./data/stock_analysis.db")
+                ).get_held_symbols()
+                if held_syms:
+                    base_list = list(stock_codes) if stock_codes is not None else list(config.stock_list)
+                    seen_set = {s.upper() for s in base_list}
+                    for sym in held_syms:
+                        if sym.upper() not in seen_set:
+                            base_list.append(sym)
+                            seen_set.add(sym.upper())
+                    stock_codes = base_list
+            except Exception as exc:
+                logger.debug("Midas portföy hisseleri eklenemedi (fail-open): %s", exc)
 
         # Issue #373: Trading day filter (per-stock, per-market)
         effective_codes = stock_codes if stock_codes is not None else config.stock_list
@@ -1216,6 +1233,22 @@ def run_full_analysis(
                     f"{emoji} {r.name}({r.code}): {r.operation_advice} | "
                     f"评分 {r.sentiment_score} | {r.trend_prediction}"
                 )
+
+        # Send Midas portfolio TUT/EKLE/AZALT/SAT digest to Telegram if positions exist
+        if portfolio_stock_codes is None and not args.no_notify and not getattr(args, "dry_run", False):
+            try:
+                from src.services.midas_portfolio_service import MidasPortfolioService
+                from src.notification_sender.telegram_sender import TelegramSender
+
+                midas_svc = MidasPortfolioService(
+                    db_path=getattr(config, "database_path", "./data/stock_analysis.db")
+                )
+                if midas_svc.get_held_positions():
+                    sender = TelegramSender(config)
+                    if sender._is_telegram_configured():
+                        sender.send_to_telegram(midas_svc.format_portfolio_report())
+            except Exception as exc:
+                logger.debug("Midas portföy Telegram özeti atlandı: %s", exc)
 
         logger.info("\n任务执行完成")
 

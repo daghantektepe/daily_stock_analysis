@@ -4172,9 +4172,10 @@ class GeminiAnalyzer:
 
             ext_rows = []
             if trend.get('atr_14') is not None:
+                ch_str = f" / 移动止损 {trend['chandelier_stop']}" if trend.get('chandelier_stop') is not None else ""
                 ext_rows.append(
                     f"| ATR(14) 波动率 | {trend['atr_14']} ({trend.get('atr_pct', 'N/A')}%) | "
-                    f"建议止损 {trend.get('suggested_stop_loss', 'N/A')} / 2:1目标 {trend.get('suggested_take_profit', 'N/A')} |"
+                    f"建议止损 {trend.get('suggested_stop_loss', 'N/A')}{ch_str} / 2:1目标 {trend.get('suggested_take_profit', 'N/A')} |"
                 )
             if trend.get('adx_14') is not None:
                 adx_val = trend['adx_14']
@@ -4191,13 +4192,38 @@ class GeminiAnalyzer:
                 ext_rows.append(
                     f"| 周线多周期共振 | {trend['weekly_trend']} | 与日线同向时提高买点可信度 |"
                 )
-            if trend.get('rs_20d_diff') is not None and trend.get('benchmark_code'):
+            if trend.get('ma200') is not None:
+                ma200_pos = "上方(长期多头)" if trend.get('above_ma200') else "下方(长期承压)"
                 ext_rows.append(
-                    f"| 相对强弱(vs {trend['benchmark_code']}) | 20D {trend['rs_20d_diff']:+.2f}% / 5D {trend.get('rs_5d_diff', 'N/A')} | {trend.get('relative_strength_label', 'INLINE')} |"
+                    f"| SMA200 牛熊线 | {trend['ma200']} (乖离 {trend.get('bias_ma200', 0):+.2f}%) | {ma200_pos} |"
+                )
+            if (trend.get('rs_12_1_diff') is not None or trend.get('rs_126d_diff') is not None or trend.get('rs_20d_diff') is not None) and trend.get('benchmark_code'):
+                rs_parts = []
+                if trend.get('rs_12_1_diff') is not None:
+                    rs_parts.append(f"12-1M {trend['rs_12_1_diff']:+.2f}%")
+                if trend.get('rs_126d_diff') is not None:
+                    rs_parts.append(f"6M {trend['rs_126d_diff']:+.2f}%")
+                if trend.get('rs_20d_diff') is not None:
+                    rs_parts.append(f"20D {trend['rs_20d_diff']:+.2f}%")
+                bm_regime = ""
+                if trend.get('benchmark_above_ma200') is True:
+                    bm_regime = " · 基准>SMA200"
+                elif trend.get('benchmark_above_ma200') is False:
+                    bm_regime = " · ⚠️基准<SMA200"
+                ext_rows.append(
+                    f"| 相对强弱(vs {trend['benchmark_code']}) | {' / '.join(rs_parts)} | {trend.get('relative_strength_label', 'INLINE')}{bm_regime} |"
                 )
             if ext_rows:
                 prompt += "\n### 扩展技术与风控指标（多因子共振参考）\n| 指标 | 数值 | 参考含义 |\n|------|------|----------|\n"
                 prompt += "\n".join(ext_rows) + "\n"
+
+        pctx = context.get("portfolio_context")
+        if isinstance(pctx, dict) and pctx.get("has_position"):
+            prompt += f"""
+### 当前实盘持仓上下文 ({pctx.get('broker', 'midas')})
+- **当前持仓**：{pctx.get('quantity', 0)} 股 | 成本：{pctx.get('avg_cost', 'N/A')} {pctx.get('currency', '')} | 浮动盈亏：{pctx.get('unrealized_pnl_pct', 0):+.2f}% | 仓位占比：{pctx.get('weight_pct', 0):.1f}%
+- **持仓决策纪律**：若结构未破且趋势仍在（或仅为短线回踩/高乖离），请明确给出 `TUT`（持有观察/移动止损保护利润）而非对空仓者使用的观望；若单票仓位 >= 25% 应避免建议盲目加仓 (`EKLE`)，若破位或趋势转弱则提示 `AZALT` / `SAT`。
+"""
         
         # 添加昨日对比数据
         if 'yesterday' in context:

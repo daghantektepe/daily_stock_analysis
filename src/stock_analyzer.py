@@ -181,7 +181,14 @@ class TrendAnalysisResult:
     benchmark_code: Optional[str] = None
     rs_5d_diff: Optional[float] = None
     rs_20d_diff: Optional[float] = None
+    rs_126d_diff: Optional[float] = None
+    rs_12_1_diff: Optional[float] = None
     relative_strength_label: str = "UNKNOWN"  # OUTPERFORM | UNDERPERFORM | INLINE | UNKNOWN
+    ma200: Optional[float] = None
+    above_ma200: Optional[bool] = None
+    bias_ma200: Optional[float] = None
+    benchmark_above_ma200: Optional[bool] = None
+    chandelier_stop: Optional[float] = None
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -238,7 +245,14 @@ class TrendAnalysisResult:
             'benchmark_code': self.benchmark_code,
             'rs_5d_diff': self.rs_5d_diff,
             'rs_20d_diff': self.rs_20d_diff,
+            'rs_126d_diff': self.rs_126d_diff,
+            'rs_12_1_diff': self.rs_12_1_diff,
             'relative_strength_label': self.relative_strength_label,
+            'ma200': self.ma200,
+            'above_ma200': self.above_ma200,
+            'bias_ma200': self.bias_ma200,
+            'benchmark_above_ma200': self.benchmark_above_ma200,
+            'chandelier_stop': self.chandelier_stop,
         }
 
 
@@ -762,6 +776,18 @@ class StockTrendAnalyzer:
             if stop_val > 0:
                 result.suggested_stop_loss = round(stop_val, 2)
             result.suggested_take_profit = round(price + 4.0 * atr_val, 2)
+            recent_hi = float(high.tail(20).max())
+            if math.isfinite(recent_hi) and recent_hi > 0:
+                ch_stop = max(recent_hi - 2.5 * atr_val, 0.0)
+                if 0 < ch_stop < price:
+                    result.chandelier_stop = round(ch_stop, 2)
+
+        if len(close.dropna()) >= 200 and price > 0:
+            ma200_val = float(close.dropna().tail(200).mean())
+            if math.isfinite(ma200_val) and ma200_val > 0:
+                result.ma200 = round(ma200_val, 4)
+                result.above_ma200 = bool(price > ma200_val)
+                result.bias_ma200 = round((price - ma200_val) / ma200_val * 100.0, 2)
 
     def _analyze_adx(self, df: pd.DataFrame, result: TrendAnalysisResult) -> None:
         """Compute Wilder ADX(14), +DI(14), and -DI(14) to measure trend vs. chop."""
@@ -876,14 +902,38 @@ class StockTrendAnalyzer:
             s20 = (float(s_close.iloc[-1]) / float(s_close.iloc[-21]) - 1.0) * 100.0
             b20 = (float(b_close.iloc[-1]) / float(b_close.iloc[-21]) - 1.0) * 100.0
             if math.isfinite(s20) and math.isfinite(b20):
-                diff20 = round(s20 - b20, 2)
-                result.rs_20d_diff = diff20
-                if diff20 >= 2.0:
-                    result.relative_strength_label = "OUTPERFORM"
-                elif diff20 <= -2.0:
-                    result.relative_strength_label = "UNDERPERFORM"
-                else:
-                    result.relative_strength_label = "INLINE"
+                result.rs_20d_diff = round(s20 - b20, 2)
+
+        if len(s_close) >= 127 and len(b_close) >= 127:
+            s126 = (float(s_close.iloc[-1]) / float(s_close.iloc[-127]) - 1.0) * 100.0
+            b126 = (float(b_close.iloc[-1]) / float(b_close.iloc[-127]) - 1.0) * 100.0
+            if math.isfinite(s126) and math.isfinite(b126):
+                result.rs_126d_diff = round(s126 - b126, 2)
+
+        if len(s_close) >= 253 and len(b_close) >= 253:
+            # Academic 12-1M cross-sectional momentum (excludes recent 21-day short-term reversal)
+            s_12_1 = (float(s_close.iloc[-22]) / float(s_close.iloc[-253]) - 1.0) * 100.0
+            b_12_1 = (float(b_close.iloc[-22]) / float(b_close.iloc[-253]) - 1.0) * 100.0
+            if math.isfinite(s_12_1) and math.isfinite(b_12_1):
+                result.rs_12_1_diff = round(s_12_1 - b_12_1, 2)
+
+        if len(b_close) >= 200:
+            b_ma200 = float(b_close.tail(200).mean())
+            if math.isfinite(b_ma200) and b_ma200 > 0:
+                result.benchmark_above_ma200 = bool(float(b_close.iloc[-1]) > b_ma200)
+
+        primary_rs = (
+            result.rs_12_1_diff
+            if result.rs_12_1_diff is not None
+            else (result.rs_126d_diff if result.rs_126d_diff is not None else result.rs_20d_diff)
+        )
+        if primary_rs is not None:
+            if primary_rs >= 2.0:
+                result.relative_strength_label = "OUTPERFORM"
+            elif primary_rs <= -2.0:
+                result.relative_strength_label = "UNDERPERFORM"
+            else:
+                result.relative_strength_label = "INLINE"
 
     def _generate_signal(self, result: TrendAnalysisResult) -> None:
         """
@@ -1064,21 +1114,37 @@ class StockTrendAnalyzer:
                 f"⚡ 布林带波动率收敛蓄势 (带宽 {result.bb_bandwidth_pct:.1f}%, %B={result.bb_pct_b:.2f})"
             )
 
-        if result.rs_20d_diff is not None and result.benchmark_code:
+        rs_metric = (
+            ("12-1M", result.rs_12_1_diff)
+            if result.rs_12_1_diff is not None
+            else (("6M", result.rs_126d_diff) if result.rs_126d_diff is not None else ("20D", result.rs_20d_diff))
+        )
+        if rs_metric[1] is not None and result.benchmark_code:
             if result.relative_strength_label == "OUTPERFORM":
                 score += 4
                 reasons.append(
-                    f"✅ 20日相对强弱跑赢基准 {result.benchmark_code} ({result.rs_20d_diff:+.2f}%)"
+                    f"✅ {rs_metric[0]}相对强弱跑赢基准 {result.benchmark_code} ({rs_metric[1]:+.2f}%)"
                 )
             elif result.relative_strength_label == "UNDERPERFORM":
                 score -= 4
                 risks.append(
-                    f"⚠️ 20日相对强弱跑输基准 {result.benchmark_code} ({result.rs_20d_diff:+.2f}%)"
+                    f"⚠️ {rs_metric[0]}相对强弱跑输基准 {result.benchmark_code} ({rs_metric[1]:+.2f}%)"
                 )
 
+        if result.above_ma200 is True:
+            score += 3
+            reasons.append(f"✅ 处于SMA200长期多头区间上方 (乖离 {result.bias_ma200:+.1f}%)")
+        elif result.above_ma200 is False:
+            score -= 3
+            risks.append(f"⚠️ 位于SMA200长期均线下方 (乖离 {result.bias_ma200:+.1f}%)")
+
+        if result.benchmark_above_ma200 is False:
+            risks.append(f"⚠️ 市场基准 {result.benchmark_code} 位于SMA200下方（系统性风险体制，降低仓位）")
+
         if result.atr_14 is not None and result.suggested_stop_loss is not None:
+            ch_str = f" / 移动止损 {result.chandelier_stop:.2f}" if result.chandelier_stop else ""
             reasons.append(
-                f"📐 ATR(14)波动风控: 建议止损 {result.suggested_stop_loss:.2f} / 2:1目标 {result.suggested_take_profit:.2f} (ATR={result.atr_pct:.2f}%)"
+                f"📐 ATR(14)波动风控: 建议止损 {result.suggested_stop_loss:.2f}{ch_str} / 2:1目标 {result.suggested_take_profit:.2f} (ATR={result.atr_pct:.2f}%)"
             )
 
         score = max(0, min(100, int(round(score))))
@@ -1170,9 +1236,13 @@ class StockTrendAnalyzer:
                 )
             if result.weekly_trend != "UNKNOWN":
                 lines.append(f"   周线共振: {result.weekly_trend}")
-            if result.rs_20d_diff is not None and result.benchmark_code:
+            if result.ma200 is not None:
                 lines.append(
-                    f"   相对强弱({result.benchmark_code}): 20D={result.rs_20d_diff:+.2f}% ({result.relative_strength_label})"
+                    f"   SMA200: {result.ma200:.2f} (上方={result.above_ma200}, 乖离={result.bias_ma200:+.2f}%)"
+                )
+            if (result.rs_12_1_diff is not None or result.rs_20d_diff is not None) and result.benchmark_code:
+                lines.append(
+                    f"   相对强弱({result.benchmark_code}): 12-1M={result.rs_12_1_diff}, 6M={result.rs_126d_diff}, 20D={result.rs_20d_diff} ({result.relative_strength_label})"
                 )
         lines.extend([
             f"",
