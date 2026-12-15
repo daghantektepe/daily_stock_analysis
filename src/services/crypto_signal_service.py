@@ -586,6 +586,11 @@ def score_crypto_asset(
     else:
         raw = "IZLE"
 
+    # Veto 0: Thin-liquidity guard (slippage / manipulation risk) — no fresh AL below $15M 24h volume
+    if raw == "AL" and base not in CORE_CRYPTO_MAJORS and res.quote_volume_24h_usd < 15_000_000:
+        raw = "IZLE"
+        vetoes.append(f"Düşük likidite (24s hacim {_fmt_usd_compact(res.quote_volume_24h_usd)} < $15M)")
+
     # Veto 1: Crowded Leverage FOMO Shield
     if raw == "AL" and res.funding_pct is not None and (
         res.funding_pct >= 0.08 or (res.funding_pct >= 0.05 and (res.rsi_14 or 0.0) >= 70.0)

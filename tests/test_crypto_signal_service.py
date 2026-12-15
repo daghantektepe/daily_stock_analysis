@@ -242,6 +242,20 @@ class TestCryptoScoringAndVetoes(unittest.TestCase):
 
 
 class TestShortHistoryGuard(unittest.TestCase):
+    def test_thin_liquidity_blocks_al(self) -> None:
+        macro = CryptoMacroSnapshot(fetched_at="x", fear_greed_value=50, stablecoin_change_30d_pct=3.0)
+        df = _make_ohlcv(100.0, 170.0, bars=265, vol_spike=2.2)
+        thin = CryptoTickerSnapshot("THIN", "THINUSDT", price=170.0, change_24h_pct=8.0, quote_volume_24h_usd=4_400_000)
+        deriv = CryptoDerivativesSnapshot(
+            "THIN", "THINUSDT", funding_consensus_pct=0.01, oi_change_7d_pct=11.0,
+            whale_vs_retail_ratio=1.3, taker_buy_sell_ratio=1.12, deep_fetched=True,
+        )
+        res = score_crypto_asset(
+            ticker=thin, ohlcv_df=df, btc_ret_30d=4.0, btc_regime="BULL", derivatives=deriv, macro=macro
+        )
+        self.assertNotEqual(res.decision_code, "AL")
+        self.assertTrue(any("likidite" in v for v in res.veto_reasons))
+
     def test_new_listing_score_capped_and_never_al(self) -> None:
         macro = CryptoMacroSnapshot(fetched_at="x", fear_greed_value=50, stablecoin_change_30d_pct=3.0)
         df = _make_ohlcv(0.05, 0.16, bars=40, vol_spike=3.0)
