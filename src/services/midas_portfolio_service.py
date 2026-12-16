@@ -362,19 +362,32 @@ def parse_midas_screenshot_bytes(
     model: Optional[str] = None,
     api_key: Optional[str] = None,
 ) -> List[ParsedPositionSnapshot]:
-    """Extract held positions from a Midas Atlas / Mobile portfolio screenshot via Gemini Vision."""
+    """Extract held positions from a Midas/crypto portfolio screenshot via Vision LLM (OpenRouter -> Gemini fallback)."""
+    import os
     import litellm
 
     cfg = get_config()
-    chosen_model = model or getattr(cfg, "litellm_model", None) or "gemini/gemini-3.5-flash"
-    if not chosen_model.startswith("gemini/"):
-        chosen_model = "gemini/gemini-3.5-flash"
-    chosen_key = api_key
-    if not chosen_key:
+    candidates: List[Tuple[str, str]] = []
+    if model and api_key:
+        candidates.append((model, api_key))
+    else:
+        or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+        or_vision_override = os.getenv("VISION_MODEL", "").strip()
+        if or_key:
+            if or_vision_override and or_vision_override.startswith("openrouter/"):
+                candidates.append((or_vision_override, or_key))
+            candidates.append(("openrouter/qwen/qwen2.5-vl-72b-instruct:free", or_key))
+            candidates.append(("openrouter/meta-llama/llama-3.2-11b-vision-instruct:free", or_key))
         gkeys = getattr(cfg, "gemini_api_keys", None) or []
-        chosen_key = gkeys[0] if gkeys else getattr(cfg, "gemini_api_key", None)
-    if not chosen_key:
-        raise RuntimeError("Gemini API anahtarı yapılandırılmadığı için ekran görüntüsü okunamıyor.")
+        g_key = api_key or (gkeys[0] if gkeys else getattr(cfg, "gemini_api_key", None))
+        if g_key:
+            g_model = model if (model and model.startswith("gemini/")) else "gemini/gemini-3.5-flash"
+            candidates.append((g_model, g_key))
+
+    if not candidates:
+        raise RuntimeError(
+            "Ekran görüntüsü okumak için OPENROUTER_API_KEY veya GEMINI_API_KEY yapılandırılmalıdır."
+        )
 
     b64 = base64.b64encode(image_bytes).decode("ascii")
     prompt = (
@@ -388,21 +401,31 @@ def parse_midas_screenshot_bytes(
         "3) If avg_cost is not shown, use current unit price or total_value/quantity. "
         "4) Only include real equity/ETF/crypto rows with quantity > 0; ignore fiat cash, USDT/USDC cash balances, totals, headers."
     )
-    resp = litellm.completion(
-        model=chosen_model,
-        api_key=chosen_key,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64}"}},
+    resp = None
+    last_err: Optional[Exception] = None
+    for cand_model, cand_key in candidates:
+        try:
+            resp = litellm.completion(
+                model=cand_model,
+                api_key=cand_key,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64}"}},
+                        ],
+                    }
                 ],
-            }
-        ],
-        max_tokens=1500,
-        timeout=30,
-    )
+                max_tokens=1500,
+                timeout=35,
+            )
+            break
+        except Exception as exc:
+            last_err = exc
+            logger.warning("[MidasVision] %s başarısız, sonraki modele geçiliyor: %s", cand_model, exc)
+    if resp is None:
+        raise RuntimeError(f"Vision modeli yanıt vermedi: {last_err}")
     content = (resp.choices[0].message.content or "").strip()
     content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content, flags=re.IGNORECASE).strip()
     start_idx = content.find("[")
