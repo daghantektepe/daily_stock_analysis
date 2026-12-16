@@ -3295,7 +3295,7 @@ class GeminiAnalyzer:
         max_tokens = (
             generation_config.get('max_output_tokens')
             or generation_config.get('max_tokens')
-            or 3072
+            or 8192
         )
         requested_temperature = generation_config.get('temperature', 0.7)
         requested_timeout = generation_config.get("timeout")
@@ -3736,10 +3736,10 @@ class GeminiAnalyzer:
             if backend_id not in LOCAL_CLI_GENERATION_BACKEND_IDS:
                 logger.debug(f"=== 完整 Prompt ({len(prompt)}字符) ===\n{prompt}\n=== End Prompt ===")
 
-            # 设置生成配置 (capped at 4096 to keep output token costs predictable)
+            # 设置生成配置 (8192 cap: the full dashboard JSON exceeds 4096 tokens and gets truncated)
             generation_config = {
                 "temperature": config.llm_temperature,
-                "max_output_tokens": 4096,
+                "max_output_tokens": 8192,
             }
 
             logger.info(f"[LLM调用] 开始调用 {model_name}...")
