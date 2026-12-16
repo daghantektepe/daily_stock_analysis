@@ -89,6 +89,8 @@ class TestCryptoScoringAndVetoes(unittest.TestCase):
                 }
             )
         fetcher = CryptoIntelligenceFetcher()
+        fetcher.fetch_marketcap_ranks = MagicMock(return_value={})
+        fetcher.fetch_bulk_binance_funding = MagicMock(return_value={})
         fetcher._get_json = MagicMock(return_value=raw_tickers)
         uni = fetcher.fetch_top_liquid_universe(limit=105)
         self.assertEqual(len(uni), 105)
@@ -101,6 +103,36 @@ class TestCryptoScoringAndVetoes(unittest.TestCase):
         self.assertNotIn("BTCUP", bases)
         self.assertEqual(normalize_crypto_base("btc-usd"), "BTC")
         self.assertEqual(normalize_crypto_base("SOL/USDT"), "SOL")
+
+    def test_marketcap_tiered_universe_and_radar_movers(self) -> None:
+        raw_tickers = []
+        mcap_ranks = {}
+        perps = {}
+        for i in range(1, 55):
+            sym = "BTC" if i == 1 else ("ETH" if i == 2 else f"MC{i}")
+            raw_tickers.append(
+                {
+                    "symbol": f"{sym}USDT",
+                    "lastPrice": "10.0",
+                    "priceChangePercent": "2.0",
+                    "quoteVolume": str(100_000_000 - i * 500_000),
+                }
+            )
+            mcap_ranks[sym] = (i, float(100_000_000_000 // i))
+            perps[sym] = {"funding_pct": 0.01, "basis_pct": 0.01}
+        # Outside-universe sharp mover -> should land in radar_movers, not scored universe
+        raw_tickers.append(
+            {"symbol": "PUMPXUSDT", "lastPrice": "1.2", "priceChangePercent": "38.5", "quoteVolume": "45000000"}
+        )
+        fetcher = CryptoIntelligenceFetcher()
+        fetcher.fetch_marketcap_ranks = MagicMock(return_value=mcap_ranks)
+        fetcher.fetch_bulk_binance_funding = MagicMock(return_value=perps)
+        fetcher._get_json = MagicMock(return_value=raw_tickers)
+        uni = fetcher.fetch_top_liquid_universe(limit=100)
+        bases = [u.base for u in uni]
+        self.assertEqual(bases[0], "BTC")
+        self.assertNotIn("PUMPX", bases)
+        self.assertTrue(any(r["symbol"] == "PUMPX" for r in fetcher.radar_movers))
 
     def test_bull_crypto_buy_and_4quadrant_oi(self) -> None:
         self.assertIn("Yeni Long", _classify_oi_regime(5.0, 8.0)[0])

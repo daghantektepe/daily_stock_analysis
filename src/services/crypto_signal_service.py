@@ -155,6 +155,9 @@ class CryptoAssetAnalysis:
     held_pnl_pct: Optional[float] = None
     held_weight_pct: float = 0.0
     deep_derivatives: bool = False
+    tier: str = ""  # T1 (Top-15) | T2 (16-50, >=$25M) | T3 (51+, >=$10M)
+    mcap_rank: Optional[int] = None
+    median_vol_30d_usd: Optional[float] = None
 
 
 @dataclass
@@ -167,6 +170,7 @@ class CryptoScanReport:
     btc_sma5_exposure_pct: float
     macro: CryptoMacroSnapshot
     assets: List[CryptoAssetAnalysis] = field(default_factory=list)
+    radar_movers: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def _compute_technical_metrics(df: pd.DataFrame) -> Dict[str, Any]:
@@ -252,11 +256,15 @@ def _compute_technical_metrics(df: pd.DataFrame) -> Dict[str, Any]:
         if pd.notna(adx):
             out["adx_14"] = round(float(adx), 1)
 
-    # Volume Ratio (today vs 20d avg)
+    # Volume Ratio (today vs 20d avg) + 30d median USD volume
     if n >= 21:
         vol20 = float(vol.iloc[-21:-1].mean())
         if vol20 > 0:
             out["volume_ratio_20d"] = round(float(vol.iloc[-1]) / vol20, 2)
+    if "quote_volume" in df.columns:
+        qvol_s = pd.to_numeric(df["quote_volume"], errors="coerce").dropna()
+        if len(qvol_s) >= 7:
+            out["median_vol_30d_usd"] = round(float(qvol_s.tail(30).median()), 2)
 
     # Bollinger Squeeze (20d bandwidth in bottom 20% of 60d range)
     if n >= 40:
@@ -361,6 +369,8 @@ def score_crypto_asset(
         held_quantity=float(held_quantity or 0.0),
         held_avg_cost=held_avg_cost,
         held_weight_pct=float(held_weight_pct or 0.0),
+        mcap_rank=getattr(ticker, "mcap_rank", None),
+        median_vol_30d_usd=tech.get("median_vol_30d_usd"),
     )
 
     if res.change_30d_pct is not None and btc_ret_30d is not None:
@@ -806,9 +816,55 @@ class CryptoSignalService:
 
         btc_regime, btc_price, btc_exp, btc_ret_30d = self._determine_btc_regime(ohlcv_map.get("BTC"))
 
-        # Preliminary Stage-1 scoring across ALL 100+ coins (with bulk funding + Spot OHLCV + Macro)
-        prelim: List[CryptoAssetAnalysis] = []
+        # Tiered liquidity filter (institutional index standard):
+        #   T1: mcap_rank <= 15 (no volume floor)
+        #   T2: 16..50 (30d median quote volume >= $25M)
+        #   T3: 51+ (30d median quote volume >= $10M)
+        # Held positions and CORE_CRYPTO_MAJORS are always preserved.
+        has_mcap_ranks = any(getattr(t, "mcap_rank", None) is not None for t in universe)
+        filtered_universe: List[CryptoTickerSnapshot] = []
+        tier_by_base: Dict[str, str] = {}
+        target_cap = max(limit, 100)
         for t in universe:
+            is_protected = (t.base in held_map) or (t.base in CORE_CRYPTO_MAJORS)
+            if not has_mcap_ranks:
+                filtered_universe.append(t)
+                continue
+            rank = getattr(t, "mcap_rank", None)
+            df_t = ohlcv_map.get(t.base)
+            med_vol = None
+            if df_t is not None and not df_t.empty and "quote_volume" in df_t.columns:
+                qvs = pd.to_numeric(df_t["quote_volume"], errors="coerce").dropna()
+                if len(qvs) >= 7:
+                    med_vol = float(qvs.tail(30).median())
+            if med_vol is None:
+                med_vol = t.quote_volume_24h_usd
+
+            if rank is not None and rank <= 15:
+                tier_by_base[t.base] = "T1"
+                filtered_universe.append(t)
+            elif rank is not None and rank <= 50:
+                if is_protected or med_vol >= 25_000_000:
+                    tier_by_base[t.base] = "T2"
+                    filtered_universe.append(t)
+            else:
+                if is_protected or med_vol >= 10_000_000:
+                    tier_by_base[t.base] = "T3"
+                    filtered_universe.append(t)
+
+        # Keep up to target_cap (plus any held coins)
+        if len(filtered_universe) > target_cap:
+            kept = [t for t in filtered_universe[:target_cap]]
+            kept_set = {t.base for t in kept}
+            for t in filtered_universe[target_cap:]:
+                if t.base in held_map and t.base not in kept_set:
+                    kept.append(t)
+                    kept_set.add(t.base)
+            filtered_universe = kept
+
+        # Preliminary Stage-1 scoring across ALL filtered universe coins
+        prelim: List[CryptoAssetAnalysis] = []
+        for t in filtered_universe:
             bf = bulk_funding.get(t.base)
             light_deriv = (
                 CryptoDerivativesSnapshot(
@@ -835,6 +891,7 @@ class CryptoSignalService:
                 held_weight_pct=float(h_info.get("weight_pct") or 0.0),
                 account_position_count=max(held_count, 1),
             )
+            a.tier = tier_by_base.get(t.base, "")
             prelim.append(a)
 
         # Stage 2: Deep 3-Exchange Derivatives + Whale/Retail L/S + OI + Taker Flow on:
@@ -866,24 +923,25 @@ class CryptoSignalService:
             if a.symbol in deep_map:
                 t = ticker_by_base[a.symbol]
                 h_info = held_map.get(a.symbol) or {}
-                final_assets.append(
-                    score_crypto_asset(
-                        ticker=t,
-                        ohlcv_df=ohlcv_map.get(a.symbol),
-                        btc_ret_30d=btc_ret_30d,
-                        btc_regime=btc_regime,
-                        derivatives=deep_map[a.symbol],
-                        macro=macro,
-                        held_quantity=float(h_info.get("quantity") or 0.0),
-                        held_avg_cost=h_info.get("avg_cost"),
-                        held_weight_pct=float(h_info.get("weight_pct") or 0.0),
-                        account_position_count=max(held_count, 1),
-                    )
+                enriched = score_crypto_asset(
+                    ticker=t,
+                    ohlcv_df=ohlcv_map.get(a.symbol),
+                    btc_ret_30d=btc_ret_30d,
+                    btc_regime=btc_regime,
+                    derivatives=deep_map[a.symbol],
+                    macro=macro,
+                    held_quantity=float(h_info.get("quantity") or 0.0),
+                    held_avg_cost=h_info.get("avg_cost"),
+                    held_weight_pct=float(h_info.get("weight_pct") or 0.0),
+                    account_position_count=max(held_count, 1),
                 )
+                enriched.tier = a.tier
+                final_assets.append(enriched)
             else:
                 final_assets.append(a)
 
         final_assets.sort(key=lambda x: (-x.total_score, -x.quote_volume_24h_usd))
+        radar_movers = list(getattr(self.fetcher, "radar_movers", None) or [])
         report = CryptoScanReport(
             scanned_at=scanned_at,
             scan_date=scan_date,
@@ -893,6 +951,7 @@ class CryptoSignalService:
             btc_sma5_exposure_pct=btc_exp,
             macro=macro,
             assets=final_assets,
+            radar_movers=radar_movers,
         )
         if save_to_db and final_assets:
             self._save_scan_report(report)
@@ -940,6 +999,7 @@ class CryptoSignalService:
                 payload["macro"] = asdict(report.macro)
                 payload["btc_sma5_exposure_pct"] = report.btc_sma5_exposure_pct
                 payload["btc_price"] = report.btc_price
+                payload["radar_movers"] = report.radar_movers
                 rows.append(
                     (
                         report.scan_date,
@@ -1004,11 +1064,14 @@ class CryptoSignalService:
             macro_obj: Optional[CryptoMacroSnapshot] = None
             btc_exp = 0.0
             btc_px = None
+            radar_movers: List[Dict[str, Any]] = []
             btc_regime = str(rows[0]["btc_regime"] or "NEUTRAL")
             scanned_at = str(rows[0]["scanned_at"] or target_date)
 
             for row in rows:
                 payload = json.loads(row["payload_json"]) if row["payload_json"] else {}
+                if not radar_movers and isinstance(payload.get("radar_movers"), list):
+                    radar_movers = payload["radar_movers"]
                 if macro_obj is None and isinstance(payload.get("macro"), dict):
                     m = payload["macro"]
                     macro_obj = CryptoMacroSnapshot(
@@ -1056,6 +1119,9 @@ class CryptoSignalService:
                     held_pnl_pct=payload.get("held_pnl_pct"),
                     held_weight_pct=float(payload.get("held_weight_pct") or 0.0),
                     deep_derivatives=bool(payload.get("deep_derivatives")),
+                    tier=str(payload.get("tier") or ""),
+                    mcap_rank=payload.get("mcap_rank"),
+                    median_vol_30d_usd=payload.get("median_vol_30d_usd"),
                 )
                 assets.append(a)
 
@@ -1068,6 +1134,7 @@ class CryptoSignalService:
                 btc_sma5_exposure_pct=btc_exp,
                 macro=macro_obj or CryptoMacroSnapshot(fetched_at=scanned_at),
                 assets=assets,
+                radar_movers=radar_movers,
             )
         finally:
             conn.close()
@@ -1128,25 +1195,33 @@ class CryptoSignalService:
                 f"• {a.symbol}: {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} ({_fmt_pct(a.change_24h_pct)}) | 5SMA:%{a.sma5_exposure_pct:.0f}{fr}"
             )
 
-        # Top 8 highest-scoring across entire 100+ universe
-        lines.append(f"\n🏆 Top-100 En Güçlü 8 Coin:")
+        # Top 8 highest-scoring across entire tiered universe
+        lines.append(f"\n🏆 Evrende En Güçlü 8 Coin:")
         for idx, a in enumerate(report.assets[:8], 1):
             tags = f" {' '.join(a.anomaly_tags[:2])}" if a.anomaly_tags else ""
             rs = f" RS30g:{_fmt_pct(a.rs_vs_btc_30d)}" if a.rs_vs_btc_30d is not None else ""
+            tier_tag = f"[{a.tier}] " if a.tier else ""
             lines.append(
-                f"{idx}. {a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)}){rs}{tags}"
+                f"{idx}. {tier_tag}{a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)}){rs}{tags}"
             )
 
-        # Notable Movers / Anomalies (interesting pumps & dumps across 100+ coins!)
+        # Notable Movers / Anomalies inside scored universe
         movers_up = sorted(report.assets, key=lambda x: x.change_24h_pct, reverse=True)[:4]
         movers_dn = sorted(report.assets, key=lambda x: x.change_24h_pct)[:4]
-        lines.append("\n⚡ Sıra Dışı Hareketler (24s — Top-100):")
+        lines.append("\n⚡ Sıra Dışı Hareketler (24s — Evren İçi):")
         up_txt = ", ".join(f"{a.symbol} {_fmt_pct(a.change_24h_pct)} ({a.total_score}p)" for a in movers_up)
         dn_txt = ", ".join(f"{a.symbol} {_fmt_pct(a.change_24h_pct)} ({a.total_score}p)" for a in movers_dn)
         lines.append(f"• Yükselenler: {up_txt}")
         lines.append(f"• Düşenler: {dn_txt}")
 
-        lines.append("\n💡 Detay: /kripto BTC | Sinyaller: /kripto sinyaller | Canlı 100-Coin Tarama: /kripto tara")
+        if report.radar_movers:
+            rad_txt = ", ".join(
+                f"{m['symbol']} {_fmt_pct(m.get('change_24h_pct'))} ({_fmt_usd_compact(m.get('quote_volume_24h_usd'))})"
+                for m in report.radar_movers[:5]
+            )
+            lines.append(f"\n📡 Evren Dışı Hareket Radarı (Puanlanmaz): {rad_txt}")
+
+        lines.append("\n💡 Detay: /kripto BTC | Sinyaller: /kripto sinyaller | Canlı Tarama: /kripto tara")
         return "\n".join(lines)
 
     def format_signals_report(self, report: CryptoScanReport) -> str:

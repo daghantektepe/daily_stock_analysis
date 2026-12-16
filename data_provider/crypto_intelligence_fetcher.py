@@ -150,6 +150,8 @@ class CryptoTickerSnapshot:
     quote_volume_24h_usd: float
     high_24h: Optional[float] = None
     low_24h: Optional[float] = None
+    mcap_rank: Optional[int] = None  # rank among non-stable, non-wrapped coins (CoinGecko)
+    mcap_usd: Optional[float] = None
 
 
 @dataclass
@@ -209,6 +211,9 @@ class CryptoIntelligenceFetcher:
         self.universe_ttl_seconds = universe_ttl_seconds
         self.klines_ttl_seconds = klines_ttl_seconds
 
+        self.mcap_ttl_seconds = 6 * 3600
+        self._mcap_cache: Optional[Tuple[float, Dict[str, Tuple[int, float]]]] = None
+        self.radar_movers: List[Dict[str, Any]] = []
         self._macro_cache: Optional[Tuple[float, CryptoMacroSnapshot]] = None
         self._universe_cache: Optional[Tuple[float, List[CryptoTickerSnapshot]]] = None
         self._bulk_funding_cache: Optional[Tuple[float, Dict[str, Dict[str, Optional[float]]]]] = None
@@ -218,6 +223,44 @@ class CryptoIntelligenceFetcher:
         resp = self.session.get(url, params=params, timeout=timeout or self.timeout)
         resp.raise_for_status()
         return resp.json()
+
+    # ------------------------------------------------------------------
+    # 0. Market-cap ranks (CoinGecko, 1 call, cached 6h) -> stable universe
+    # ------------------------------------------------------------------
+    def fetch_marketcap_ranks(self, *, force_refresh: bool = False) -> Dict[str, Tuple[int, float]]:
+        """Return {BASE: (rank, market_cap_usd)} ranked by market cap, skipping stable/wrapped coins."""
+        now = time.time()
+        if (
+            not force_refresh
+            and self._mcap_cache is not None
+            and (now - self._mcap_cache[0]) < self.mcap_ttl_seconds
+        ):
+            return self._mcap_cache[1]
+        out: Dict[str, Tuple[int, float]] = {}
+        try:
+            data = self._get_json(
+                "https://api.coingecko.com/api/v3/coins/markets",
+                params={"vs_currency": "usd", "order": "market_cap_desc", "per_page": 250, "page": 1},
+                timeout=15.0,
+            )
+            if isinstance(data, list):
+                rank = 0
+                for item in data:
+                    if not isinstance(item, dict):
+                        continue
+                    base = str(item.get("symbol") or "").upper()
+                    mcap = _safe_float(item.get("market_cap"))
+                    if not base or not mcap or base in _EXCLUDED_BASE_ASSETS or base in out:
+                        continue
+                    rank += 1
+                    out[base] = (rank, mcap)
+        except Exception as exc:
+            logger.warning("[CryptoFetcher] CoinGecko market-cap ranks failed: %s", exc)
+        if out:
+            self._mcap_cache = (now, out)
+        elif self._mcap_cache is not None:
+            return self._mcap_cache[1]
+        return out
 
     # ------------------------------------------------------------------
     # 1. Top-N Liquid USDT Universe (1 single API call -> 100+ coins!)
@@ -236,7 +279,7 @@ class CryptoIntelligenceFetcher:
             and (now - self._universe_cache[0]) < self.universe_ttl_seconds
             and len(self._universe_cache[1]) >= limit
         ):
-            return self._universe_cache[1][:limit]
+            return self._universe_cache[1]
 
         raw_list: Optional[List[Dict[str, Any]]] = None
         for base_url in (BINANCE_SPOT_MIRROR, BINANCE_SPOT_MAIN):
@@ -280,17 +323,57 @@ class CryptoIntelligenceFetcher:
                 low_24h=_safe_float(item.get("lowPrice")),
             )
 
-        ranked = sorted(snapshots.values(), key=lambda x: x.quote_volume_24h_usd, reverse=True)
-        # Ensure all core majors that exist on Binance are always present
-        selected = list(ranked[: max(limit, 100)])
+        ranks = self.fetch_marketcap_ranks(force_refresh=force_refresh)
+        perp_set: set = set()
+        try:
+            perp_set = {b for b in self.fetch_bulk_binance_funding().keys() if b}
+        except Exception:
+            perp_set = set()
+
+        selected: List[CryptoTickerSnapshot] = []
+        for s in snapshots.values():
+            info = ranks.get(s.base)
+            if info:
+                s.mcap_rank, s.mcap_usd = info
+        eligible = [
+            s
+            for s in snapshots.values()
+            if s.mcap_rank is not None and (not perp_set or s.base in perp_set)
+        ]
+        if len(eligible) >= 30:
+            # Stable universe: market-cap order, must have a USDT perpetual (derivatives/whale data)
+            pool_cap = max(limit, 100) + 40
+            ranked = sorted(eligible, key=lambda x: x.mcap_rank or 10_000)
+            selected = list(ranked[:pool_cap])
+        else:
+            # Fallback when CoinGecko is unavailable: 24h quote-volume ranking
+            ranked = sorted(snapshots.values(), key=lambda x: x.quote_volume_24h_usd, reverse=True)
+            selected = list(ranked[: max(limit, 100)])
         selected_bases = {s.base for s in selected}
         for core in CORE_CRYPTO_MAJORS:
             if core not in selected_bases and core in snapshots:
                 selected.append(snapshots[core])
                 selected_bases.add(core)
 
+        # Radar: sharp movers OUTSIDE the scored universe (listed as unscored alerts)
+        radar = [
+            s
+            for s in snapshots.values()
+            if s.base not in selected_bases and s.quote_volume_24h_usd >= 20_000_000 and abs(s.change_24h_pct) >= 12.0
+        ]
+        radar.sort(key=lambda x: abs(x.change_24h_pct), reverse=True)
+        self.radar_movers = [
+            {
+                "symbol": s.base,
+                "price": s.price,
+                "change_24h_pct": s.change_24h_pct,
+                "quote_volume_24h_usd": s.quote_volume_24h_usd,
+            }
+            for s in radar[:8]
+        ]
+
         self._universe_cache = (now, selected)
-        return selected[: max(limit, len(CORE_CRYPTO_MAJORS))]
+        return selected
 
     def fetch_single_ticker(self, raw_symbol: str) -> Optional[CryptoTickerSnapshot]:
         pair = to_binance_usdt_pair(raw_symbol)
