@@ -816,10 +816,10 @@ class CryptoSignalService:
 
         btc_regime, btc_price, btc_exp, btc_ret_30d = self._determine_btc_regime(ohlcv_map.get("BTC"))
 
-        # Tiered liquidity filter (institutional index standard):
+        # Tiered liquidity filter (institutional index standard, calibrated for Binance-spot share):
         #   T1: mcap_rank <= 15 (no volume floor)
-        #   T2: 16..50 (30d median quote volume >= $25M)
-        #   T3: 51+ (30d median quote volume >= $10M)
+        #   T2: 16..50 (30d median Binance spot volume >= $3M)
+        #   T3: 51+ (30d median Binance spot volume >= $1M)
         # Held positions and CORE_CRYPTO_MAJORS are always preserved.
         has_mcap_ranks = any(getattr(t, "mcap_rank", None) is not None for t in universe)
         filtered_universe: List[CryptoTickerSnapshot] = []
@@ -844,11 +844,11 @@ class CryptoSignalService:
                 tier_by_base[t.base] = "T1"
                 filtered_universe.append(t)
             elif rank is not None and rank <= 50:
-                if is_protected or med_vol >= 25_000_000:
+                if is_protected or med_vol >= 3_000_000:
                     tier_by_base[t.base] = "T2"
                     filtered_universe.append(t)
             else:
-                if is_protected or med_vol >= 10_000_000:
+                if is_protected or med_vol >= 1_000_000:
                     tier_by_base[t.base] = "T3"
                     filtered_universe.append(t)
 

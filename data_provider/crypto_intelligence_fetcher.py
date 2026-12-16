@@ -269,7 +269,7 @@ class CryptoIntelligenceFetcher:
         self,
         *,
         limit: int = 100,
-        min_quote_volume_usd: float = 1_000_000.0,
+        min_quote_volume_usd: float = 500_000.0,
         force_refresh: bool = False,
     ) -> List[CryptoTickerSnapshot]:
         now = time.time()
