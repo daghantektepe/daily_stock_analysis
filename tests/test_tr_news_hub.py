@@ -158,12 +158,21 @@ def test_source_tiers_and_outlet_identity() -> None:
     assert source_tier("Bloomberght") == TIER_FINANCIAL
     assert source_tier("Paratic Haber") == TIER_FINANCIAL
     assert source_tier("Investing.com Türkiye") == TIER_FINANCIAL
-    assert source_tier("Yeni Şafak") == TIER_MAINSTREAM
-    assert source_tier("AKŞAM") == TIER_MAINSTREAM
+    assert source_tier("BBC Türkçe") == TIER_FINANCIAL
+    assert source_tier("DW Türkçe") == TIER_FINANCIAL
+    assert source_tier("CNBC-e") == TIER_FINANCIAL
+    assert source_tier("Medyascope") == TIER_FINANCIAL
+    assert source_tier("Diken") == TIER_FINANCIAL
+    # Partisan/speculative outlets intentionally downgraded to TIER_MINOR
+    assert source_tier("Yeni Şafak") == TIER_MINOR
+    assert source_tier("Yeni Akit") == TIER_MINOR
+    assert source_tier("Türkiye Gazetesi") == TIER_MINOR
+    assert source_tier("Sabah") == TIER_MINOR
+    assert source_tier("AKŞAM") == TIER_MINOR
+    assert source_tier("Haber 7") == TIER_MINOR
     assert source_tier("Rota Borsa") == TIER_MINOR
     assert source_tier("DHA | Demirören Haber Ajansı") == TIER_MAINSTREAM
-    assert source_tier("Haber 7") == TIER_MAINSTREAM
-    # Prefix matches respect word boundaries ("Star" is mainstream, "Starbucks" is not).
+    assert source_tier("Sözcü") == TIER_MAINSTREAM
     assert source_tier("Starbucks Haberleri") == TIER_MINOR
 
     assert outlet_key("Paratic Haber") == outlet_key("Paratic")
@@ -267,17 +276,52 @@ def test_verification_levels() -> None:
         return stories[0].verification
 
     assert level(_item("Rota Borsa özel: ABCDE yeni fabrika kuruyor", "Rota Borsa")) == LEVEL_WEAK
-    assert level(_item("ABCDE yeni fabrika kuruyor", "Sabah")) == LEVEL_REPORTED
+    assert level(_item("ABCDE yeni fabrika kuruyor", "Sabah")) == LEVEL_WEAK
+    assert level(_item("ABCDE yeni fabrika kuruyor", "Habertürk")) == LEVEL_REPORTED
     assert level(_item("KAP'a bildirildi: ASELSAN'dan 1,1 milyar dolarlık sözleşme", "Ekonomist")) == LEVEL_OFFICIAL
     assert level(_item("KAP’a bildirildi: Tüpraş’tan temettü kararı", "Dünya")) == LEVEL_OFFICIAL
     assert level(_item("Türk Hava Yolları'nın Air Europa'yı satın alacağı iddia edildi", "Bloomberght")) == LEVEL_RUMOR
     # "iddialı" (ambitious) is not rumor wording.
     assert level(_item("THY'den iddialı 2027 hedefi", "Bloomberght")) == LEVEL_REPORTED
     assert level(
-        _item("ABCDE yeni fabrika kuruyor", "Sabah", 3),
-        _item("ABCDE yeni fabrika kuruyor", "Takvim", 2),
+        _item("ABCDE yeni fabrika kuruyor", "Sözcü", 3),
+        _item("ABCDE yeni fabrika kuruyor", "Cumhuriyet", 2),
         _item("ABCDE yeni fabrika kuruyor", "Habertürk", 1),
     ) == LEVEL_CONFIRMED
+
+
+def test_shock_watch_feeds_isolated_for_political_shocks_only() -> None:
+    shock_rss = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Sabah</title>
+<item><title>THYAO hisselerinde dev yükseliş müjdesi</title>
+  <link>https://sabah.example/fluff</link><pubDate>Wed, 04 Nov 2026 16:30:00 +0000</pubDate></item>
+<item><title>Borsa şirketine kayyum ve savcılık soruşturması operasyonu başlatıldı</title>
+  <link>https://sabah.example/kayyum</link><pubDate>Wed, 04 Nov 2026 17:15:00 +0000</pubDate></item>
+</channel></rss>""".encode("utf-8")
+    feeds = (
+        *FEEDS[:2],
+        FeedSpec("sabah_gundem", "Sabah", "https://feeds.example/sabah_gundem", role="shock_watch"),
+    )
+    get = _FakeGet({
+        "https://news.google.com/rss/search": GOOGLE_RSS,
+        "https://feeds.example/paratic": PARATIC_RSS,
+        "https://feeds.example/bloomberght": BLOOMBERG_ATOM,
+        "https://feeds.example/sabah_gundem": shock_rss,
+    })
+    digest = TrNewsHub(feeds=feeds, session_get=get, max_workers=3).digest("THYAO.IS", "Türk Hava Yolları", days=3, now=NOW)
+    all_normal = " ".join(
+        item.title for story in (*digest.stories, *digest.macro_stories) for item in story.items
+    )
+    # Ordinary hype/speculation from shock_watch NEVER enters normal stock/macro stories
+    assert "yükseliş müjdesi" not in all_normal
+    assert "kayyum" not in all_normal
+    # Political/judicial shock IS surfaced in the isolated radar list
+    assert len(digest.political_shock_stories) == 1
+    assert "kayyum" in digest.political_shock_stories[0].lead.title.lower()
+    assert "political_shock" in digest.political_shock_stories[0].tags
+    rendered = format_tr_news_context(digest)
+    assert "Political / regulatory shock early-warning radar" in rendered
+    assert "NEVER use as buy catalyst" in rendered
 
 
 def test_event_tags_from_free_text() -> None:
