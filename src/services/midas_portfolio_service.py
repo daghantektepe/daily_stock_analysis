@@ -355,6 +355,20 @@ def extract_pdf_text(pdf_bytes: bytes) -> str:
     return "\n".join(parts)
 
 
+_MIDAS_VISION_SYSTEM_PROMPT = (
+    "You are a precision financial screenshot OCR parser for Turkish Midas "
+    "(Midas Mobil, Midas Atlas, Midas Kripto) and crypto exchange (Binance, OKX, Bybit) "
+    "portfolio tables. Always extract EVERY visible stock, ETF, or cryptocurrency holding row "
+    "accurately without inventing values. Output ONLY a valid JSON array of objects using the "
+    'exact schema [{"symbol":"THYAO","market":"BIST","currency":"TRY","quantity":50,"avg_cost":295.50}]. '
+    "Rules: (1) No markdown code fences or prose commentary; (2) Use 'BIST'/'TRY' for Turkish equities (TL/TRY), "
+    "'ABD'/'USD' for US equities ($), and 'CRYPTO'/'USD' for cryptocurrencies (BTC, ETH, SOL, etc.); "
+    "(3) Parse Turkish formatted numbers carefully (e.g. '1.250,50' -> 1250.50); "
+    "(4) If avg_cost is missing, use current unit price or total_value/quantity; "
+    "(5) Ignore cash/fiat balances, stablecoin cash lines, summaries, and table headers."
+)
+
+
 def parse_midas_screenshot_bytes(
     image_bytes: bytes,
     *,
@@ -362,64 +376,94 @@ def parse_midas_screenshot_bytes(
     model: Optional[str] = None,
     api_key: Optional[str] = None,
 ) -> List[ParsedPositionSnapshot]:
-    """Extract held positions from a Midas/crypto portfolio screenshot via Vision LLM (OpenRouter -> Gemini fallback)."""
+    """Extract held positions from a Midas/crypto portfolio screenshot via LiteLLM Vision (DeepSeek Flash primary)."""
     import os
     import litellm
+    from src.agent.llm_adapter import get_thinking_extra_body
 
     cfg = get_config()
     candidates: List[Tuple[str, str]] = []
     if model and api_key:
         candidates.append((model, api_key))
     else:
+        ds_keys = getattr(cfg, "deepseek_api_keys", None) or []
+        ds_key = (
+            (api_key if (model or "").startswith("deepseek/") else None)
+            or (ds_keys[0] if ds_keys else os.getenv("DEEPSEEK_API_KEY", "").strip())
+        )
         or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
-        or_vision_override = os.getenv("VISION_MODEL", "").strip()
+        vision_override = (os.getenv("VISION_MODEL", "") or getattr(cfg, "vision_model", "") or "").strip()
+
+        if vision_override:
+            if vision_override.startswith("deepseek/") and ds_key:
+                candidates.append((vision_override, ds_key))
+            elif vision_override.startswith("openrouter/") and or_key:
+                candidates.append((vision_override, or_key))
+
+        if ds_key:
+            ds_model = model if (model and model.startswith("deepseek/")) else "deepseek/deepseek-flash"
+            if all(m != ds_model for m, _ in candidates):
+                candidates.append((ds_model, ds_key))
+
         if or_key:
-            if or_vision_override and or_vision_override.startswith("openrouter/"):
-                candidates.append((or_vision_override, or_key))
-            candidates.append(("openrouter/qwen/qwen2.5-vl-72b-instruct:free", or_key))
-            candidates.append(("openrouter/meta-llama/llama-3.2-11b-vision-instruct:free", or_key))
+            for fb_or in (
+                "openrouter/qwen/qwen2.5-vl-72b-instruct:free",
+                "openrouter/meta-llama/llama-3.2-11b-vision-instruct:free",
+            ):
+                if all(m != fb_or for m, _ in candidates):
+                    candidates.append((fb_or, or_key))
+
         gkeys = getattr(cfg, "gemini_api_keys", None) or []
-        g_key = api_key or (gkeys[0] if gkeys else getattr(cfg, "gemini_api_key", None))
+        g_key = (api_key if (model or "").startswith("gemini/") else None) or (
+            gkeys[0] if gkeys else getattr(cfg, "gemini_api_key", None)
+        )
         if g_key:
             g_model = model if (model and model.startswith("gemini/")) else "gemini/gemini-3.5-flash"
-            candidates.append((g_model, g_key))
+            if all(m != g_model for m, _ in candidates):
+                candidates.append((g_model, g_key))
 
     if not candidates:
         raise RuntimeError(
-            "Ekran görüntüsü okumak için OPENROUTER_API_KEY veya GEMINI_API_KEY yapılandırılmalıdır."
+            "Ekran görüntüsü okumak için DEEPSEEK_API_KEY, OPENROUTER_API_KEY veya GEMINI_API_KEY yapılandırılmalıdır."
         )
 
     b64 = base64.b64encode(image_bytes).decode("ascii")
-    prompt = (
-        "You are reading a Turkish Midas (Midas Mobil, Midas Atlas, Midas Kripto) or crypto exchange (Binance/OKX/Bybit) portfolio screenshot. "
-        "Extract EVERY stock, ETF, or cryptocurrency holding visible in the table. "
-        "Return ONLY valid JSON (no markdown fences, no commentary) as an array of objects: "
-        '[{"symbol":"THYAO","market":"BIST","currency":"TRY","quantity":50,"avg_cost":295.50}]. '
-        "Rules: "
-        "1) Use 'BIST' and 'TRY' for Turkish stocks (TL/₺ prices); use 'ABD' and 'USD' for US stocks ($ prices); use 'CRYPTO' and 'USD' for cryptocurrencies (BTC, ETH, SOL, etc.). "
-        "2) Parse Turkish numbers carefully (e.g. '1.250,50' -> 1250.50). "
-        "3) If avg_cost is not shown, use current unit price or total_value/quantity. "
-        "4) Only include real equity/ETF/crypto rows with quantity > 0; ignore fiat cash, USDT/USDC cash balances, totals, headers."
-    )
+    user_prompt = "Extract all equity, ETF, and crypto portfolio rows from this screenshot."
     resp = None
     last_err: Optional[Exception] = None
     for cand_model, cand_key in candidates:
         try:
-            resp = litellm.completion(
-                model=cand_model,
-                api_key=cand_key,
-                messages=[
+            short_name = cand_model.split("/", 1)[-1] if "/" in cand_model else cand_model
+            extra = get_thinking_extra_body(short_name)
+            kwargs: Dict[str, Any] = {
+                "model": cand_model,
+                "api_key": cand_key,
+                "messages": [
+                    {"role": "system", "content": _MIDAS_VISION_SYSTEM_PROMPT},
                     {
                         "role": "user",
                         "content": [
-                            {"type": "text", "text": prompt},
+                            {"type": "text", "text": user_prompt},
                             {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64}"}},
                         ],
-                    }
+                    },
                 ],
-                max_tokens=1500,
-                timeout=35,
-            )
+                "max_tokens": 1500,
+                "timeout": 35,
+            }
+            if extra:
+                kwargs["extra_body"] = extra
+            resp = litellm.completion(**kwargs)
+            usage = getattr(resp, "usage", None)
+            if usage is not None:
+                logger.info(
+                    "[MidasVision Usage] model=%s prompt_tokens=%s cache_hit=%s cache_miss=%s completion_tokens=%s",
+                    cand_model,
+                    getattr(usage, "prompt_tokens", None),
+                    getattr(usage, "prompt_cache_hit_tokens", None),
+                    getattr(usage, "prompt_cache_miss_tokens", None),
+                    getattr(usage, "completion_tokens", None),
+                )
             break
         except Exception as exc:
             last_err = exc

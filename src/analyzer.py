@@ -2389,10 +2389,21 @@ class GeminiAnalyzer:
         )
 
     def _get_analysis_system_prompt(self, report_language: str, stock_code: str = "") -> str:
-        """Build the analyzer system prompt with output-language guidance."""
+        """Build a byte-identical static system prompt per language for DeepSeek Context Caching.
+
+        Dynamic fields (stock_code, date/time, exchange-specific rules) are placed in the
+        user prompt so every stock analyzed in a batch shares the exact same system prefix.
+        """
         lang = normalize_report_language(report_language)
-        market_role = get_market_role(stock_code, lang)
-        market_guidelines = get_market_guidelines(stock_code, lang)
+        if lang in ("en", "tr", "ko"):
+            market_role = "multi-market equities (US, Borsa Istanbul, Europe, HK, China)"
+            market_guidelines = (
+                "- Strictly follow the market-specific trading rules and shared daily market context "
+                "provided at the top of the user message."
+            )
+        else:
+            market_role = "多市场股票（A股/港股/美股/土耳其股/欧股等）"
+            market_guidelines = "- 请严格遵循用户消息顶部提供的市场专属交易规则与当日共同市场上下文。"
         skill_instructions, default_skill_policy, use_legacy_default_prompt = self._get_skill_prompt_sections()
         if use_legacy_default_prompt:
             base_prompt = self.LEGACY_DEFAULT_SYSTEM_PROMPT.replace(
@@ -3190,6 +3201,65 @@ class GeminiAnalyzer:
                 ) from fallback_exc
         raise primary_error  # pragma: no cover - empty chains are rejected by the caller
 
+    @staticmethod
+    def _log_litellm_cache_usage(model_name: str, usage: Dict[str, Any], raw_usage: Any = None) -> None:
+        """Log DeepSeek/LiteLLM token usage including prompt_cache_hit_tokens & miss tokens."""
+        raw: Dict[str, Any] = {}
+        if isinstance(raw_usage, dict):
+            raw = raw_usage
+        elif raw_usage is not None:
+            for attr in ("model_dump", "dict"):
+                fn = getattr(raw_usage, attr, None)
+                if callable(fn):
+                    try:
+                        d = fn()
+                        if isinstance(d, dict):
+                            raw = d
+                            break
+                    except Exception:
+                        pass
+            if not raw and hasattr(raw_usage, "__dict__"):
+                raw = dict(vars(raw_usage))
+
+        if not raw and isinstance(usage, dict):
+            pjson = usage.get("provider_usage_json")
+            if isinstance(pjson, str) and pjson.strip():
+                try:
+                    raw = json.loads(pjson)
+                except Exception:
+                    raw = {}
+            elif isinstance(pjson, dict):
+                raw = pjson
+
+        prompt_tokens = raw.get("prompt_tokens", usage.get("prompt_tokens", 0))
+        completion_tokens = raw.get("completion_tokens", usage.get("completion_tokens", 0))
+        p_details = raw.get("prompt_tokens_details") if isinstance(raw.get("prompt_tokens_details"), dict) else {}
+        c_details = raw.get("completion_tokens_details") if isinstance(raw.get("completion_tokens_details"), dict) else {}
+
+        cache_hit = raw.get("prompt_cache_hit_tokens")
+        if cache_hit is None:
+            cache_hit = p_details.get("cached_tokens")
+        if cache_hit is None:
+            cache_hit = usage.get("normalized_cache_read_tokens", 0)
+
+        cache_miss = raw.get("prompt_cache_miss_tokens")
+        if cache_miss is None:
+            cache_miss = usage.get("normalized_cache_miss_tokens")
+        if cache_miss is None and isinstance(prompt_tokens, (int, float)) and isinstance(cache_hit, (int, float)):
+            cache_miss = max(0, int(prompt_tokens) - int(cache_hit))
+
+        reasoning_tokens = c_details.get("reasoning_tokens", 0)
+        logger.info(
+            "[LiteLLM Usage] model=%s prompt_tokens=%s prompt_cache_hit_tokens=%s "
+            "prompt_cache_miss_tokens=%s completion_tokens=%s reasoning_tokens=%s",
+            model_name,
+            prompt_tokens,
+            cache_hit,
+            cache_miss,
+            completion_tokens,
+            reasoning_tokens,
+        )
+
     def _call_litellm_impl(
         self,
         prompt: str,
@@ -3225,7 +3295,7 @@ class GeminiAnalyzer:
         max_tokens = (
             generation_config.get('max_output_tokens')
             or generation_config.get('max_tokens')
-            or 8192
+            or 3072
         )
         requested_temperature = generation_config.get('temperature', 0.7)
         requested_timeout = generation_config.get("timeout")
@@ -3377,6 +3447,7 @@ class GeminiAnalyzer:
                     last_model = model
                     _stream_usage = _attach_usage_audit(_stream_usage, call_kwargs["messages"])
                     last_usage = _stream_usage
+                    self._log_litellm_cache_usage(model, _stream_usage)
                     if response_validator is not None:
                         response_validator(_stream_text)
                     return _stream_text, model, _stream_usage
@@ -3397,9 +3468,10 @@ class GeminiAnalyzer:
 
                 content = self._extract_completion_text(response)
                 if content:
+                    raw_usage_payload = extract_usage_payload(response)
                     usage_messages = None if audit_context is not None else call_kwargs["messages"]
                     usage = self._normalize_usage(
-                        extract_usage_payload(response),
+                        raw_usage_payload,
                         model=usage_model or model,
                         provider=usage_provider,
                         messages=usage_messages,
@@ -3409,6 +3481,7 @@ class GeminiAnalyzer:
                     last_response_text = content
                     last_model = model
                     last_usage = usage
+                    self._log_litellm_cache_usage(model, usage, raw_usage_payload)
                     if response_validator is not None:
                         response_validator(content)
                     return (content, model, usage)
@@ -3663,10 +3736,10 @@ class GeminiAnalyzer:
             if backend_id not in LOCAL_CLI_GENERATION_BACKEND_IDS:
                 logger.debug(f"=== 完整 Prompt ({len(prompt)}字符) ===\n{prompt}\n=== End Prompt ===")
 
-            # 设置生成配置
+            # 设置生成配置 (capped at 4096 to keep output token costs predictable)
             generation_config = {
                 "temperature": config.llm_temperature,
-                "max_output_tokens": 8192,
+                "max_output_tokens": 4096,
             }
 
             logger.info(f"[LLM调用] 开始调用 {model_name}...")
@@ -3860,28 +3933,21 @@ class GeminiAnalyzer:
         )
         quote_rows_text = "\n".join(quote_rows)
         
-        # ========== 构建决策仪表盘格式的输入 ==========
-        prompt = f"""# 决策仪表盘分析请求
-
-## 📊 股票基础信息
-| 项目 | 数据 |
-|------|------|
-| 股票代码 | **{code}** |
-| 股票名称 | **{stock_name}** |
-| 分析日期 | {context.get('date', unknown_text)} |
-
----
-"""
-        prompt += format_market_phase_prompt_section(
-            context.get("market_phase_context"),
-            report_language=report_language,
-        )
+        # ========== 构建决策仪表盘格式的输入（共同前缀置顶，个股数据置底以最大化 KV Cache 命中） ==========
+        analysis_date_str = context.get('date', unknown_text)
+        market_role = get_market_role(code, report_language)
+        market_guidelines = get_market_guidelines(code, report_language)
+        prompt = f"# 决策仪表盘分析请求\n\n## 🌐 当日共同市场上下文与交易规则\n- 分析日期：{analysis_date_str}\n- 目标市场角色：{market_role}\n{market_guidelines}\n"
         daily_market_context_section = format_daily_market_context_prompt_section(
             context.get("daily_market_context"),
             report_language=report_language,
         )
         if daily_market_context_section:
             prompt += daily_market_context_section
+        prompt += format_market_phase_prompt_section(
+            context.get("market_phase_context"),
+            report_language=report_language,
+        )
         market_structure_section = format_market_structure_prompt_section(
             context.get("market_structure_context"),
             report_language=report_language,
@@ -3890,6 +3956,18 @@ class GeminiAnalyzer:
             prompt += market_structure_section
         if isinstance(analysis_context_pack_summary, str) and analysis_context_pack_summary:
             prompt += analysis_context_pack_summary
+
+        prompt += f"""
+
+## 📊 股票基础信息
+| 项目 | 数据 |
+|------|------|
+| 股票代码 | **{code}** |
+| 股票名称 | **{stock_name}** |
+| 分析日期 | {analysis_date_str} |
+
+---
+"""
         prompt += f"""
 
 ## 📈 技术面数据

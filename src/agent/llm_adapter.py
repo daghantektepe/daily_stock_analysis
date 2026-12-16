@@ -128,10 +128,11 @@ class LLMResponse:
 # Models that auto-return reasoning_content; do NOT send extra_body (may cause 400).
 _AUTO_THINKING_MODELS: List[str] = ["deepseek-reasoner", "deepseek-r1", "qwq"]
 
-# Models that need explicit opt-in via extra_body; payload decoupled from model name.
+# Models that need explicit opt-in or env-controlled thinking toggle via extra_body.
 _OPT_IN_THINKING_MODELS: Dict[str, dict] = {
     "deepseek-chat": {"thinking": {"type": "enabled"}},
 }
+_DEEPSEEK_TOGGLEABLE_MODELS: List[str] = ["deepseek-flash", "deepseek-chat"]
 
 # Custom model pricing for models not in LiteLLM's built-in price list.
 # Official MiniMax pricing: https://platform.minimax.io/docs/guides/pricing-paygo
@@ -311,19 +312,25 @@ def _get_opt_in_payload(model: str, opt_in: Dict[str, dict]) -> Optional[dict]:
     return None
 
 
+def is_deepseek_thinking_enabled() -> bool:
+    """Return True only when DEEPSEEK_THINKING_ENABLED is explicitly enabled (default False)."""
+    raw = os.getenv("DEEPSEEK_THINKING_ENABLED", "false").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 def get_thinking_extra_body(model: str) -> Optional[dict]:
     """Return extra_body for thinking mode, or None.
 
     - Auto-thinking models (_AUTO_THINKING_MODELS: deepseek-reasoner, deepseek-r1, qwq):
-      These models automatically return reasoning_content in API responses; sending
-      extra_body would cause 400 because the API already enables thinking by default.
       Return None to avoid duplicate activation.
-    - Opt-in models (_OPT_IN_THINKING_MODELS: deepseek-chat): Return the activation
-      payload to explicitly enable thinking mode.
-    - All other models: Return None (no thinking mode).
+    - Toggleable DeepSeek models (deepseek-flash, deepseek-chat):
+      Respect DEEPSEEK_THINKING_ENABLED (default False -> disabled to save reasoning tokens).
+    - All other models: Return None unless in _OPT_IN_THINKING_MODELS.
     """
     if _model_matches(model, _AUTO_THINKING_MODELS):
         return None
+    if _model_matches(model, _DEEPSEEK_TOGGLEABLE_MODELS):
+        return {"thinking": {"type": "enabled"}} if is_deepseek_thinking_enabled() else {"thinking": {"type": "disabled"}}
     return _get_opt_in_payload(model, _OPT_IN_THINKING_MODELS)
 
 
