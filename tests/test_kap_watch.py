@@ -200,3 +200,46 @@ def test_confirmed_multi_source_news_and_rumor_alerts(tmp_path) -> None:
     assert len(recent) == 2
     assert {item["kind"] for item in recent} == {"news", "rumor"}
 
+
+def test_is_alertable_news_story_enforces_tier1_and_material_tags() -> None:
+    from types import SimpleNamespace
+    from data_provider.tr_news_hub import TIER_FINANCIAL, TIER_MAINSTREAM, TIER_MINOR
+    from src.services.kap_watch_service import is_alertable_news_story
+
+    # Even 4 outlets without a material tag or tier<=1 must NOT pass CONFIRMED bypass
+    untagged_four_minor = SimpleNamespace(
+        sources=["Gaziantep Time", "Sabır Gazetesi", "Kayseri Haber", "Sözcü"],
+        verification="CONFIRMED",
+        tags=[],
+        best_tier=TIER_MAINSTREAM,
+    )
+    assert is_alertable_news_story(untagged_four_minor) is False
+
+    # Tier-2 mainstream only even with target_price tag should NOT alert unless financial tier-1 or OFFICIAL
+    tier2_only = SimpleNamespace(
+        sources=["Hürriyet", "Milliyet"],
+        verification="CONFIRMED",
+        tags=["target_price"],
+        best_tier=TIER_MAINSTREAM,
+    )
+    assert is_alertable_news_story(tier2_only) is False
+
+    # Minor-only RUMOR blogs blocked; mainstream RUMOR allowed
+    minor_rumor = SimpleNamespace(
+        sources=["Bilinmeyen Blog", "Rastgele Site"],
+        verification="RUMOR",
+        tags=[],
+        best_tier=TIER_MINOR,
+    )
+    assert is_alertable_news_story(minor_rumor) is False
+
+    # Tier-1 financial + material tag + 2 outlets passes
+    tier1_material = SimpleNamespace(
+        sources=["Bloomberg HT", "Ekonomim"],
+        verification="CONFIRMED",
+        tags=["broker_flow"],
+        best_tier=TIER_FINANCIAL,
+    )
+    assert is_alertable_news_story(tier1_material) is True
+
+

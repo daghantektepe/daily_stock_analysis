@@ -212,6 +212,16 @@ _NOISE_RE = _marker_re((
     r"lig(?:i|de|inde)?(?![a-z])", r"mac(?:i|in|inda|ta)?(?![a-z])", "mac sonucu", "canli izle",
     "set vermedi", "rahat gect", r"yendi(?![a-z])", "maglup", "galibiyet", "deplasman", "stadyum",
     "olimpiyat", "sponsor", "taraftar",
+    # Retail catalogs & consumer discounts
+    "aktuel", "katalog", "brosur", "afis", "indirimli urun", "bu hafta cuma", "bu hafta sali",
+    "bu hafta neler var", "trekking", "nevresim", "semsiye", "magaza raflarinda", "indirim gunleri",
+    # Consumer banking promos, raffles & card campaigns
+    "emekli promosyon", "promosyon tutar", "maas tablosu", "cekilis", "kampanya",
+    "kazanma firsat", "mil firsat", "kredi karti firsat", "taksit firsat",
+    # HR / recruiting / PR awards / consumer lounges
+    "yari zamanli", "is firsat", "take-off", "take off", "yetenek program", "staj",
+    "personel alim", "kariyer firsat", "basvurular basladi", r"cdp(?:'nin)?(?![a-z])",
+    "iklim.*skoru", "odul aldi", "lounge", "salon acti", "yolcu salonu",
 ))
 # A reputable outlet citing an official filing ("KAP'a bildirildi: ...").
 _OFFICIAL_CITE_RE = _marker_re((
@@ -440,6 +450,17 @@ def _term_regex(term: str) -> Optional[str]:
     return rf"(?<![a-z0-9]){body}{tail}"
 
 
+_BANK_BROKERAGE_RE: Dict[str, re.Pattern[str]] = {
+    "YKBNK": re.compile(r"yapi\s+kredi\s+yatirim\w*"),
+    "GARAN": re.compile(r"garanti(?:\s+bbva)?\s+yatirim\w*"),
+    "AKBNK": re.compile(r"ak\s+yatirim\w*"),
+    "ISCTR": re.compile(r"is\s+yatirim\w*"),
+    "HALKB": re.compile(r"halk\s+yatirim\w*"),
+    "VAKBN": re.compile(r"vakif\s+yatirim\w*"),
+    "TSKB": re.compile(r"tskb\s+yatirim\w*"),
+}
+
+
 class CompanyMatcher:
     """Decide whether a headline is about one company (ticker or brand names)."""
 
@@ -457,7 +478,13 @@ class CompanyMatcher:
     def matches(self, text: str) -> bool:
         if self.ticker and self._ticker_re.search(_upper_fold(text)):
             return True
-        return bool(self._alias_re and self._alias_re.search(fold(text)))
+        if not self._alias_re:
+            return False
+        folded = fold(text)
+        brokerage_re = _BANK_BROKERAGE_RE.get(self.ticker)
+        if brokerage_re is not None:
+            folded = brokerage_re.sub(" ", folded)
+        return bool(self._alias_re.search(folded))
 
 
 # ------------------------------------------------------------------- stories

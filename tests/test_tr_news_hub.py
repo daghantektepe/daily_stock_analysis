@@ -525,3 +525,44 @@ def test_tr_market_review_puts_hub_macro_headlines_first() -> None:
 
     analyzer.region = "us"
     assert MarketAnalyzer._get_tr_hub_market_news(analyzer) == []
+
+
+def test_tr_noise_filter_blocks_retail_promos_raffles_hr_and_cdp() -> None:
+    noise_re = hub_module._NOISE_RE
+    fold = hub_module.fold
+    noisy = [
+        "YEPYENİ BİM AKTÜEL 18 ARALIK 2026 KATALOĞU- İNDİRİMLİ ÜRÜNLER BROŞÜRÜ",
+        "BİM 15 Aralık 2026 aktüel ürünler kataloğu: Trekking bot ve şemsiye",
+        "2026 SON YAPI KREDİ EMEKLİ PROMOSYON TUTARLARI: maaş tablosu",
+        "YAPI KREDİ 35. YIL ÇEKİLİŞİ NE ZAMAN? 5 bin TL kazanma fırsatı!",
+        "THY'den üniversite öğrencilerine yarı zamanlı iş fırsatı: Başvurular başladı",
+        "Garanti BBVA CDP'nin iklim, su ve orman temalarının tamamında A skoru aldı",
+    ]
+    for title in noisy:
+        assert noise_re.search(fold(title)), f"Expected noise match for: {title!r}"
+
+    real = [
+        "BIMAS ve NTHOL eski temettüye geçti: 2,5 TL ve 1 TL pay başına",
+        "BofA borsada Akbank (AKBNK) ve Aselsan'da (ASELS) alım yaptı",
+        "Türk Hava Yolları için 483 TL hedef fiyat, Gedik Yatırım açıkladı",
+    ]
+    for title in real:
+        assert not noise_re.search(fold(title)), f"Unexpected noise block for: {title!r}"
+
+
+def test_company_matcher_blocks_brokerage_arm_attribution_for_parent_bank() -> None:
+    ykbnk = hub_module.CompanyMatcher("YKBNK.IS", "YAPI VE KREDI BANKASI")
+    pgsus = hub_module.CompanyMatcher("PGSUS.IS", "PEGASUS")
+    garan = hub_module.CompanyMatcher("GARAN.IS", "T. GARANTI BANKASI")
+    isctr = hub_module.CompanyMatcher("ISCTR.IS", "IS BANKASI (C)")
+
+    pgsus_note = "Yapı Kredi Yatırım’dan PGSUS için AL tavsiyesi: Hedef 186 TL"
+    assert pgsus.matches(pgsus_note)
+    assert not ykbnk.matches(pgsus_note)
+
+    assert not garan.matches("Garanti BBVA Yatırım, THYAO hedef fiyatını 450 TL'ye çıkardı")
+    assert not isctr.matches("İş Yatırım araştırma raporunda FROTO'yu öne çıkardı")
+
+    # Explicit parent ticker or standalone bank news must still match
+    assert ykbnk.matches("Yapı Kredi Yatırım, YKBNK için hedef fiyatını yükseltti")
+    assert ykbnk.matches("İş Bankası’ndan (ISCTR) 161,6 milyon TL’lik çıkış, YKBNK’de para girişi")

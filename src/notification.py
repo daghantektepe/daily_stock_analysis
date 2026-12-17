@@ -53,6 +53,7 @@ from src.report_language import (
     localize_trend_prediction,
     normalize_report_language,
     normalize_strategy_synthesis_payload,
+    sanitize_turkish_report_text,
     strategy_invalid_opinion_count,
 )
 from src.schemas.decision_action import (
@@ -1620,7 +1621,8 @@ class NotificationService(
         if models:
             report_lines.append(f"*{labels['analysis_model_label']}{'：' if report_language == 'zh' else ': '}{', '.join(models)}*")
 
-        return "\n".join(report_lines)
+        rendered = "\n".join(report_lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     def generate_wechat_dashboard(self, results: List[AnalysisResult]) -> str:
         """
@@ -1939,7 +1941,8 @@ class NotificationService(
         models = self._collect_models_used(results)
         if models:
             lines.append(f"*{labels['analysis_model_label']}: {', '.join(models)}*")
-        return "\n".join(lines)
+        rendered = "\n".join(lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     def generate_single_stock_report(self, result: AnalysisResult) -> str:
         """
@@ -2097,7 +2100,8 @@ class NotificationService(
                 lines.append(f"*{labels['analysis_model_label']}: {model_used}*")
         lines.append(f"*{labels['not_investment_advice']}*")
 
-        return "\n".join(lines)
+        rendered = "\n".join(lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     # Display name mapping for realtime data sources
     _SOURCE_DISPLAY_NAMES = {
@@ -2168,12 +2172,31 @@ class NotificationService(
         "DKK": "丹麦克朗",
     }
 
-    @classmethod
-    def _format_amount_cn(cls, value: Any, currency: Optional[str] = None) -> str:
-        """Format absolute amounts in 亿/万 + currency suffix; returns N/A on non-numeric.
+    _CURRENCY_CODE_TR = {
+        "USD": "USD",
+        "HKD": "HKD",
+        "CNY": "CNY",
+        "RMB": "CNY",
+        "CNH": "CNY",
+        "TWD": "TWD",
+        "TRY": "TL",
+        "EUR": "EUR",
+        "GBP": "GBP",
+        "GBX": "GBX",
+        "CHF": "CHF",
+        "DKK": "DKK",
+    }
 
-        ``currency`` accepts ``USD``/``HKD``/``CNY``; unknown values fall back to 元.
-        """
+    @classmethod
+    def _format_amount_cn(
+        cls,
+        value: Any,
+        currency: Optional[str] = None,
+        language: str = "zh",
+    ) -> str:
+        """Format absolute amounts localized by report language; returns N/A on non-numeric."""
+        if value is None or isinstance(value, bool):
+            return "N/A"
         try:
             amount = float(value)
         except (TypeError, ValueError):
@@ -2182,7 +2205,27 @@ class NotificationService(
             return "N/A"
         sign = "-" if amount < 0 else ""
         abs_amount = abs(amount)
-        suffix = cls._CURRENCY_SUFFIX.get((currency or "").upper(), "元")
+        norm_lang = normalize_report_language(language)
+        cur_upper = (currency or "").upper()
+        if norm_lang == "tr":
+            unit = cls._CURRENCY_CODE_TR.get(cur_upper, cur_upper or "TL")
+            if abs_amount >= 1e9:
+                return f"{sign}{abs_amount / 1e9:.2f} mr {unit}"
+            if abs_amount >= 1e6:
+                return f"{sign}{abs_amount / 1e6:.2f} mn {unit}"
+            if abs_amount >= 1e3:
+                return f"{sign}{abs_amount / 1e3:.2f} bin {unit}"
+            return f"{sign}{abs_amount:.0f} {unit}"
+        if norm_lang == "en":
+            unit = cur_upper or "USD"
+            if abs_amount >= 1e9:
+                return f"{sign}{abs_amount / 1e9:.2f} B {unit}"
+            if abs_amount >= 1e6:
+                return f"{sign}{abs_amount / 1e6:.2f} M {unit}"
+            if abs_amount >= 1e3:
+                return f"{sign}{abs_amount / 1e3:.2f} K {unit}"
+            return f"{sign}{abs_amount:.0f} {unit}"
+        suffix = cls._CURRENCY_SUFFIX.get(cur_upper, "元")
         if abs_amount >= 1e8:
             return f"{sign}{abs_amount / 1e8:.2f} 亿{suffix}"
         if abs_amount >= 1e4:
@@ -2197,14 +2240,29 @@ class NotificationService(
             return "N/A"
 
     @classmethod
-    def _format_per_share(cls, value: Any, currency: Optional[str] = None) -> str:
+    def _format_per_share(
+        cls,
+        value: Any,
+        currency: Optional[str] = None,
+        language: str = "zh",
+    ) -> str:
+        if value is None or isinstance(value, bool):
+            return "N/A"
         try:
             amount = float(value)
         except (TypeError, ValueError):
             return "N/A"
         if amount != amount:  # NaN
             return "N/A"
-        suffix = cls._CURRENCY_SUFFIX.get((currency or "").upper(), "元")
+        norm_lang = normalize_report_language(language)
+        cur_upper = (currency or "").upper()
+        if norm_lang == "tr":
+            unit = cls._CURRENCY_CODE_TR.get(cur_upper, cur_upper or "TL")
+            return f"{amount:.4f} {unit}"
+        if norm_lang == "en":
+            unit = cur_upper or "USD"
+            return f"{amount:.4f} {unit}"
+        suffix = cls._CURRENCY_SUFFIX.get(cur_upper, "元")
         return f"{amount:.4f} {suffix}"
 
     @staticmethod
@@ -2289,8 +2347,8 @@ class NotificationService(
         report_language = self._get_report_language(result)
         labels = get_report_labels(report_language)
 
-        self._append_financial_summary(lines, blocks, labels)
-        self._append_shareholder_return(lines, blocks, labels)
+        self._append_financial_summary(lines, blocks, labels, report_language)
+        self._append_shareholder_return(lines, blocks, labels, report_language)
         self._append_institutional_flow(lines, blocks, labels)
         self._append_related_boards(lines, blocks, labels)
 
@@ -2299,15 +2357,16 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        report_language: str = "zh",
     ) -> None:
         report = blocks.get("financial_report") or {}
         growth = blocks.get("growth") or {}
         currency = report.get("currency") if isinstance(report.get("currency"), str) else None
         cells = {
             "report_date": self._format_text(report.get("report_date")),
-            "revenue": self._format_amount_cn(report.get("revenue"), currency),
-            "net_profit": self._format_amount_cn(report.get("net_profit_parent"), currency),
-            "operating_cash_flow": self._format_amount_cn(report.get("operating_cash_flow"), currency),
+            "revenue": self._format_amount_cn(report.get("revenue"), currency, report_language),
+            "net_profit": self._format_amount_cn(report.get("net_profit_parent"), currency, report_language),
+            "operating_cash_flow": self._format_amount_cn(report.get("operating_cash_flow"), currency, report_language),
             "roe": self._format_percent(report.get("roe") if report.get("roe") is not None else growth.get("roe")),
             "revenue_yoy": self._format_percent(growth.get("revenue_yoy")),
             "net_profit_yoy": self._format_percent(growth.get("net_profit_yoy")),
@@ -2340,6 +2399,7 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        report_language: str = "zh",
     ) -> None:
         dividend = blocks.get("dividend") or {}
         report = blocks.get("financial_report") or {}
@@ -2356,7 +2416,7 @@ class NotificationService(
 
         ttm_event_count = dividend.get("ttm_event_count")
         cells = {
-            "ttm_cash": self._format_per_share(dividend.get("ttm_cash_dividend_per_share"), dividend_currency),
+            "ttm_cash": self._format_per_share(dividend.get("ttm_cash_dividend_per_share"), dividend_currency, report_language),
             "ttm_count": str(ttm_event_count) if isinstance(ttm_event_count, int) else "N/A",
             "ttm_yield": self._format_percent(dividend.get("ttm_dividend_yield_pct")),
             "latest_ex": self._format_text(latest_event.get("ex_dividend_date") or latest_event.get("event_date")),

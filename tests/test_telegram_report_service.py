@@ -175,6 +175,40 @@ class TestTelegramReportService(unittest.TestCase):
         self.assertEqual(sent_chat_id, "1537207341")
         self.assertIn("THYAO.IS", sent_text)
 
+    def test_search_symbols_fuzzy_hisse_plain_text_and_inline_query(self) -> None:
+        # Fuzzy partial / name search (Turkish case folding too)
+        matches = self.svc.search_symbols("türk hava")
+        self.assertGreaterEqual(len(matches), 1)
+        self.assertEqual(matches[0].code, "THYAO.IS")
+
+        # Empty /hisse returns quick-select inline buttons
+        empty_text, empty_kb = self.svc.handle_command("/hisse", today=self.ref)
+        self.assertIn("Kullanım", empty_text)
+        self.assertIsNotNone(empty_kb)
+        self.assertTrue(any("callback_data" in btn for row in empty_kb for btn in row))
+
+        # Partial /hisse query resolves single match directly
+        fuzzy_text, _ = self.svc.handle_command("/hisse nvidia", today=self.ref)
+        self.assertIn("NVDA", fuzzy_text)
+
+        # Plain-text message without slash resolves stock detail
+        plain_text, _ = self.svc.handle_command("aselsan", today=self.ref)
+        self.assertIn("ASELS.IS", plain_text)
+
+        # Inline query articles & auth gate in TelegramBotRunner
+        runner = TelegramBotRunner("dummy_token", {"1537207341"}, self.svc)
+        runner.answer_inline_query = MagicMock(return_value=True)
+        runner.handle_update({"inline_query": {"id": "iq1", "from": {"id": 999999}, "query": "THY"}})
+        runner.answer_inline_query.assert_called_once_with("iq1", [])
+
+        runner.answer_inline_query.reset_mock()
+        runner.handle_update({"inline_query": {"id": "iq2", "from": {"id": 1537207341}, "query": "THY"}})
+        runner.answer_inline_query.assert_called_once()
+        iq_id, iq_results = runner.answer_inline_query.call_args[0]
+        self.assertEqual(iq_id, "iq2")
+        self.assertGreaterEqual(len(iq_results), 1)
+        self.assertIn("THYAO.IS", iq_results[0]["title"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -110,6 +110,28 @@ class AnalysisRow:
     report_date: str
 
 
+_TR_FOLD_TABLE = str.maketrans({
+    "İ": "i",
+    "I": "ı",
+    "Ş": "s",
+    "ş": "s",
+    "Ğ": "g",
+    "ğ": "g",
+    "Ü": "u",
+    "ü": "u",
+    "Ö": "o",
+    "ö": "o",
+    "Ç": "c",
+    "ç": "c",
+    "ı": "i",
+})
+
+
+def _fold_tr_query(text: str) -> str:
+    """Fold Turkish characters to ASCII lowercase for resilient ticker/company search."""
+    return (text or "").translate(_TR_FOLD_TABLE).lower().strip()
+
+
 def classify_market(code: str) -> str:
     """Classify a ticker into BIST, ABD, EU, CN_HK, CRYPTO, or OTHER."""
     sym = (code or "").strip().upper()
@@ -681,6 +703,154 @@ class TelegramReportService:
                 lines.append(f"• {r.report_date}: {rsc} · {SIGNAL_ICONS[r.signal]} ({r.raw_advice})")
         return "\n".join(lines)
 
+    def _latest_distinct_rows(self) -> List[AnalysisRow]:
+        """Return the latest persisted row per symbol from analysis_history."""
+        with self._connect() as conn:
+            raw_rows = conn.execute(
+                """
+                SELECT code, name, sentiment_score, operation_advice, trend_prediction,
+                       analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
+                       created_at, date(created_at) AS report_date
+                FROM analysis_history
+                ORDER BY created_at DESC, id DESC
+                """
+            ).fetchall()
+
+        seen: set[str] = set()
+        out: List[AnalysisRow] = []
+        for r in raw_rows:
+            code = (r["code"] or "").strip().upper()
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            score_val = r["sentiment_score"]
+            try:
+                score = int(score_val) if score_val is not None else None
+            except (TypeError, ValueError):
+                score = None
+            out.append(
+                AnalysisRow(
+                    code=code,
+                    name=_safe_str(r["name"], code),
+                    market=classify_market(code),
+                    signal=normalize_signal(r["operation_advice"]),
+                    raw_advice=_safe_str(r["operation_advice"], "İzle"),
+                    score=score,
+                    trend=_safe_str(r["trend_prediction"]),
+                    summary=_safe_str(r["analysis_summary"]),
+                    ideal_buy=_fmt_level(r["ideal_buy"]),
+                    secondary_buy=_fmt_level(r["secondary_buy"]),
+                    stop_loss=_fmt_level(r["stop_loss"]),
+                    take_profit=_fmt_level(r["take_profit"]),
+                    created_at=_safe_str(r["created_at"]),
+                    report_date=_safe_str(r["report_date"]),
+                )
+            )
+        return out
+
+    def search_symbols(self, query: str, *, limit: int = 8) -> List[AnalysisRow]:
+        """Search latest tracked stocks by ticker prefix, alias, or company name."""
+        latest_rows = self._latest_distinct_rows()
+        q_fold = _fold_tr_query(query)
+        if not q_fold:
+            return sorted(
+                latest_rows,
+                key=lambda r: (-(r.score if r.score is not None else -1), r.code),
+            )[: max(1, limit)]
+
+        ranked: List[Tuple[int, int, str, AnalysisRow]] = []
+        for row in latest_rows:
+            full_code = _fold_tr_query(row.code)
+            base_code = full_code.split(".", 1)[0]
+            name_fold = _fold_tr_query(row.name)
+            name_words = [w for w in re.split(r"[\s\-./]+", name_fold) if w]
+
+            if q_fold == base_code or q_fold == full_code:
+                rank = 0
+            elif base_code.startswith(q_fold) or full_code.startswith(q_fold):
+                rank = 1
+            elif any(w.startswith(q_fold) for w in name_words):
+                rank = 2
+            elif q_fold in base_code or q_fold in full_code or q_fold in name_fold:
+                rank = 3
+            else:
+                continue
+
+            ranked.append((rank, -(row.score if row.score is not None else -1), row.code, row))
+
+        ranked.sort(key=lambda item: (item[0], item[1], item[2]))
+        return [item[3] for item in ranked[: max(1, limit)]]
+
+    @staticmethod
+    def _picker_keyboard(rows: Sequence[AnalysisRow]) -> Optional[List[List[Dict[str, str]]]]:
+        if not rows:
+            return None
+        buttons: List[Dict[str, str]] = []
+        for r in rows:
+            emoji = SIGNAL_ICONS[r.signal].split()[0]
+            sc = f"{r.score}p" if r.score is not None else "-p"
+            short_name = r.name if len(r.name) <= 14 else r.name[:13].rstrip() + "…"
+            buttons.append({
+                "text": f"{emoji} {r.code} · {short_name} ({sc})",
+                "callback_data": f"/hisse {r.code}",
+            })
+        return [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+
+    def handle_stock_command(
+        self,
+        args: Sequence[str],
+        *,
+        today: Optional[date] = None,
+    ) -> Tuple[str, Optional[List[List[Dict[str, str]]]]]:
+        """Handle /hisse with empty quick-picker, exact lookup, or fuzzy suggestion buttons."""
+        if not args:
+            top_rows = self.search_symbols("", limit=8)
+            base_msg = self.format_stock_detail(args, today=today)
+            if not top_rows:
+                return base_msg, None
+            return (
+                f"{base_msg}\n\n🔎 Hızlı seçim için bir hisseye dokunun (veya doğrudan adını yazın):",
+                self._picker_keyboard(top_rows),
+            )
+
+        symbol = args[0].strip().upper()
+        explicit_date = parse_date_arg(args[1], today=today) if len(args) > 1 else None
+        rows = self.get_stock_history(symbol, target_date=explicit_date, limit=5)
+        if rows:
+            return self.format_stock_detail(args, today=today), None
+
+        if not explicit_date:
+            matches = self.search_symbols(args[0], limit=8)
+            if len(matches) == 1:
+                return self.format_stock_detail([matches[0].code], today=today), None
+            if len(matches) > 1:
+                lines = [f"🔎 '{args[0].strip()}' için {len(matches)} eşleşme bulundu (detay için seçin):", ""]
+                for m in matches:
+                    sc = f"{m.score}p" if m.score is not None else "-p"
+                    lines.append(f"• {m.code} — {m.name} ({sc} · {SIGNAL_ICONS[m.signal]})")
+                return "\n".join(lines), self._picker_keyboard(matches)
+
+        return self.format_stock_detail(args, today=today), None
+
+    def build_inline_query_results(self, query: str, *, limit: int = 8) -> List[Dict[str, Any]]:
+        """Build Telegram InlineQueryResultArticle list for live `@Bot <query>` autocomplete."""
+        matches = self.search_symbols(query, limit=limit)
+        results: List[Dict[str, Any]] = []
+        for m in matches:
+            emoji = SIGNAL_ICONS[m.signal].split()[0]
+            sc = f"{m.score}p" if m.score is not None else "-p"
+            desc = f"{SIGNAL_ICONS[m.signal]} | {self._short(m.summary, 90)}" if m.summary else SIGNAL_ICONS[m.signal]
+            results.append({
+                "type": "article",
+                "id": f"stock_{m.code}",
+                "title": f"{emoji} {m.code} — {m.name} ({sc})",
+                "description": desc,
+                "input_message_content": {
+                    "message_text": self.format_stock_detail([m.code]),
+                },
+            })
+        return results
+
     def format_system_status(self) -> str:
         lines = ["🖥️ Sunucu & Otomasyon Durumu", ""]
         try:
@@ -769,7 +939,7 @@ class TelegramReportService:
         if cmd in ("kripto", "crypto", "coin"):
             return self._handle_crypto_command(args, today=today)
         if cmd in ("hisse", "stock", "detay"):
-            return self.format_stock_detail(args, today=today), None
+            return self.handle_stock_command(args, today=today)
         if cmd in ("tarihler", "dates", "gunler", "günler"):
             msg, top_dates = self.format_dates_list()
             kb = None
@@ -781,6 +951,21 @@ class TelegramReportService:
             return msg, kb
         if cmd in ("durum", "status", "ozet", "özet"):
             return self.format_system_status(), self.main_menu_keyboard()
+
+        if not cmd_raw.startswith("/") and 1 <= len(parts) <= 2 and 2 <= len(text) <= 24:
+            matches = self.search_symbols(text, limit=8)
+            if len(matches) == 1:
+                return self.format_stock_detail([matches[0].code], today=today), None
+            if len(matches) > 1:
+                lines = [f"🔎 '{text}' için şunları mı aradınız?", ""]
+                for m in matches:
+                    sc = f"{m.score}p" if m.score is not None else "-p"
+                    lines.append(f"• {m.code} — {m.name} ({sc} · {SIGNAL_ICONS[m.signal]})")
+                return "\n".join(lines), self._picker_keyboard(matches)
+            return (
+                f"❓ '{text}' için eşleşen hisse veya komut bulunamadı. Komut listesi için /yardim yazabilirsiniz.",
+                self.main_menu_keyboard(),
+            )
 
         return (
             f"❓ Bilinmeyen komut: /{cmd}\nKomut listesi için /yardim yazın veya aşağıdaki butonları kullanın.",

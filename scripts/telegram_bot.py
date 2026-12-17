@@ -161,6 +161,23 @@ class TelegramBotRunner:
         except Exception:
             pass
 
+    def answer_inline_query(self, inline_query_id: str, results: List[Dict[str, Any]]) -> bool:
+        try:
+            resp = self.session.post(
+                f"{self.api_base}/answerInlineQuery",
+                json={
+                    "inline_query_id": inline_query_id,
+                    "results": results,
+                    "cache_time": 10,
+                    "is_personal": True,
+                },
+                timeout=10,
+            )
+            return resp.status_code == 200 and bool(resp.json().get("ok"))
+        except Exception as exc:
+            logger.warning("answerInlineQuery istisnası: %s", exc)
+            return False
+
     def _download_telegram_file(self, file_id: str) -> bytes:
         meta_resp = self.session.get(
             f"{self.api_base}/getFile",
@@ -354,6 +371,21 @@ class TelegramBotRunner:
         )
 
     def handle_update(self, update: Dict[str, Any]) -> None:
+        if "inline_query" in update:
+            iq = update["inline_query"] or {}
+            iq_id = iq.get("id")
+            if not iq_id:
+                return
+            user_id = (iq.get("from") or {}).get("id")
+            if not user_id or not self.is_authorized(user_id):
+                logger.warning("Yetkisiz inline_query reddedildi: user_id=%s", user_id)
+                self.answer_inline_query(str(iq_id), [])
+                return
+            query = (iq.get("query") or "").strip()
+            results = self.report_service.build_inline_query_results(query, limit=8)
+            self.answer_inline_query(str(iq_id), results)
+            return
+
         if "callback_query" in update:
             cb = update["callback_query"] or {}
             cb_id = cb.get("id")
@@ -401,7 +433,7 @@ class TelegramBotRunner:
     def poll_once(self) -> int:
         params: Dict[str, Any] = {
             "timeout": self.poll_timeout,
-            "allowed_updates": ["message", "callback_query"],
+            "allowed_updates": ["message", "callback_query", "inline_query"],
         }
         if self._offset is not None:
             params["offset"] = self._offset

@@ -96,6 +96,7 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    sanitize_turkish_payload,
 )
 from src.schemas.decision_action import build_action_fields
 from src.schemas.decision_scale import (
@@ -2453,9 +2454,10 @@ class GeminiAnalyzer:
 
 - Keep all JSON keys unchanged.
 - `decision_type` must remain `buy|hold|sell`.
-- All human-readable JSON values must be written in Turkish (Türkçe).
+- All human-readable JSON values MUST be written strictly in natural Turkish (Türkçe). NEVER emit Chinese characters, Chinese units (`亿美元`, `万`, `成`), or Chinese punctuation (`；`, `（）`, `【】`, `，`, `：`).
 - For `operation_advice` prefer one of: Güçlü Al, Al, Tut, İzle, Azalt, Sat, Güçlü Sat.
 - For `trend_prediction` prefer one of: Güçlü Yükseliş, Yükseliş, Yatay, Düşüş, Güçlü Düşüş; for `confidence_level` use Yüksek, Orta or Düşük.
+- Translate every template enum/label into Turkish: `time_sensitivity` ("Acil Aksiyon" / "Bugün İçinde" / "Bu Hafta İzle"), `action_window` ("Açılış Öncesi Plan" / "Seans İçi Takip" / "Kapanış Sonrası Değerlendirme" / "Seans Dışı İzleme"), `bias_status` ("Güvenli" / "Dikkat" / "Tehlikeli"), `volume_status` ("Artan Hacim" / "Azalan Hacim" / "Normal Hacim"), `no_position` ("Pozisyonsuzlar için: ..."), `has_position` ("Pozisyonu olanlar için: ..."), `suggested_position` ("0–2 kademe" ...), and `action_checklist` ("Kontrol 1: Çoklu ortalama dizilimi...", etc.).
 - Use the common Turkish or original listed company name when confident; do not invent one.
 - This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, nested dashboard text, checklist items, and all narrative summaries.
 """
@@ -4451,12 +4453,11 @@ class GeminiAnalyzer:
 ### Output language requirements (highest priority)
 - Keep every JSON key exactly as defined above; do not translate keys.
 - `decision_type` must remain `buy`, `hold`, or `sell`.
-- All human-readable JSON values must be in Turkish (Türkçe).
-- This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, all nested dashboard text, checklist items, and every summary field.
-- For `operation_advice` prefer one of: Güçlü Al, Al, Tut, İzle, Azalt, Sat, Güçlü Sat.
-- For `trend_prediction` prefer one of: Güçlü Yükseliş, Yükseliş, Yatay, Düşüş, Güçlü Düşüş; for `confidence_level` use Yüksek, Orta or Düşük.
+- All human-readable JSON values MUST be written strictly in natural Turkish (Türkçe). Zero Chinese characters, zero Chinese units (`亿美元`, `万`, `成`), zero Chinese punctuation (`；`, `（）`, `【】`).
+- This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, `time_sensitivity`, `action_window`, `bias_status`, `volume_status`, `position_advice`, `suggested_position`, `action_checklist`, all nested dashboard text, and every summary field.
+- Use Turkish enums: `operation_advice` (Güçlü Al, Al, Tut, İzle, Azalt, Sat, Güçlü Sat), `trend_prediction` (Güçlü Yükseliş, Yükseliş, Yatay, Düşüş, Güçlü Düşüş), `confidence_level` (Yüksek, Orta, Düşük), `bias_status` (Güvenli, Dikkat, Tehlikeli), `volume_status` (Artan Hacim, Azalan Hacim, Normal Hacim).
 - Use the common Turkish or original listed company name when you are confident. If not, keep the listed company name rather than inventing one.
-- When data is missing, explain it in Turkish instead of Chinese.
+- When data is missing, explain it in Turkish instead of Chinese (e.g., "veri mevcut değil").
 """
         else:
             prompt += f"""
@@ -4826,6 +4827,9 @@ class GeminiAnalyzer:
             except Exception as exc:
                 logger.warning("无法从响应中提取唯一有效 JSON，标记为解析失败: %s", exc)
                 return self._parse_text_response(response_text, code, name)
+
+            if report_language == "tr":
+                data = sanitize_turkish_payload(data)
 
             # 提取 dashboard 数据
             dashboard = data.get('dashboard', None)

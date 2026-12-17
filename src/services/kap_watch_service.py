@@ -39,6 +39,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from data_provider.tr_news_hub import TIER_FINANCIAL, TIER_MAINSTREAM, TIER_MINOR
 from src.services.market_symbol_utils import is_tr_suffix_symbol
 
 logger = logging.getLogger(__name__)
@@ -47,12 +48,13 @@ MATERIAL_TAGS = frozenset({
     "earnings", "dividend", "bonus_issue", "rights_issue", "buyback", "ownership", "contract",
     "regulatory", "rating", "circuit_breaker",
 })
-NEWS_ALERT_TAGS = MATERIAL_TAGS | frozenset({"target_price", "broker_flow"})
+NEWS_ALERT_TAGS = MATERIAL_TAGS | frozenset({"target_price", "broker_flow", "political_shock"})
 _TAG_LABELS_TR = {
     "earnings": "bilanço", "dividend": "temettü", "bonus_issue": "bedelsiz", "rights_issue": "bedelli",
     "buyback": "geri alım", "ownership": "pay/ortaklık", "contract": "sözleşme/iş ilişkisi",
     "regulatory": "tedbir/düzenleme", "rating": "derecelendirme", "circuit_breaker": "devre kesici",
-    "target_price": "hedef fiyat", "broker_flow": "aracı kurum/yabancı akışı", "price_move": "fiyat hareketi",
+    "target_price": "hedef fiyat", "broker_flow": "aracı kurum/yabancı akışı",
+    "political_shock": "siyasi/piyasa şoku", "price_move": "fiyat hareketi",
 }
 _ISTANBUL_TZ = timezone(timedelta(hours=3))
 _MAX_SEEN_PER_STOCK = 200
@@ -91,15 +93,17 @@ def is_alertable_news_story(story: Any) -> bool:
     sources = list(getattr(story, "sources", None) or [])
     if len(sources) < 2:
         return False
+    best_tier = getattr(story, "best_tier", TIER_MINOR)
+    if best_tier is None:
+        best_tier = TIER_MINOR
     verification = str(getattr(story, "verification", "") or "").upper()
     tags = set(getattr(story, "tags", None) or [])
     if verification == "RUMOR":
-        return True
+        return best_tier <= TIER_MAINSTREAM
     if verification in {"CONFIRMED", "OFFICIAL"}:
-        if NEWS_ALERT_TAGS.intersection(tags):
-            return True
-        if len(sources) >= 3 and tags != {"price_move"}:
-            return True
+        if not NEWS_ALERT_TAGS.intersection(tags):
+            return False
+        return verification == "OFFICIAL" or best_tier <= TIER_FINANCIAL
     return False
 
 

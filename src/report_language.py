@@ -1605,3 +1605,136 @@ def get_sentiment_label(score: int, language: Optional[str]) -> str:
     if score >= 20:
         return "悲观"
     return "极度悲观"
+
+
+_CJK_CURRENCY_CODE_TR = {
+    "美元": "USD",
+    "港元": "HKD",
+    "土耳其里拉": "TL",
+    "欧元": "EUR",
+    "英镑": "GBP",
+    "英便士": "GBX",
+    "新台币": "TWD",
+    "瑞士法郎": "CHF",
+    "丹麦克朗": "DKK",
+    "人民币": "CNY",
+    "元": "CNY",
+}
+
+_TR_SANITIZE_PHRASES = (
+    ("【最新消息】", "Son Haberler: "),
+    ("【Son Haberler】", "Son Haberler: "),
+    ("【Son haberler】", "Son Haberler: "),
+    ("空仓者建议：", "Pozisyonsuzlar için: "),
+    ("空仓者建议:", "Pozisyonsuzlar için: "),
+    ("持仓者建议：", "Pozisyonu olanlar için: "),
+    ("持仓者建议:", "Pozisyonu olanlar için: "),
+    ("建议仓位：", "Önerilen pozisyon: "),
+    ("建议仓位:", "Önerilen pozisyon: "),
+    ("立即行动", "Acil Aksiyon"),
+    ("多头排列", "boğa dizilimi"),
+    ("空头排列", "ayı dizilimi"),
+    ("乖离率合理", "Sapma oranı uygun"),
+    ("量能配合", "Hacim uyumu"),
+    ("无重大利空", "Önemli olumsuz haber yok"),
+    ("筹码健康", "Maliyet dağılımı sağlıklı"),
+    ("PE估值合理", "F/K değerlemesi makul"),
+    ("盘前计划", "Açılış öncesi plan"),
+    ("盘中跟踪", "Seans içi takip"),
+    ("午间确认", "Öğle arası teyit"),
+    ("收盘前风控", "Kapanış öncesi risk kontrolü"),
+    ("盘后复盘", "Kapanış sonrası değerlendirme"),
+    ("非交易日观察", "Seans dışı izleme"),
+    ("量比", "Hacim oranı"),
+    ("平量", "Normal hacim"),
+    ("放量", "Artan hacim"),
+    ("缩量", "Azalan hacim"),
+    ("安全", "Güvenli"),
+    ("警戒", "Dikkat"),
+    ("危险", "Tehlikeli"),
+)
+
+_YI_CURRENCY_RE = re.compile(
+    r"([-+]?\d+(?:[.,]\d+)?)\s*亿\s*(土耳其里拉|丹麦克朗|瑞士法郎|新台币|人民币|美元|港元|欧元|英镑|英便士|元)"
+)
+_WAN_CURRENCY_RE = re.compile(
+    r"([-+]?\d+(?:[.,]\d+)?)\s*万\s*(土耳其里拉|丹麦克朗|瑞士法郎|新台币|人民币|美元|港元|欧元|英镑|英便士|元)"
+)
+_PLAIN_CURRENCY_RE = re.compile(
+    r"(土耳其里拉|丹麦克朗|瑞士法郎|新台币|人民币|美元|港元|欧元|英镑|英便士)"
+)
+_CHECK_ITEM_RE = re.compile(r"检查项\s*(\d+)\s*[：:]?")
+_CHENG_POSITION_RE = re.compile(r"(\d+(?:\s*[-–—]\s*\d+)?)\s*成(?![\u4e00-\u9fffA-Za-z0-9])")
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+
+
+def _scale_yi_match(match: re.Match[str]) -> str:
+    raw_num = match.group(1).replace(",", ".")
+    unit = _CJK_CURRENCY_CODE_TR.get(match.group(2), match.group(2))
+    try:
+        billions = float(raw_num) / 10.0
+        if abs(billions) >= 1.0:
+            return f"{billions:.2f} mr {unit}"
+        millions = float(raw_num) * 100.0
+        return f"{millions:.2f} mn {unit}"
+    except ValueError:
+        return f"{match.group(1)} {unit}"
+
+
+def _scale_wan_match(match: re.Match[str]) -> str:
+    raw_num = match.group(1).replace(",", ".")
+    unit = _CJK_CURRENCY_CODE_TR.get(match.group(2), match.group(2))
+    try:
+        val = float(raw_num) * 10_000.0
+        if abs(val) >= 1e6:
+            return f"{val / 1e6:.2f} mn {unit}"
+        return f"{val / 1e3:.2f} bin {unit}"
+    except ValueError:
+        return f"{match.group(1)} {unit}"
+
+
+def sanitize_turkish_report_text(text: Any) -> str:
+    """Deterministically scrub CJK characters, Chinese financial units, and fullwidth punctuation from Turkish output."""
+    if text is None:
+        return ""
+    value = str(text)
+    if not value:
+        return ""
+
+    value = _YI_CURRENCY_RE.sub(_scale_yi_match, value)
+    value = _WAN_CURRENCY_RE.sub(_scale_wan_match, value)
+    value = _PLAIN_CURRENCY_RE.sub(lambda m: _CJK_CURRENCY_CODE_TR[m.group(1)], value)
+    value = _CHECK_ITEM_RE.sub(lambda m: f"Kontrol {m.group(1)}: ", value)
+    value = _CHENG_POSITION_RE.sub(lambda m: f"{m.group(1)} kademe", value)
+
+    for src, dst in _TR_SANITIZE_PHRASES:
+        if src in value:
+            value = value.replace(src, dst)
+
+    value = (
+        value.replace("；", "; ")
+        .replace("（", "(")
+        .replace("）", ")")
+        .replace("【", "[")
+        .replace("】", "]")
+        .replace("：", ": ")
+        .replace("，", ", ")
+        .replace("。", ". ")
+    )
+    value = _CJK_RUN_RE.sub(" ", value)
+    # Collapse horizontal multiple spaces introduced by CJK stripping without disturbing markdown indentation/newlines
+    value = re.sub(r"([ \t]){2,}", " ", value)
+    value = re.sub(r"[ \t]+([,.;:!?])", r"\1", value)
+    return "\n".join(line.rstrip() for line in value.splitlines())
+
+
+def sanitize_turkish_payload(obj: Any) -> Any:
+    """Recursively sanitize nested dicts/lists from LLM JSON responses for Turkish output."""
+    if isinstance(obj, str):
+        return sanitize_turkish_report_text(obj)
+    if isinstance(obj, list):
+        return [sanitize_turkish_payload(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: sanitize_turkish_payload(v) for k, v in obj.items()}
+    return obj
+
