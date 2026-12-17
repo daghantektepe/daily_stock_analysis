@@ -112,7 +112,7 @@ class AnalysisRow:
 
 _TR_FOLD_TABLE = str.maketrans({
     "İ": "i",
-    "I": "ı",
+    "I": "i",
     "Ş": "s",
     "ş": "s",
     "Ğ": "g",
