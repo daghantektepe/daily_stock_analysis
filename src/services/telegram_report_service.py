@@ -462,9 +462,9 @@ class TelegramReportService:
                 "• /tut — Portföyde TUT (HOLD) + iz süren stop çizgileri",
                 "• 📸 Midas/Borsa ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
                 "",
-                "🪙 Kripto 100+ Coin Radarı & Sinyalleri:",
-                "• /kripto — 100+ likit coin makro rejimi, majörler, Top-8 & sıra dışı hareketler",
-                "• /kripto sinyaller — 100+ coinde AL / TUT / SAT / Squeeze / Kırılım listesi",
+                "🪙 Kripto: BTC/ETH Kararı (5-SMA) & 100+ Coin Radarı:",
+                "• /kripto — BTC/ETH 5-SMA kararı, makro rejim, radar Top-8 & sıra dışı hareketler",
+                "• /kripto sinyaller — BTC/ETH kararı + radar skor listesi, squeeze/kırılım (radar karar değildir)",
                 "• /kripto BTC (veya SOL, PEPE...) — Derin 5-sütun + 3-borsa türev & balina raporu",
                 "• /kripto tara — Canlı 100+ coin taraması başlat",
                 "• /kripto al|ayarla|sat|sil BTC 0.05 62000 — Kripto portföy kaydı",
@@ -983,7 +983,7 @@ class TelegramReportService:
         return [
             [
                 {"text": "🪙 100+ Özet", "callback_data": "/kripto"},
-                {"text": "🚦 Kripto Sinyaller", "callback_data": "/kripto sinyaller"},
+                {"text": "📡 Kripto Radar", "callback_data": "/kripto sinyaller"},
                 {"text": "🔄 Canlı Tara", "callback_data": "/kripto tara"},
             ],
             [

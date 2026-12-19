@@ -22,12 +22,24 @@ from data_provider.crypto_intelligence_fetcher import (
 )
 from src.config import Config
 from src.services.crypto_signal_service import (
+    DECISION_NOTE,
     UNPROVEN_SIGNAL_NOTE,
+    CryptoAssetAnalysis,
+    CryptoScanReport,
     CryptoSignalService,
     _classify_oi_regime,
+    apply_decision_layer,
+    format_intraday_alert,
+    intraday_changes,
+    rule_code,
     score_crypto_asset,
+    trend_rule_targets,
 )
-from src.services.midas_portfolio_service import MidasPortfolioService, normalize_midas_symbol
+from src.services.midas_portfolio_service import (
+    MidasPortfolioService,
+    crypto_position_decision,
+    normalize_midas_symbol,
+)
 from src.services.telegram_report_service import TelegramReportService
 from src.storage import DatabaseManager
 
@@ -413,30 +425,114 @@ class TestCryptoScanPersistenceAndTelegramFlow(unittest.TestCase):
         loaded = c_svc.load_saved_scan()
         self.assertIsNotNone(loaded)
         self.assertEqual(loaded.universe_count, 105)
+        by_sym = {a.symbol: a for a in loaded.assets}
+        btc_targets = trend_rule_targets(ohlcvs["BTC"])
+        self.assertEqual(by_sym["BTC"].trend_target_pct, round(btc_targets[1] * 100))  # survives the DB round trip
+        self.assertEqual({a.decision_code for s, a in by_sym.items() if s not in ("BTC", "ETH")}, {"RADAR"})
 
         out_kripto, kb = rep_svc.handle_command("/kripto")
         self.assertIn("105 Coin Tarandı", out_kripto)
-        self.assertIn("Çekirdek Majörler", out_kripto)
+        self.assertIn("🧭 Karar — 5-SMA trend kuralı", out_kripto)
+        self.assertIn(f"• BTC: {by_sym['BTC'].decision_label} — hedef %{by_sym['BTC'].trend_target_pct}", out_kripto)
+        self.assertIn("Radar — Büyük Coin'ler", out_kripto)
         self.assertIn("Sıra Dışı Hareketler", out_kripto)
-        self.assertIn(UNPROVEN_SIGNAL_NOTE, out_kripto)
+        self.assertIn(DECISION_NOTE, out_kripto)
         self.assertIsNotNone(kb)
 
         out_sig, _ = rep_svc.handle_command("/kripto sinyaller")
-        self.assertIn("AL / EKLE Sinyalleri", out_sig)
-        self.assertIn(UNPROVEN_SIGNAL_NOTE, out_sig)
+        self.assertIn("Radar — 5 Sütun Skoru En Yüksek 15 Coin", out_sig)
+        self.assertNotIn("🟢 AL", out_sig.split("📡 Radar")[1])  # radar coins never read AL/SAT
+        self.assertIn(DECISION_NOTE, out_sig)
 
         with patch("src.services.crypto_signal_service.CryptoIntelligenceFetcher", return_value=mock_fetcher):
             out_btc, _ = rep_svc.handle_command("/kripto BTC")
+            self.assertIn("🧭 Karar (5-SMA trend kuralı)", out_btc)
             self.assertIn("5-Sütun Puan Dağılımı", out_btc)
             self.assertIn("Türev & Akıllı Para (3-Borsa)", out_btc)
-            self.assertIn(UNPROVEN_SIGNAL_NOTE, out_btc)
+            self.assertIn(DECISION_NOTE, out_btc)
 
         # Portfolio & /portfoy picks up live crypto price from crypto_analysis_history!
         out_pf, _ = rep_svc.handle_command("/portfoy")
         self.assertIn("BTC-USD", out_pf)
         self.assertIn("Kripto Portföy", out_pf)
+        self.assertIn(f"5-SMA trend kuralı: hedef %{by_sym['BTC'].trend_target_pct}", out_pf)
         self.assertIn(UNPROVEN_SIGNAL_NOTE, out_pf)
 
+
+class TestClosedBarsAndIntradayWatch(unittest.TestCase):
+    def test_daily_klines_drop_the_candle_still_forming(self) -> None:
+        import time as _time
+
+        now_ms = int(_time.time() * 1000)
+        day = 86_400_000
+        start = now_ms - now_ms % day - 2 * day  # two closed UTC days, then today's open candle
+
+        def kline(open_ms: int, close: float) -> list:
+            return [open_ms, "1", "2", "0.5", str(close), "10", open_ms + day - 1, "100"]
+
+        fetcher = CryptoIntelligenceFetcher()
+        fetcher._get_json = MagicMock(return_value=[kline(start, 1.0), kline(start + day, 1.1), kline(start + 2 * day, 9.9)])
+        df = fetcher.fetch_daily_ohlcv("BTC", force_refresh=True)
+        self.assertEqual(df["close"].tolist(), [1.0, 1.1])
+
+        # a cache filled before 00:00 UTC must not hide the candle that has just closed
+        fetcher._klines_cache["BTCUSDT"] = (start / 1000 + 2 * 86_400 - 60, df.iloc[:1])
+        with patch("data_provider.crypto_intelligence_fetcher.time.time", return_value=start / 1000 + 2 * 86_400 + 60):
+            self.assertEqual(len(fetcher.fetch_daily_ohlcv("BTC")), 2)
+
+    @staticmethod
+    def _report(assets: list) -> CryptoScanReport:
+        return CryptoScanReport(
+            scanned_at="2026-12-20 10:05 UTC", scan_date="2026-12-20", universe_count=len(assets),
+            btc_regime="NEUTRAL", btc_price=None, btc_sma5_exposure_pct=0.0, macro=CryptoMacroSnapshot(fetched_at="t"), assets=assets,
+        )
+
+    def test_intraday_watch_previews_the_trend_rule_and_held_stops_only(self) -> None:
+        def coin(sym, held=0.0, price=10.0, target=None, live=None, raw="IZLE"):
+            return CryptoAssetAnalysis(symbol=sym, pair=f"{sym}USDT", price=price, raw_signal=raw, held_quantity=held,
+                                       chandelier_stop=11.0, trend_target_pct=target, trend_live_target_pct=live)
+
+        record = self._report([coin("BTC", held=1.0, target=60, live=60), coin("ETH", target=0, live=0),
+                               coin("SOL", held=1.0, price=12.0), coin("ADA", held=1.0, price=10.5),
+                               coin("XRP", raw="IZLE")])
+        current = self._report([coin("BTC", held=1.0, target=60, live=40), coin("ETH", target=0, live=20),
+                                coin("SOL", held=1.0, price=10.0), coin("ADA", held=1.0, price=9.0),
+                                coin("DOT", held=1.0, price=12.0), coin("XRP", raw="AL")])
+        # a radar coin turning AL raises nothing; ADA was already under its stop at the close
+        changes = intraday_changes(record, current)
+        self.assertEqual([key for key, _ in changes], ["TREND:BTC:40", "TREND:ETH:20", "STOP:SOL"])
+        text = format_intraday_alert(changes, current.scanned_at)
+        self.assertIn("BTC: hedef %60 → %40 (🟠 AZALT)", text)
+        self.assertIn("ETH: hedef %0 → %20 (🟢 AL)", text)
+        self.assertIn("SOL: $10.00 < stop $11.00", text)
+        self.assertIn(DECISION_NOTE, text)
+        self.assertEqual(intraday_changes(record, self._report([coin("BTC", held=1.0, target=60, live=60)])), [])
+
+    def test_decision_layer_uses_the_5_sma_rule_for_btc_eth_and_radar_for_the_rest(self) -> None:
+        closes = np.linspace(100.0, 200.0, 300)
+        closes[-1] = 180.0  # under the 50/100-day averages, above the 150/200/250-day ones
+        df = pd.DataFrame({"date": [(date(2026, 1, 1) + timedelta(days=i)).isoformat() for i in range(300)],
+                           "close": closes})
+        self.assertEqual(trend_rule_targets(df, live_price=150.0), (1.0, 0.6, 0.0))
+        self.assertIsNone(trend_rule_targets(df.tail(250)))  # needs 250 closes before the last one
+
+        btc = apply_decision_layer(CryptoAssetAnalysis(symbol="BTC", pair="BTCUSDT", price=150.0), df)
+        self.assertEqual((btc.decision_code, btc.trend_prev_target_pct, btc.trend_target_pct, btc.trend_live_target_pct),
+                         ("AZALT", 100, 60, 0))
+        sol = apply_decision_layer(CryptoAssetAnalysis(symbol="SOL", pair="SOLUSDT", price=1.0, raw_signal="AL"), df)
+        self.assertEqual((sol.decision_code, sol.decision_label, sol.raw_signal), ("RADAR", "📡 RADAR", "AL"))
+        self.assertEqual([rule_code(0, 0, False), rule_code(0, 0, True), rule_code(0, 0.4, True), rule_code(0.6, 0.6, True)],
+                         ["IZLE", "SAT", "EKLE", "TUT"])
+
+    def test_midas_crypto_positions_follow_the_rule_or_stay_on_radar(self) -> None:
+        btc = crypto_position_decision({"decision_code": "TUT", "trend_target_pct": 60, "trend_prev_target_pct": 60,
+                                        "score": 40, "chandelier_stop": 1.0})
+        self.assertEqual((btc.action_code, btc.action_label, btc.trailing_stop), ("TUT", "🔵 TUT", None))
+        self.assertIn("hedef %60", btc.reason)
+        sol = crypto_position_decision({"decision_code": "RADAR", "trend_target_pct": None, "score": 71,
+                                        "chandelier_stop": 9.5})
+        self.assertEqual((sol.action_code, sol.trailing_stop), ("RADAR", 9.5))
+        self.assertEqual(crypto_position_decision(None).action_code, "RADAR")
 
 if __name__ == "__main__":
     unittest.main()

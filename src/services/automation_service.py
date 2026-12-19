@@ -2,8 +2,8 @@
 """Automation center: run the existing maintenance scripts from the web server.
 
 The user turns each job on once in the web UI; the server then keeps it
-running (the live scanner) or runs it on schedule (daily paper step, weekly
-engine cross-check), with catch-up when the PC was off at the scheduled time.
+running (the live scanner) or runs it on schedule (daily paper step, crypto
+close scan and day watch, weekly engine cross-check), with catch-up when the PC was off at the scheduled time.
 Jobs only launch the repository's own, already tested scripts with fixed
 arguments; nothing from a request reaches a command line. No job places real
 orders: the scripts themselves are paper / read-only.
@@ -52,7 +52,7 @@ class JobSpec:
     description: str
     kind: str  # "service" (kept running) | "daily" | "weekly"
     commands: Tuple[Tuple[str, ...], ...]
-    daily_at: str = "00:30"
+    daily_at: str = "00:30"  # local time; several slots as "09:05,13:05"
     requires_module: Optional[str] = None
     install_hint: Optional[str] = None
 
@@ -90,6 +90,27 @@ JOBS: Dict[str, JobSpec] = {
             requires_module="vectorbt",
             install_hint=".venv\\Scripts\\python.exe -m pip install -r requirements-research.txt",
         ),
+        # Slots are local time; 03:05 is five minutes after the 00:00 UTC daily close in Türkiye
+        # (UTC+3). Elsewhere the decisions still come from closed bars, only their timing shifts.
+        JobSpec(
+            name="crypto_close_scan",
+            label="Kripto kapanış taraması",
+            description="Günlük mum 00:00 UTC'de (TR 03:00) kapanır. 03:05'te kapanmış mumlarla BTC/ETH'nin 5-SMA "
+                        "kararları ve 100+ coin'in radar skorları kaydedilir; bildirim gönderilmez.",
+            kind="daily",
+            commands=(("scripts/crypto_scan.py", "close"),),
+            daily_at="03:05",
+        ),
+        JobSpec(
+            name="crypto_day_watch",
+            label="Kripto gün içi kontrol",
+            description="09:05, 13:05, 17:05 ve 21:05'te çalışır. Günün ilk çalışmasında günün kararlarını gönderir. "
+                        "Sonra yalnızca gün o fiyatla kapanırsa BTC/ETH'nin 5-SMA hedefi değişecekse ya da "
+                        "elinizdeki başka bir coin stop'un altına inerse uyarır.",
+            kind="daily",
+            commands=(("scripts/crypto_scan.py", "watch"),),
+            daily_at="09:05,13:05,17:05,21:05",
+        ),
     )
 }
 
@@ -104,6 +125,16 @@ def _iso(dt: Optional[datetime]) -> Optional[str]:
 
 def _parse(value: Optional[str]) -> Optional[datetime]:
     return datetime.fromisoformat(value) if value else None
+
+
+def _latest_slot(now: datetime, daily_at: str) -> datetime:
+    """The most recent scheduled moment at or before ``now`` among "HH:MM[,HH:MM…]"."""
+    slots = []
+    for text in daily_at.split(","):
+        hour, minute = (int(x) for x in text.strip().split(":"))
+        slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        slots.append(slot if slot <= now else slot - timedelta(days=1))
+    return max(slots)
 
 
 def supervisor_enabled() -> bool:
@@ -185,10 +216,7 @@ class AutomationService:
         last_ok = _parse(last.get("finished_at")) if last.get("ok") else _parse(job.get("last_success_at"))
         last_attempt = _parse(last.get("started_at"))
         if spec.kind == "daily":
-            hour, minute = (int(x) for x in spec.daily_at.split(":"))
-            slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            if now < slot:
-                slot -= timedelta(days=1)
+            slot = _latest_slot(now, spec.daily_at)
             if last_ok and last_ok >= slot:
                 return False
             retry = FAILED_DAILY_RETRY_SECONDS
@@ -208,7 +236,7 @@ class AutomationService:
         if spec.kind == "service":
             return "Sunucu açıkken sürekli"
         if spec.kind == "daily":
-            return f"Her gün {spec.daily_at} (kaçırılırsa bilgisayar açılınca)"
+            return f"Her gün {spec.daily_at.replace(',', ', ')} (kaçırılırsa bilgisayar açılınca)"
         last = _parse(job.get("last_success_at"))
         return f"Haftada bir; sıradaki en erken {_iso(last + timedelta(days=7))}" if last else "Haftada bir; ilk çalışma hemen"
 

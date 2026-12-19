@@ -36,13 +36,22 @@ from data_provider.crypto_intelligence_fetcher import (
     CryptoTickerSnapshot,
     normalize_crypto_base,
 )
+from src.services.crypto_trend_strategy import TrendConfig, action_code, current_targets
 
 logger = logging.getLogger(__name__)
 
-# Shown under every AL/SAT/TUT report built from hand-weighted scores that never
-# passed the pre-registered backtest gates (crypto 5-pillar engine, Midas decisions).
+# Only BTC and ETH have a validated decision rule (5-SMA trend; docs/STRATEGY_RESEARCH_V7_REPORT.md).
+# Every other coin is radar: its 5-pillar score ranks it but never becomes AL/SAT.
+TREND_RULE_ASSETS = ("BTC", "ETH")
+DECISION_NOTE = (
+    "ℹ️ Kararlar yalnız BTC ve ETH için 5-SMA trend kuralından gelir: geçmiş testte doğrulandı, "
+    "sanal defterde izleniyor. Diğer coin'ler radardır; puanları karar değildir ve isabeti kanıtlanmadı. "
+    "Yatırım tavsiyesi değildir."
+)
+# Midas reports: stock decisions come from hand-weighted scores that never passed the backtest gates.
 UNPROVEN_SIGNAL_NOTE = (
-    "⚠️ Bu AL/SAT/TUT kararlarının isabeti geçmiş testle kanıtlanmadı; yatırım tavsiyesi değildir."
+    "⚠️ Hisse AL/SAT/TUT kararlarının isabeti geçmiş testle kanıtlanmadı. Kripto kararları yalnız BTC ve ETH "
+    "için 5-SMA kuralından gelir; diğer coin'ler radardır. Yatırım tavsiyesi değildir."
 )
 
 DEFAULT_CRYPTO_UNIVERSE_SIZE = 100
@@ -98,6 +107,8 @@ def _signal_emoji(code: str) -> str:
         return "🔴 SAT"
     if c == "UZAK_DUR":
         return "⚪ UZAK DUR"
+    if c == "RADAR":
+        return "📡 RADAR"
     return "🟡 İZLE"
 
 
@@ -164,6 +175,10 @@ class CryptoAssetAnalysis:
     tier: str = ""  # T1 (Top-15) | T2 (16-50, >=$25M) | T3 (51+, >=$10M)
     mcap_rank: Optional[int] = None
     median_vol_30d_usd: Optional[float] = None
+    # 5-SMA rule (BTC/ETH only): % of the coin's capital to keep in the coin (0/20/.../100)
+    trend_target_pct: Optional[int] = None
+    trend_prev_target_pct: Optional[int] = None
+    trend_live_target_pct: Optional[int] = None  # if today's candle closed at the live price
 
 
 @dataclass
@@ -679,6 +694,61 @@ def score_crypto_asset(
     return res
 
 
+def trend_rule_targets(
+    ohlcv_df: Optional[pd.DataFrame], live_price: Optional[float] = None
+) -> Optional[Tuple[float, float, Optional[float]]]:
+    """5-SMA target shares at the previous close, the last close and (if given) a close at ``live_price``.
+
+    Calls the paper book's own ``current_targets`` on closed daily bars, so the scanner cannot drift
+    from the validated rule.
+    """
+    if ohlcv_df is None or ohlcv_df.empty:
+        return None
+    closes = pd.DataFrame({"c": ohlcv_df["close"].astype(float).to_numpy()}, index=pd.to_datetime(ohlcv_df["date"]))
+    cfg = TrendConfig(assets=("c",))
+    prev, now = current_targets(closes.iloc[:-1], cfg)["c"], current_targets(closes, cfg)["c"]
+    if "date" not in prev:  # shorter history than the longest average
+        return None
+    live = None
+    if live_price and live_price > 0:
+        tomorrow = pd.DataFrame({"c": [float(live_price)]}, index=[closes.index[-1] + pd.Timedelta(days=1)])
+        live = current_targets(pd.concat([closes, tomorrow]), cfg)["c"]["weight"]
+    return prev["weight"], now["weight"], live
+
+
+def rule_code(prev_weight: float, weight: float, held: bool) -> str:
+    """The 5-SMA label; for a coin you hold, AL reads EKLE and a cash target (İZLE) reads SAT."""
+    code = action_code(prev_weight, weight)
+    return {"AL": "EKLE", "IZLE": "SAT"}.get(code, code) if held else code
+
+
+def apply_decision_layer(a: CryptoAssetAnalysis, ohlcv_df: Optional[pd.DataFrame]) -> CryptoAssetAnalysis:
+    """Decisions come only from the validated 5-SMA rule (BTC, ETH); every other coin becomes RADAR.
+
+    The 5-pillar engine's own view stays in raw_signal / total_score for ranking and later calibration.
+    """
+    targets = trend_rule_targets(ohlcv_df, a.price) if a.symbol in TREND_RULE_ASSETS else None
+    if targets is None:
+        a.decision_code = "RADAR"
+    else:
+        prev, now, live = targets
+        a.trend_prev_target_pct, a.trend_target_pct = round(prev * 100), round(now * 100)
+        a.trend_live_target_pct = None if live is None else round(live * 100)
+        a.decision_code = rule_code(prev, now, a.held_quantity > 0)
+    a.decision_label = _signal_emoji(a.decision_code)
+    return a
+
+
+def _radar_line(a: CryptoAssetAnalysis) -> str:
+    rs = f" RS30g:{_fmt_pct(a.rs_vs_btc_30d)}" if a.rs_vs_btc_30d is not None else ""
+    fr = f" FR:{a.funding_pct:+.3f}%" if a.funding_pct is not None else ""
+    tags = f" {' '.join(a.anomaly_tags[:2])}" if a.anomaly_tags else ""
+    return (
+        f"{a.symbol} — {a.total_score}p | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)}) | "
+        f"5SMA:%{a.sma5_exposure_pct:.0f}{rs}{fr}{tags}"
+    )
+
+
 class CryptoSignalService:
     """Orchestrates 100+ crypto scanning, SQLite persistence, and Telegram formatting."""
 
@@ -946,6 +1016,8 @@ class CryptoSignalService:
             else:
                 final_assets.append(a)
 
+        for a in final_assets:
+            apply_decision_layer(a, ohlcv_map.get(a.symbol))
         final_assets.sort(key=lambda x: (-x.total_score, -x.quote_volume_24h_usd))
         radar_movers = list(getattr(self.fetcher, "radar_movers", None) or [])
         report = CryptoScanReport(
@@ -992,7 +1064,7 @@ class CryptoSignalService:
             held_weight_pct=float(h_info.get("weight_pct") or 0.0),
             account_position_count=max(held_count, 1),
         )
-        return analysis, macro, btc_regime
+        return apply_decision_layer(analysis, ohlcv), macro, btc_regime
 
     def _save_scan_report(self, report: CryptoScanReport) -> None:
         conn = self._connect()
@@ -1128,6 +1200,9 @@ class CryptoSignalService:
                     tier=str(payload.get("tier") or ""),
                     mcap_rank=payload.get("mcap_rank"),
                     median_vol_30d_usd=payload.get("median_vol_30d_usd"),
+                    trend_target_pct=payload.get("trend_target_pct"),
+                    trend_prev_target_pct=payload.get("trend_prev_target_pct"),
+                    trend_live_target_pct=payload.get("trend_live_target_pct"),
                 )
                 assets.append(a)
 
@@ -1154,7 +1229,7 @@ class CryptoSignalService:
         regime_tr = {"BULL": "🟢 BOĞA", "BEAR": "🔴 AYI", "NEUTRAL": "🟡 NÖTR"}.get(report.btc_regime, report.btc_regime)
         lines = [
             f"🪙 Kripto Piyasa Radarı ({report.universe_count} Coin Tarandı · {report.scanned_at})",
-            f"• BTC Rejimi: {regime_tr} | BTC: {_fmt_price(report.btc_price)} | 5-SMA: %{report.btc_sma5_exposure_pct:.0f}",
+            f"• BTC Rejimi: {regime_tr} | BTC günlük kapanış: {_fmt_price(report.btc_price)} | 5-SMA: %{report.btc_sma5_exposure_pct:.0f}",
         ]
         fg_str = f"{m.fear_greed_value}/100 ({m.fear_greed_label})" if m.fear_greed_value is not None else "N/A"
         btcd_str = f"%{m.btc_dominance_pct:.1f}" if m.btc_dominance_pct is not None else "N/A"
@@ -1167,49 +1242,50 @@ class CryptoSignalService:
         lines.append(f"• Stablecoin Likiditesi: {stbl_str}")
         return lines
 
+    @staticmethod
+    def format_decision_lines(report: CryptoScanReport) -> List[str]:
+        by_sym = {a.symbol: a for a in report.assets}
+        lines = ["", "🧭 Karar — 5-SMA trend kuralı (hedef: o coin'e ayırdığınız paranın coin'de duracak kısmı):"]
+        for sym in TREND_RULE_ASSETS:
+            a = by_sym.get(sym)
+            if a is None or a.trend_target_pct is None:
+                lines.append(f"• {sym}: bu taramada 5-SMA kararı yok")
+                continue
+            live = ""
+            if a.trend_live_target_pct is not None and a.trend_live_target_pct != a.trend_target_pct:
+                live = f" | bugün bu fiyatla kapanırsa %{a.trend_live_target_pct}"
+            lines.append(
+                f"• {sym}: {a.decision_label} — hedef %{a.trend_target_pct} (önceki gün %{a.trend_prev_target_pct})"
+                f" | {_fmt_price(a.price)}{live}"
+            )
+        return lines
+
     def format_overview_report(self, report: CryptoScanReport) -> str:
         lines = self.format_macro_header(report)
+        trending = sum(1 for a in report.assets if a.sma5_exposure_pct >= 60)
+        lines.append(f"• Radar genişliği: {len(report.assets)} coin'in {trending}'i yükseliş trendinde (5-SMA ≥ %60)")
+        lines += self.format_decision_lines(report)
 
-        counts: Dict[str, int] = {}
-        for a in report.assets:
-            counts[a.decision_code] = counts.get(a.decision_code, 0) + 1
-        lines.append(
-            f"• Dağılım: 🟢AL:{counts.get('AL',0)+counts.get('EKLE',0)} | "
-            f"🔵TUT:{counts.get('TUT',0)} | 🟡İZLE:{counts.get('IZLE',0)} | "
-            f"🟠AZALT:{counts.get('AZALT',0)} | 🔴SAT:{counts.get('SAT',0)} | ⚪UZAK:{counts.get('UZAK_DUR',0)}"
-        )
-
-        # Held positions first if any
         held = [a for a in report.assets if a.held_quantity > 0]
         if held:
             lines.append("\n💼 Kripto Portföyünüz:")
             for a in held:
                 pnl = f" ({a.held_pnl_pct:+.1f}%)" if a.held_pnl_pct is not None else ""
-                lines.append(
-                    f"• {a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)}{pnl} | Stop: {_fmt_price(a.chandelier_stop)}"
+                extra = (
+                    f" — hedef %{a.trend_target_pct}"
+                    if a.trend_target_pct is not None
+                    else f" ({a.total_score}p) | Stop: {_fmt_price(a.chandelier_stop)}"
                 )
+                lines.append(f"• {a.symbol} — {a.decision_label}{extra} | {_fmt_price(a.price)}{pnl}")
 
-        # Core Majors
-        by_sym = {a.symbol: a for a in report.assets}
-        lines.append("\n🧭 Çekirdek Majörler:")
-        for sym in CORE_CRYPTO_MAJORS:
-            a = by_sym.get(sym)
-            if not a:
-                continue
-            fr = f" FR:{a.funding_pct:+.3f}%" if a.funding_pct is not None else ""
-            lines.append(
-                f"• {a.symbol}: {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} ({_fmt_pct(a.change_24h_pct)}) | 5SMA:%{a.sma5_exposure_pct:.0f}{fr}"
-            )
-
-        # Top 8 highest-scoring across entire tiered universe
-        lines.append(f"\n🏆 Evrende En Güçlü 8 Coin:")
-        for idx, a in enumerate(report.assets[:8], 1):
-            tags = f" {' '.join(a.anomaly_tags[:2])}" if a.anomaly_tags else ""
-            rs = f" RS30g:{_fmt_pct(a.rs_vs_btc_30d)}" if a.rs_vs_btc_30d is not None else ""
-            tier_tag = f"[{a.tier}] " if a.tier else ""
-            lines.append(
-                f"{idx}. {tier_tag}{a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)}){rs}{tags}"
-            )
+        radar = [a for a in report.assets if a.symbol not in TREND_RULE_ASSETS]
+        by_sym = {a.symbol: a for a in radar}
+        majors = [by_sym[s] for s in CORE_CRYPTO_MAJORS if s in by_sym]
+        if majors:
+            lines.append("\n📡 Radar — Büyük Coin'ler (5 sütun skoru, karar değil):")
+            lines += [f"• {_radar_line(a)}" for a in majors]
+        lines.append("\n📡 Radar — En Yüksek Skorlu 8 Coin (karar değil):")
+        lines += [f"{i}. {f'[{a.tier}] ' if a.tier else ''}{_radar_line(a)}" for i, a in enumerate(radar[:8], 1)]
 
         # Notable Movers / Anomalies inside scored universe
         movers_up = sorted(report.assets, key=lambda x: x.change_24h_pct, reverse=True)[:4]
@@ -1227,47 +1303,24 @@ class CryptoSignalService:
             )
             lines.append(f"\n📡 Evren Dışı Hareket Radarı (Puanlanmaz): {rad_txt}")
 
-        lines.append("\n💡 Detay: /kripto BTC | Sinyaller: /kripto sinyaller | Canlı Tarama: /kripto tara")
-        lines.append(UNPROVEN_SIGNAL_NOTE)
+        lines.append("\n💡 Detay: /kripto BTC | Radar listesi: /kripto sinyaller | Canlı Tarama: /kripto tara")
+        lines.append(DECISION_NOTE)
         return "\n".join(lines)
 
     def format_signals_report(self, report: CryptoScanReport) -> str:
         lines = self.format_macro_header(report)
-        buys = [a for a in report.assets if a.decision_code in {"AL", "EKLE"}]
-        holds = [a for a in report.assets if a.decision_code == "TUT"]
-        sells = [a for a in report.assets if a.decision_code in {"SAT", "AZALT"}]
-        anomalies = [a for a in report.assets if a.anomaly_tags][:10]
-
-        lines.append(f"\n🟢 AL / EKLE Sinyalleri ({len(buys)}):")
-        if buys:
-            for a in buys[:15]:
-                lines.append(
-                    f"• {a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)}, 30g:{_fmt_pct(a.change_30d_pct)}) | Stop:{_fmt_price(a.chandelier_stop)}"
-                )
-        else:
-            lines.append("• Şu an sert veto kapılarını geçen AL/EKLE sinyali yok.")
-
-        if holds:
-            lines.append(f"\n🔵 TUT (Portföy — {len(holds)}):")
-            for a in holds[:10]:
-                lines.append(f"• {a.symbol} ({a.total_score}p) | {_fmt_price(a.price)} | Stop:{_fmt_price(a.chandelier_stop)}")
-
-        lines.append(f"\n🔴 SAT / 🟠 AZALT ({len(sells)}):")
-        if sells:
-            for a in sells[:12]:
-                lines.append(
-                    f"• {a.symbol} — {a.decision_label} ({a.total_score}p) | {_fmt_price(a.price)} (24s:{_fmt_pct(a.change_24h_pct)})"
-                )
-        else:
-            lines.append("• Kritik SAT/AZALT sinyali yok.")
-
+        lines += self.format_decision_lines(report)
+        radar = [a for a in report.assets if a.symbol not in TREND_RULE_ASSETS]
+        lines.append("\n📡 Radar — 5 Sütun Skoru En Yüksek 15 Coin (karar değil):")
+        lines += [f"• {_radar_line(a)} | Stop:{_fmt_price(a.chandelier_stop)}" for a in radar[:15]]
+        anomalies = [a for a in radar if a.anomaly_tags][:8]
         if anomalies:
-            lines.append("\n🔍 Anomali / Kırılım / Squeeze Radarı (Top-100):")
-            for a in anomalies[:8]:
-                lines.append(
-                    f"• {a.symbol} ({a.total_score}p, {a.decision_label}) — {', '.join(a.anomaly_tags[:2])} | 24s:{_fmt_pct(a.change_24h_pct)}"
-                )
-        lines.append("\n" + UNPROVEN_SIGNAL_NOTE)
+            lines.append("\n🔍 Anomali / Kırılım / Squeeze Radarı:")
+            lines += [
+                f"• {a.symbol} ({a.total_score}p) — {', '.join(a.anomaly_tags[:2])} | 24s:{_fmt_pct(a.change_24h_pct)}"
+                for a in anomalies
+            ]
+        lines.append("\n" + DECISION_NOTE)
         return "\n".join(lines)
 
     @staticmethod
@@ -1277,9 +1330,19 @@ class CryptoSignalService:
         btc_regime: str,
     ) -> str:
         lines = [
-            f"🪙 {a.symbol} ({a.pair}) — {a.decision_label} | Skor: {a.total_score}/100",
+            f"🪙 {a.symbol} ({a.pair}) — {a.decision_label} | Radar skoru: {a.total_score}/100",
             f"• Fiyat: {_fmt_price(a.price)} | 24s: {_fmt_pct(a.change_24h_pct)} | 7g: {_fmt_pct(a.change_7d_pct)} | 30g: {_fmt_pct(a.change_30d_pct)} | 90g: {_fmt_pct(a.change_90d_pct)}",
             f"• 24s Hacim: {_fmt_usd_compact(a.quote_volume_24h_usd)} | Hacim Oranı (20g): {a.volume_ratio_20d or '-'}x",
+            (
+                f"🧭 Karar (5-SMA trend kuralı): hedef %{a.trend_target_pct} (önceki gün %{a.trend_prev_target_pct})"
+                + (
+                    f" | bugün bu fiyatla kapanırsa %{a.trend_live_target_pct}"
+                    if a.trend_live_target_pct not in (None, a.trend_target_pct)
+                    else ""
+                )
+                if a.trend_target_pct is not None
+                else "🧭 Karar: bu coin için doğrulanmış kural yok; aşağıdakiler yalnızca radar bilgisidir."
+            ),
             "",
             "📊 5-Sütun Puan Dağılımı:",
             f"• 1) Trend & 5-SMA: {a.score_trend:.1f}/30 (5-SMA: %{a.sma5_exposure_pct:.0f} | SMA200: {'Üstünde ✅' if a.above_sma200 else ('Altında ❌' if a.above_sma200 is False else 'N/A')} | ADX: {a.adx_14 or '-'})",
@@ -1307,6 +1370,55 @@ class CryptoSignalService:
             lines.append(f"🏷️ Etiketler: {' · '.join(a.anomaly_tags)}")
         if a.veto_reasons:
             lines.append(f"🛡️ Aktif Veto: {'; '.join(a.veto_reasons)}")
-        lines.append(f"🎯 Karar Gerekçesi: {a.rationale}")
-        lines.append(UNPROVEN_SIGNAL_NOTE)
+        lines.append(f"📡 Radar yorumu (5 sütun): {a.rationale}")
+        lines.append(DECISION_NOTE)
         return "\n".join(lines)
+
+
+def intraday_changes(record: CryptoScanReport, current: CryptoScanReport) -> List[Tuple[str, str]]:
+    """What changed since the closing scan, as (alert key, Telegram line).
+
+    BTC/ETH: the 5-SMA target today's candle would give if it closed at the live price, when it
+    differs from the target of record. Other coins you hold: the live price under the radar's
+    trailing stop (risk information, not a decision). Radar coins never raise a buy alert.
+    """
+    before = {a.symbol: a for a in record.assets}
+    out: List[Tuple[str, str]] = []
+    for a in current.assets:
+        prev = before.get(a.symbol)
+        if a.symbol in TREND_RULE_ASSETS:
+            target = prev.trend_target_pct if prev and prev.trend_target_pct is not None else a.trend_target_pct
+            live = a.trend_live_target_pct
+            if target is not None and live is not None and live != target:
+                code = rule_code(target / 100, live / 100, a.held_quantity > 0)
+                out.append(
+                    (
+                        f"TREND:{a.symbol}:{live}",
+                        f"• {a.symbol}: hedef %{target} → %{live} ({_signal_emoji(code)}) | {_fmt_price(a.price)}",
+                    )
+                )
+        elif (
+            a.held_quantity > 0
+            and a.chandelier_stop
+            and a.price < a.chandelier_stop
+            and not (prev and prev.chandelier_stop and prev.price < prev.chandelier_stop)
+        ):
+            out.append(
+                (f"STOP:{a.symbol}", f"• {a.symbol}: {_fmt_price(a.price)} < stop {_fmt_price(a.chandelier_stop)}")
+            )
+    return out
+
+
+def format_intraday_alert(changes: List[Tuple[str, str]], scanned_at: str) -> str:
+    trend = [line for key, line in changes if key.startswith("TREND:")]
+    stops = [line for key, line in changes if key.startswith("STOP:")]
+    lines = [f"⏱ Gün içi kripto kontrolü ({scanned_at})"]
+    if trend:
+        lines += ["\n🧭 Gün bu fiyatla kapanırsa 5-SMA hedefi değişir:", *trend]
+    if stops:
+        lines += ["\n⚠️ Elinizdeki coin'lerde fiyat stop'un altında (radar, karar değil):", *stops]
+    lines.append(
+        "\nGün içi fiyatla hesaplandı; karar 00:00 UTC (TR 03:00) kapanışında kesinleşir. Günün kararları: /kripto"
+    )
+    lines.append(DECISION_NOTE)
+    return "\n".join(lines)

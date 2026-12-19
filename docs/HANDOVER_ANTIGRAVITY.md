@@ -27,7 +27,7 @@ Bu not `docs/CLAUDE_HANDOVER.md`'nin devamıdır. O dosyanın 3. bölümü, v1.0
 2. **Motorlar doğrulandı, kâr kanıtlanmadı.** `scripts/crosscheck_engines.py` ile turnuva motoru, kripto dilim motoru ve hisse sanal defteri bağımsız bir kütüphaneyle (vectorbt) karşılaştırıldı; hesap hatası yok. Bu yalnızca hesapların doğru olduğunu gösterir, stratejilerin kazandıracağını göstermez.
 3. **meta_a ileri sınavı için yorum notu:** Sanal defter aylık dengelediği için ay içindeki 208 ağırlık değişikliğini geç uyguluyor. Defter, sınavın beklentisinin yılda ~1,2 puan (120 günde ~0,6 puan) gerisinde kalıyor. Sınav kuralları **değiştirilmeyecek**; 14 Mayıs 2027 değerlendirmesinde bu fark yazılı olarak hesaba katılacak.
 4. **Belge düzeltmesi:** Kripto trend kuralı "yılda birkaç kez" değil, BTC+ETH toplamında yılda 70–131 küçük ayarlama yapıyor. Tarayıcının çalıştırdığı modelin 2022+ sonucu %16,7; turnuvadaki %17,8 günlük dengeleme modelinden geliyor.
-5. **Otomasyon Merkezi (1 Aralık 2026):** Kullanıcı betiklerle uğraşmak istemiyor. Tarayıcı, günlük sanal defter adımı ve motor sağlaması artık web'deki `/automation` sayfasından düğmeyle açılıyor ve sunucunun içinde çalışıyor (`src/services/automation_service.py`, `docs/turkey-personal-setup.md` §6.9). G5.1 bununla kapandı; `start.ps1 -WithScanner` yazılmayacak. Kullanıcıya yeni komut önerme: yeni periyodik işleri `JOBS` listesine ekle ve sayfada düğme olarak sun.
+5. **Otomasyon Merkezi (1 Aralık 2026):** Kullanıcı betiklerle uğraşmak istemiyor. Tarayıcı, günlük sanal defter adımı, motor sağlaması ve kripto 5 sütunlu tarama (19 Aralık'tan beri `crypto_close_scan` 03:05 + `crypto_day_watch` 09:05/13:05/17:05/21:05; 23:15 hisse analizinden çıkarıldı) artık web'deki `/automation` sayfasından düğmeyle açılıyor ve sunucunun içinde çalışıyor (`src/services/automation_service.py`, `docs/turkey-personal-setup.md` §6.9). G5.1 bununla kapandı; `start.ps1 -WithScanner` yazılmayacak. Kullanıcıya yeni komut önerme: yeni periyodik işleri `JOBS` listesine ekle ve sayfada düğme olarak sun.
 6. **Sıradaki işler:** G5.2 (60 gün + 10 dolum ölçümü) → G3.2 kontrol noktaları (21 Ara, 6 Oca, 19 Şub, 2 Nis). G5.3 (Testnet) yalnızca G5.2 geçilince ve kullanıcı onayıyla.
 
 ## 1. Tek cümlelik durum
@@ -305,6 +305,15 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 - `v6_tri` dördüncü sanal defter olarak günlük adıma, ileri sınava (ilk adımda otomatik dondurulur), `/simple` ve performans karnesine bağlandı. Kendi 120 günlük sınavı diğer üçünden ayrı sayılır.
 - v6 fiyatları ortak fiyat tablosuna sol birleştirmeyle eklenir; dondurulmuş üç defterin tarih ekseni değişmez.
 - Motor sağlaması (`crosscheck_engines.py`): dört stratejinin hepsi geçti; `v6_tri` sanal defter ↔ vectorbt farkı 0,01 puan.
+
+**Araştırma v7 — kripto sinyal yöntemleri, coin evreni, TUT (19 Aralık 2026):**
+- `docs/STRATEGY_RESEARCH_V7_REPORT.md`, kümülatif deneme 47. Binance'ten kaldırılmış çiftler dahil 721 çift; değerlendirme 2019+; nakit BIL getirir.
+- Hiçbir yeni kural 5/5 kapıyı geçmedi. En çok G5'te (canlı 5-SMA kuralını 25 bps'de +0,05 Sharpe geçmek) ve G1'de (dört dönemin üçünde BIL üstü) kaldılar. Canlı 5-SMA (BTC+ETH) kontrol grubu en iyisi olarak kaldı: BIL üstü Sharpe 1,03 (25 bps), CAGR %50,5, en büyük düşüş −%52,4.
+- Donchian-9 + %25 vol hedefi (Zarattini vd. 2025) benzer Sharpe'ı (1,06) çok daha küçük düşüşle (−%12,6) ama düşük getiriyle (%17,9) verdi; makaledeki Sharpe > 1,5 tekrarlanmadı. Top-10/Top-20 evren Sharpe'ı artırmadı.
+- Canlı 5 sütunlu motorun fiyat/hacim kısmı (türev, on-chain, duygu sütunları nötr) Top-20'de Sharpe 0,59, düşüş −%54,9: 1/5 kapı. AL etiketi 30 günde SAT+UZAK'tan +%12 iyi ama t = 2,82 (ZAYIF). Bir gün geç işlem bu motoru iyileştiriyor (0,62 → 0,71).
+- TUT: 6 çiftin 3'ünde yararlı (`KANITLANMADI`). Hızlı sinyallerde (Donchian, canlı motor) devri yarıya indirip Sharpe'ı artırıyor; yavaş SMA200'de bant fayda vermiyor. Canlı motordan TUT çıkarılırsa Sharpe 0,59 → 0,40.
+- İsabet oranı kâr değil: RSI(2) %71 isabetle en zayıf kurallardan; 5-SMA %24 isabetle en kârlısı.
+- Uygulanan sonuç: Telegram/Midas kripto AL/SAT/TUT kararları yalnız BTC/ETH için 5-SMA kuralından (`apply_decision_layer`); 100+ coin 📡 RADAR (skor var, karar yok). 5 sütunlu motorun kendi görüşü `raw_signal`/`total_score` olarak kaydedilmeye devam ediyor; motor ileri veride kanıtlanmadan karar katmanına alınmayacak.
 
 **Testler (12 Aralık 2026):**
 - Backend `pytest -m "not network"`: 6112 geçti, 20 kaldı. 17'si E:\ `.env` ayarlarına bağlı (boş `ENV_FILE` ile geçiyor). Kalan 3'ü (`test_free_news_rss_provider.py` ×2, `test_config_validate_structured.py::test_no_search_engine_is_info`) `2bde493` commit'inden beri bozuk: testler Yahoo RSS kaynağı ve varsayılan açık ücretsiz arama öncesindeki davranışı bekliyor.

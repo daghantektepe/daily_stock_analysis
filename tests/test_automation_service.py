@@ -30,6 +30,8 @@ def fake_jobs(tmp_path: Path, monkeypatch):
     monkeypatch.setitem(JOBS, "daily_paper_step", replace(JOBS["daily_paper_step"], commands=(("scripts/ok.py",), ("scripts/ok.py",))))
     monkeypatch.setitem(JOBS, "engine_crosscheck", replace(JOBS["engine_crosscheck"], commands=(("scripts/ok.py",),),
                                                            requires_module=None))
+    for name in ("crypto_close_scan", "crypto_day_watch"):
+        monkeypatch.setitem(JOBS, name, replace(JOBS[name], commands=(("scripts/ok.py",),)))
     return tmp_path
 
 
@@ -72,6 +74,20 @@ def test_daily_job_runs_once_per_slot_with_catch_up_and_failure_backoff(fake_job
     assert service.is_due("daily_paper_step", datetime(2026, 12, 3, 1, 40))
     job["enabled"] = False
     assert not service.is_due("daily_paper_step", datetime(2026, 12, 3, 1, 40))
+
+
+def test_daily_job_with_several_slots_runs_once_per_slot(fake_jobs: Path) -> None:
+    service = _service(fake_jobs)
+    job = service._job_state("crypto_day_watch")  # 09:05, 13:05, 17:05, 21:05
+    job["enabled"] = True
+    job["last_run"] = {"started_at": "2026-12-20T09:05:00", "finished_at": "2026-12-20T09:06:00", "ok": True}
+    job["last_success_at"] = "2026-12-20T09:06:00"
+    assert not service.is_due("crypto_day_watch", datetime(2026, 12, 20, 13, 0))
+    assert service.is_due("crypto_day_watch", datetime(2026, 12, 20, 13, 5))
+    assert service.is_due("crypto_day_watch", datetime(2026, 12, 21, 2, 0))  # 21:05 missed overnight -> catch up
+    job["last_success_at"] = job["last_run"]["finished_at"] = "2026-12-20T21:06:00"
+    assert not service.is_due("crypto_day_watch", datetime(2026, 12, 21, 9, 0))
+    assert "09:05, 13:05, 17:05, 21:05" in service.next_run_text("crypto_day_watch")
 
 
 def test_weekly_job_and_missing_dependency(fake_jobs: Path, monkeypatch) -> None:

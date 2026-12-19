@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from data_provider.base import normalize_stock_code
 from src.config import get_config
 from src.repositories.portfolio_repo import PortfolioRepository
-from src.services.crypto_signal_service import UNPROVEN_SIGNAL_NOTE
+from src.services.crypto_signal_service import UNPROVEN_SIGNAL_NOTE, _signal_emoji
 from src.services.portfolio_import_service import PortfolioImportService
 from src.services.portfolio_service import PortfolioConflictError, PortfolioService
 from src.services.telegram_report_service import (
@@ -284,6 +284,28 @@ def resolve_position_decision(
         "Trend/destek korunuyor; iz süren stop kırılmadıkça pozisyonu sürdür",
         trailing_stop,
         score,
+    )
+
+
+def crypto_position_decision(snapshot: Optional[Dict[str, Any]]) -> PositionDecision:
+    """BTC/ETH follow the 5-SMA rule saved by the crypto scan; other coins have no validated rule (radar)."""
+    if not snapshot:
+        return PositionDecision("RADAR", "📡 RADAR", "Kayıtlı kripto taraması yok: /kripto tara")
+    if snapshot.get("trend_target_pct") is not None:
+        code = snapshot["decision_code"]
+        return PositionDecision(
+            code,
+            _signal_emoji(code),
+            f"5-SMA trend kuralı: hedef %{snapshot['trend_target_pct']} (önceki gün %{snapshot['trend_prev_target_pct']})",
+            None,
+            snapshot.get("score"),
+        )
+    return PositionDecision(
+        "RADAR",
+        "📡 RADAR",
+        "Bu coin için doğrulanmış kural yok; skor ve stop yalnızca bilgi",
+        snapshot.get("chandelier_stop"),
+        snapshot.get("score"),
     )
 
 
@@ -840,7 +862,7 @@ class MidasPortfolioService:
                 base = sym.upper().replace("-USD", "").replace("USDT", "")
                 row = conn.execute(
                     """
-                    SELECT price, score, raw_signal, decision_code, chandelier_stop, scan_date
+                    SELECT price, score, raw_signal, decision_code, chandelier_stop, scan_date, payload_json
                     FROM crypto_analysis_history
                     WHERE UPPER(symbol) = ?
                     ORDER BY scan_date DESC, id DESC LIMIT 1
@@ -848,6 +870,7 @@ class MidasPortfolioService:
                     (base,),
                 ).fetchone()
                 if row:
+                    payload = json.loads(row[6]) if row[6] else {}
                     out[sym] = {
                         "price": float(row[0]) if row[0] is not None else None,
                         "score": int(row[1]) if row[1] is not None else None,
@@ -855,6 +878,8 @@ class MidasPortfolioService:
                         "decision_code": str(row[3] or "TUT"),
                         "chandelier_stop": float(row[4]) if row[4] is not None else None,
                         "scan_date": str(row[5] or ""),
+                        "trend_target_pct": payload.get("trend_target_pct"),
+                        "trend_prev_target_pct": payload.get("trend_prev_target_pct"),
                     }
         except Exception:
             return {}
@@ -922,12 +947,7 @@ class MidasPortfolioService:
                     if cs
                     else None
                 )
-                dec = resolve_position_decision(
-                    held=p,
-                    analysis=latest_row,
-                    account_position_count=counts_by_acc.get(p.account_id, 1),
-                )
-                evaluated.append((p, latest_row, dec))
+                evaluated.append((p, latest_row, crypto_position_decision(cs)))
                 continue
             hist = self.report_service.get_stock_history(p.symbol, limit=1)
             latest_row = hist[0] if hist else None

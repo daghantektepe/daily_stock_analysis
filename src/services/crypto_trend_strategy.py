@@ -256,6 +256,15 @@ def current_targets(prices: pd.DataFrame, config: TrendConfig = TrendConfig()) -
     return targets
 
 
+def action_code(prev_weight: float, weight: float) -> str:
+    """Decision label from the previous and current target share: AL / EKLE / TUT / AZALT / SAT / IZLE."""
+    if weight > prev_weight:
+        return "AL" if prev_weight <= 0 else "EKLE"
+    if weight < prev_weight:
+        return "SAT" if weight <= 0 else "AZALT"
+    return "TUT" if weight > 0 else "IZLE"
+
+
 def load_daily_closes(assets: Sequence[str], start: str = "2015-01-01") -> pd.DataFrame:
     """Daily closes preferring Binance Spot public klines, with Yahoo Finance fallback."""
     from data_provider.binance_fetcher import BinanceFetcher
@@ -301,6 +310,7 @@ __all__ = [
     "DEFAULT_SMA_WINDOWS",
     "Sleeve",
     "TrendConfig",
+    "action_code",
     "current_targets",
     "load_daily_closes",
     "robustness_grid",

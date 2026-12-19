@@ -412,7 +412,8 @@ class CryptoIntelligenceFetcher:
             return pd.DataFrame()
         now = time.time()
         cached = self._klines_cache.get(pair)
-        if not force_refresh and cached is not None and (now - cached[0]) < self.klines_ttl_seconds:
+        same_utc_day = cached is not None and cached[0] // 86400 == now // 86400  # no daily close since the fetch
+        if not force_refresh and same_utc_day and (now - cached[0]) < self.klines_ttl_seconds:
             return cached[1]
 
         rows = None
@@ -436,6 +437,8 @@ class CryptoIntelligenceFetcher:
         for r in rows:
             if not isinstance(r, list) or len(r) < 8:
                 continue
+            if float(r[6]) >= now * 1000.0:
+                continue  # today's UTC candle is still forming: indicators use closed daily bars only
             dt = datetime.fromtimestamp(int(r[0]) / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
             o = _safe_float(r[1])
             h = _safe_float(r[2])
