@@ -25,6 +25,8 @@ from api.v1.schemas.stocks import (
     KLineData,
     StockHistoryResponse,
     StockQuote,
+    StockSearchItem,
+    StockSearchResponse,
 )
 from api.v1.schemas.history import WatchlistRequest, WatchlistResponse
 from api.v1.schemas.common import ErrorResponse
@@ -97,14 +99,14 @@ def _validate_and_normalize_stock_code(code: str) -> str:
     if not stripped:
         raise HTTPException(
             status_code=400,
-            detail={"error": "invalid_stock_code", "message": "股票代码不能为空"},
+            detail={"error": "invalid_stock_code", "message": "Hisse kodu boş olamaz"},
         )
     if not _STOCK_CODE_RE.match(stripped):
         raise HTTPException(
             status_code=400,
             detail={
                 "error": "invalid_stock_code",
-                "message": f"'{stripped}' 不是合法的股票代码格式",
+                "message": f"'{stripped}' geçerli bir hisse kodu biçimi değil",
             },
         )
     return normalize_stock_code(stripped)
@@ -141,7 +143,7 @@ def extract_from_image(
     if not file or not file.filename:
         raise HTTPException(
             status_code=400,
-            detail={"error": "bad_request", "message": "未提供文件，请使用表单字段 file 上传图片"},
+            detail={"error": "bad_request", "message": "Dosya sağlanmadı; görseli file alanı ile yükleyin"},
         )
 
     content_type = (file.content_type or "").split(";")[0].strip().lower()
@@ -150,7 +152,7 @@ def extract_from_image(
             status_code=400,
             detail={
                 "error": "unsupported_type",
-                "message": f"不支持的类型: {content_type}。允许: {ALLOWED_MIME_STR}",
+                "message": f"Desteklenmeyen dosya türü: {content_type}. İzin verilenler: {ALLOWED_MIME_STR}",
             },
         )
 
@@ -162,7 +164,7 @@ def extract_from_image(
                 status_code=400,
                 detail={
                     "error": "file_too_large",
-                    "message": f"图片超过 {MAX_SIZE_BYTES // (1024 * 1024)}MB 限制",
+                    "message": f"Görsel boyutu {MAX_SIZE_BYTES // (1024 * 1024)}MB sınırını aşıyor",
                 },
             )
     except HTTPException:
@@ -171,7 +173,7 @@ def extract_from_image(
         logger.warning(f"读取上传文件失败: {e}")
         raise HTTPException(
             status_code=400,
-            detail={"error": "read_failed", "message": "读取上传文件失败"},
+            detail={"error": "read_failed", "message": "Yüklenen dosya okunamadı"},
         )
 
     try:
@@ -191,7 +193,7 @@ def extract_from_image(
         logger.error(f"图片提取失败: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail={"error": "internal_error", "message": "图片提取失败"},
+            detail={"error": "internal_error", "message": "Görselden kod çıkarılamadı"},
         )
 
 
@@ -223,13 +225,13 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
             logger.warning("[parse_import] JSON parse failed: %s", e)
             raise HTTPException(
                 status_code=400,
-                detail={"error": "invalid_json", "message": f"JSON 解析失败: {e}"},
+                detail={"error": "invalid_json", "message": f"JSON ayrıştırma hatası: {e}"},
             )
         text = body.get("text") if isinstance(body, dict) else None
         if not text or not isinstance(text, str):
             raise HTTPException(
                 status_code=400,
-                detail={"error": "bad_request", "message": "未提供 text，请使用 {\"text\": \"...\"}"},
+                detail={"error": "bad_request", "message": "Metin sağlanmadı; {\"text\": \"...\"} gönderin"},
             )
         try:
             items = parse_import_from_text(text)
@@ -247,7 +249,7 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
         if not file or not hasattr(file, "read"):
             raise HTTPException(
                 status_code=400,
-                detail={"error": "bad_request", "message": "未提供文件，请使用表单字段 file"},
+                detail={"error": "bad_request", "message": "Dosya sağlanmadı; file alanını kullanın"},
             )
         file_size = getattr(file, "size", None)
         if isinstance(file_size, int) and file_size > MAX_FILE_BYTES:
@@ -255,7 +257,7 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
                 status_code=400,
                 detail={
                     "error": "file_too_large",
-                    "message": f"文件超过 {MAX_FILE_BYTES // (1024 * 1024)}MB 限制",
+                    "message": f"Dosya boyutu {MAX_FILE_BYTES // (1024 * 1024)}MB sınırını aşıyor",
                 },
             )
         try:
@@ -265,7 +267,7 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
                     status_code=400,
                     detail={
                         "error": "file_too_large",
-                        "message": f"文件超过 {MAX_FILE_BYTES // (1024 * 1024)}MB 限制",
+                        "message": f"Dosya boyutu {MAX_FILE_BYTES // (1024 * 1024)}MB sınırını aşıyor",
                     },
                 )
         except HTTPException:
@@ -281,7 +283,7 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
             )
             raise HTTPException(
                 status_code=400,
-                detail={"error": "read_failed", "message": "读取文件失败"},
+                detail={"error": "read_failed", "message": "Dosya okunamadı"},
             )
         filename = getattr(file, "filename", None) or ""
         try:
@@ -301,7 +303,7 @@ async def parse_import(request: Request) -> ExtractFromImageResponse:
             status_code=400,
             detail={
                 "error": "bad_request",
-                "message": "请使用 multipart/form-data 上传文件，或 application/json 提交 {\"text\": \"...\"}",
+                "message": "Lütfen multipart/form-data ile dosya yükleyin veya JSON metin gönderin",
             },
         )
 
@@ -328,12 +330,12 @@ def get_watchlist(
 ) -> WatchlistResponse:
     try:
         codes = _read_watchlist_codes(service)
-        return WatchlistResponse(stock_codes=codes, message=f"当前自选 {len(codes)} 只股票")
+        return WatchlistResponse(stock_codes=codes, message=f"İzleme listesinde {len(codes)} hisse var")
     except Exception as e:
         logger.error(f"获取自选队列失败: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail={"error": "internal_error", "message": f"获取自选队列失败: {str(e)}"},
+            detail={"error": "internal_error", "message": f"İzleme listesi alınamadı: {str(e)}"},
         )
 
 
@@ -359,14 +361,14 @@ def add_to_watchlist(
         if _watchlist_match_key(validated) not in existing_keys:
             codes.append(request.stock_code.strip())
             _write_watchlist_codes(service, codes)
-        return WatchlistResponse(stock_codes=codes, message=f"已加入 {request.stock_code.strip()}")
+        return WatchlistResponse(stock_codes=codes, message=f"Eklendi: {request.stock_code.strip()}")
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"加入自选失败: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail={"error": "internal_error", "message": f"加入自选失败: {str(e)}"},
+            detail={"error": "internal_error", "message": f"İzleme listesine eklenemedi: {str(e)}"},
         )
 
 
@@ -394,15 +396,105 @@ def remove_from_watchlist(
             idx = existing_keys.index(requested_key)
             codes.pop(idx)
             _write_watchlist_codes(service, codes)
-        return WatchlistResponse(stock_codes=codes, message=f"已移除 {request.stock_code.strip()}")
+        return WatchlistResponse(stock_codes=codes, message=f"Kaldırıldı: {request.stock_code.strip()}")
     except HTTPException:
         raise
     except Exception as e:
         logger.error(f"从自选删除失败: {e}", exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail={"error": "internal_error", "message": f"从自选删除失败: {str(e)}"},
+            detail={"error": "internal_error", "message": f"İzleme listesinden kaldırılamadı: {str(e)}"},
         )
+
+
+_SEARCH_INDEX_CACHE: list[dict] | None = None
+
+
+def _get_searchable_stock_entries() -> list[dict]:
+    """Load and normalize searchable stock index entries lazily in memory."""
+    global _SEARCH_INDEX_CACHE
+    if _SEARCH_INDEX_CACHE is not None:
+        return _SEARCH_INDEX_CACHE
+
+    import json
+    from src.data.stock_index_loader import find_existing_stock_index_path
+
+    entries: list[dict] = []
+    index_path = find_existing_stock_index_path()
+    if index_path and index_path.is_file():
+        try:
+            with index_path.open("r", encoding="utf-8") as fh:
+                raw_items = json.load(fh)
+            if isinstance(raw_items, list):
+                for item in raw_items:
+                    if not isinstance(item, dict):
+                        continue
+                    canonical = str(item.get("canonicalCode") or "").strip().upper()
+                    display = str(item.get("displayCode") or canonical).strip().upper()
+                    name = str(item.get("nameEn") or item.get("nameZh") or item.get("name") or "").strip()
+                    market = str(item.get("market") or "").strip().upper() or "US"
+                    aliases = item.get("aliases") if isinstance(item.get("aliases"), list) else []
+                    if canonical:
+                        haystack = " ".join([canonical, display, name, *[str(a) for a in aliases]]).upper()
+                        entries.append({
+                            "canonical_code": canonical,
+                            "display_code": display,
+                            "name": name,
+                            "market": market,
+                            "haystack": haystack,
+                        })
+        except Exception as exc:
+            logger.debug("Failed reading stock index JSON for search: %s", exc)
+
+    _SEARCH_INDEX_CACHE = entries
+    return entries
+
+
+@router.get(
+    "/search",
+    response_model=StockSearchResponse,
+    summary="Search stocks across indexed markets",
+    description="Fast server-side symbol and company name lookup across US, BIST (TR), HK, and CN markets.",
+)
+def search_stocks_endpoint(
+    q: str = Query("", description="Ticker or company name query"),
+    market: str = Query("ALL", description="ALL | US | TR | HK | CN"),
+    limit: int = Query(15, ge=1, le=50),
+) -> StockSearchResponse:
+    """Search cached global stock index without downloading the full JSON to the browser."""
+    query_upper = q.strip().upper()
+    market_upper = market.strip().upper()
+    entries = _get_searchable_stock_entries()
+
+    matched: list[tuple[int, dict]] = []
+    for entry in entries:
+        if market_upper != "ALL" and entry["market"] != market_upper:
+            continue
+        if not query_upper:
+            matched.append((2, entry))
+            if len(matched) >= limit:
+                break
+            continue
+        disp = entry["display_code"]
+        can = entry["canonical_code"]
+        if disp == query_upper or can == query_upper:
+            matched.append((0, entry))
+        elif disp.startswith(query_upper) or can.startswith(query_upper):
+            matched.append((1, entry))
+        elif query_upper in entry["haystack"]:
+            matched.append((2, entry))
+
+    matched.sort(key=lambda pair: (pair[0], len(pair[1]["display_code"]), pair[1]["display_code"]))
+    items = [
+        StockSearchItem(
+            canonical_code=entry["canonical_code"],
+            display_code=entry["display_code"],
+            name=entry["name"],
+            market=entry["market"],
+        )
+        for _rank, entry in matched[:limit]
+    ]
+    return StockSearchResponse(query=q.strip(), count=len(items), items=items)
 
 
 @router.get(
@@ -442,7 +534,7 @@ def get_stock_quote(stock_code: str) -> StockQuote:
                 status_code=404,
                 detail={
                     "error": "not_found",
-                    "message": f"未找到股票 {stock_code} 的行情数据"
+                    "message": f"{stock_code} hissesi için fiyat verisi bulunamadı"
                 }
             )
         
@@ -469,7 +561,7 @@ def get_stock_quote(stock_code: str) -> StockQuote:
             status_code=500,
             detail={
                 "error": "internal_error",
-                "message": f"获取实时行情失败: {str(e)}"
+                "message": f"Canlı fiyat verisi alınamadı: {str(e)}"
             }
         )
 
@@ -550,6 +642,6 @@ def get_stock_history(
             status_code=500,
             detail={
                 "error": "internal_error",
-                "message": f"获取历史行情失败: {str(e)}"
+                "message": f"Geçmiş fiyat verisi alınamadı: {str(e)}"
             }
         )

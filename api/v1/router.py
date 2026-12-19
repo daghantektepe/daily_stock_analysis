@@ -14,15 +14,20 @@ from fastapi import APIRouter
 from api.v1.endpoints import (
     agent,
     alerts,
+    alpha,
     screening,
     analysis,
     auth,
+    automation,
     backtest,
+    bridges,
     decision_signals,
     health,
     history,
     intelligence,
+    paper_trading,
     portfolio,
+    scanner,
     stocks,
     system_config,
     usage,
@@ -69,6 +74,12 @@ router.include_router(
 )
 
 router.include_router(
+    paper_trading.router,
+    prefix="/paper-trading",
+    tags=["PaperTrading"]
+)
+
+router.include_router(
     system_config.router,
     prefix="/system",
     tags=["SystemConfig"]
@@ -108,6 +119,30 @@ router.include_router(
     intelligence.router,
     prefix="/intelligence",
     tags=["Intelligence"]
+)
+
+router.include_router(
+    alpha.router,
+    prefix="/alpha",
+    tags=["Alpha"]
+)
+
+router.include_router(
+    bridges.router,
+    prefix="/bridges",
+    tags=["Bridges"]
+)
+
+router.include_router(
+    scanner.router,
+    prefix="/scanner",
+    tags=["Live Scanner"]
+)
+
+router.include_router(
+    automation.router,
+    prefix="/automation",
+    tags=["Automation"]
 )
 
 router.include_router(

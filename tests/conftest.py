@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import os
+from pathlib import Path
 import time
 import threading
 from collections.abc import Awaitable, Callable
@@ -16,10 +18,17 @@ from warnings import warn
 import anyio.to_thread
 import fastapi.testclient
 import httpx
+import pytest
 import starlette.testclient
 from anyio._backends import _asyncio
 
 T = TypeVar("T")
+
+# Apps built in tests must not start the automation supervisor (it launches real job processes).
+os.environ.setdefault("DSA_AUTOMATION_SUPERVISOR", "0")
+# litellm calls load_dotenv() on import in its default DEV mode, which leaks a developer's
+# local .env (e.g. REPORT_LANGUAGE=tr) into tests and bypasses ENV_FILE isolation.
+os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
 
 _original_call_soon_threadsafe = asyncio.BaseEventLoop.call_soon_threadsafe
 
@@ -144,6 +153,8 @@ _asyncio.AsyncIOBackend.run_async_from_thread = classmethod(_run_async_from_thre
 class _ThreadlessTestClient:
     """Small TestClient replacement that avoids AnyIO's cross-thread portal."""
 
+    __test__ = False
+
     def __init__(
         self,
         app,
@@ -249,3 +260,40 @@ class _ThreadlessTestClient:
 
 fastapi.testclient.TestClient = _ThreadlessTestClient
 starlette.testclient.TestClient = _ThreadlessTestClient
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _ensure_repo_cwd():
+    if Path.cwd() != _REPO_ROOT:
+        os.chdir(_REPO_ROOT)
+    yield
+    if Path.cwd() != _REPO_ROOT:
+        os.chdir(_REPO_ROOT)
+
+
+
+@pytest.fixture(autouse=True)
+def _offline_signal_outcome_bar_refill(monkeypatch, request):
+    """Unit tests must not download real prices when scoring DecisionSignal outcomes.
+
+    ``evaluate_signal_outcomes`` refills missing daily bars from the data providers by
+    default; tests that exercise the refill pass their own ``bar_filler``. Network tests
+    (``-m network``) keep the real fetcher.
+    """
+    if request.node.get_closest_marker("network") is not None:
+        return
+    from src.services import paper_trading_benchmark
+    from src.services.decision_signal_outcome_service import DecisionSignalOutcomeService
+
+    monkeypatch.setattr(
+        DecisionSignalOutcomeService,
+        "_fetch_and_store_daily_bars",
+        lambda self, **_kwargs: 0,
+    )
+    monkeypatch.setattr(
+        paper_trading_benchmark,
+        "yfinance_history",
+        lambda _symbol, _start, _end: {},
+    )

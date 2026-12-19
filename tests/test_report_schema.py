@@ -145,26 +145,30 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
 
     def test_parse_response_valid_json_succeeds(self) -> None:
         """Valid JSON produces correct AnalysisResult."""
-        analyzer = GeminiAnalyzer()
+        with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
+            analyzer = GeminiAnalyzer(config=SimpleNamespace(report_language="tr"))
+        # TR mode scrubs free-text CJK from the LLM payload, so name/summary use Latin text.
         response = json.dumps({
-            "stock_name": "贵州茅台",
+            "stock_name": "Kweichow Moutai",
             "sentiment_score": 72,
             "trend_prediction": "看多",
             "operation_advice": "持有",
             "decision_type": "hold",
             "confidence_level": "高",
-            "analysis_summary": "技术面向好",
+            "analysis_summary": "Teknik görünüm olumlu",
         })
         result = analyzer._parse_response(response, "600519", "股票600519")
         self.assertIsInstance(result, AnalysisResult)
-        self.assertEqual(result.name, "贵州茅台")
+        self.assertEqual(result.name, "Kweichow Moutai")
         self.assertEqual(result.sentiment_score, 72)
-        self.assertEqual(result.analysis_summary, "技术面向好")
+        self.assertEqual(result.analysis_summary, "Teknik görünüm olumlu")
+        self.assertEqual(result.operation_advice, "Tut")  # Chinese enum translated, not scrubbed
         self.assertEqual(result.action, "hold")
-        self.assertEqual(result.action_label, "持有")
+        self.assertEqual(result.action_label, "Tut")
 
     def test_parse_response_preserves_explicit_action_in_raw_result(self) -> None:
-        analyzer = GeminiAnalyzer()
+        with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
+            analyzer = GeminiAnalyzer(config=SimpleNamespace(report_language="tr"))
         response = json.dumps({
             "stock_name": "贵州茅台",
             "sentiment_score": 58,
@@ -179,10 +183,10 @@ class TestAnalyzerSchemaFallback(unittest.TestCase):
         raw_result = result.to_dict()
 
         self.assertEqual(result.action, "watch")
-        self.assertEqual(result.action_label, "观望")
+        self.assertEqual(result.action_label, "İzle")
         self.assertEqual(result.decision_type, "hold")
         self.assertEqual(raw_result["action"], "watch")
-        self.assertEqual(raw_result["action_label"], "观望")
+        self.assertEqual(raw_result["action_label"], "İzle")
 
     def test_parse_response_keeps_unknown_dashboard_fields(self) -> None:
         analyzer = GeminiAnalyzer()

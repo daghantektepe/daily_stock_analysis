@@ -155,3 +155,15 @@ def test_manager_records_failed_chip_attempt_and_falls_back_to_next_fetcher():
         "provider_run_started",
         "provider_run",
     ]
+
+
+def test_manager_skips_chip_distribution_for_non_cn_markets():
+    get_chip_circuit_breaker().reset()
+    fetcher = _ChipFetcher("AkshareFetcher", 0, ChipDistribution(code="THYAO.IS", profit_ratio=0.5, avg_cost=100.0))
+    manager = DataFetcherManager(fetchers=[fetcher])
+
+    with patch("src.config.get_config", return_value=SimpleNamespace(enable_chip_distribution=True)):
+        for non_cn_code in ("THYAO.IS", "AAPL", "NVDA", "00700", "7203.T", "005930.KS", "2330.TW"):
+            assert manager.get_chip_distribution(non_cn_code) is None
+
+    assert fetcher.calls == 0

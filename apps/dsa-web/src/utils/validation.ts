@@ -4,7 +4,7 @@ interface ValidationResult {
   normalized: string;
 }
 
-const SUPPORTED_QUERY_CHARACTERS = /^[A-Z0-9.\u3400-\u9FFF\s]+$/;
+const SUPPORTED_QUERY_CHARACTERS = /^[A-Z0-9.\-\u3400-\u9FFF\s]+$/;
 
 const STOCK_CODE_PATTERNS = [
   /^\d{6}$/, // A-share 6-digit code
@@ -15,7 +15,9 @@ const STOCK_CODE_PATTERNS = [
   /^\d{1,5}\.HK$/, // HK suffix format, for example 00700.HK
   /^\d{4,5}\.T$/, // Japan Yahoo suffix format, for example 7203.T
   /^\d{6}\.(KS|KQ)$/, // Korea Yahoo suffix format, for example 005930.KS or 035720.KQ
-  /^[A-Z]{1,5}(?:\.(?:US|[A-Z]))?$/, // Common US ticker format
+  /^[A-Z][A-Z0-9]{2,5}\.IS$/, // Borsa Istanbul Yahoo suffix format, for example THYAO.IS
+  /^[A-Z][A-Z0-9-]{1,7}\.(DE|AS|PA|L|SW|MI|MC|CO)$/, // European Yahoo suffix format, for example SAP.DE, ASML.AS, AZN.L
+  /^[A-Z]{1,5}(?:\.(?:US|[A-KM-Z]))?$/, // Common US ticker format (excludes .L London suffix)
 ];
 
 /**
@@ -27,20 +29,20 @@ export const looksLikeStockCode = (value: string): boolean => {
 };
 
 /**
- * Validate common A-share, HK, US, JP, and KR stock code formats.
+ * Validate common A-share, HK, US, JP, KR, and TR (Borsa Istanbul) stock code formats.
  */
 export const validateStockCode = (value: string): ValidationResult => {
   const normalized = value.trim().toUpperCase();
 
   if (!normalized) {
-    return { valid: false, message: '请输入股票代码', normalized };
+    return { valid: false, message: 'Lütfen bir hisse kodu girin', normalized };
   }
 
   const valid = looksLikeStockCode(normalized);
 
   return {
     valid,
-    message: valid ? undefined : '股票代码格式不正确',
+    message: valid ? undefined : 'Geçersiz hisse kodu biçimi',
     normalized,
   };
 };

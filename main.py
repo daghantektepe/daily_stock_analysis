@@ -307,6 +307,18 @@ def parse_arguments() -> argparse.Namespace:
     )
 
     parser.add_argument(
+        '--screen-bist',
+        action='store_true',
+        help='BIST (~800 hisse) taramasını çalıştırıp en ilginç adayları seçer'
+    )
+
+    parser.add_argument(
+        '--screen-us',
+        action='store_true',
+        help='ABD yüksek alfa taramasını (Quant + PEAD 2.0 + Form 4) çalıştırıp en iyi adayları seçer'
+    )
+
+    parser.add_argument(
         '--portfolio',
         type=str.lower,
         choices=('futu',),
@@ -715,6 +727,189 @@ def _run_auto_backtest(config: Config) -> None:
         logger.warning(f"自动回测失败（已忽略）: {exc}")
 
 
+def _run_auto_weekly_performance_report(
+    config: Config,
+    *,
+    notifier: Any = None,
+    send_notification: bool = False,
+) -> None:
+    """Evaluate DecisionSignal outcomes automatically and send the weekly report on Friday evenings."""
+    try:
+        if not getattr(config, "paper_trading_enabled", False):
+            return
+        from src.services.paper_trading_benchmark import (
+            evaluate_signal_outcomes,
+            maybe_send_weekly_performance_report,
+        )
+
+        if send_notification:
+            maybe_send_weekly_performance_report(notifier=notifier)
+        else:
+            evaluate_signal_outcomes()
+    except Exception as exc:  # noqa: BLE001 - optional sidecar, fail-open
+        logger.warning("Haftalık performans / sinyal isabet hesabı hatası (yoksayıldı): %s", exc)
+
+
+def _run_crypto_trend_paper_step(
+    config: Config,
+    *,
+    notifier: Any = None,
+    send_notification: bool = False,
+) -> None:
+    """Advance the crypto trend paper book after the daily run (opt-in, fail-open)."""
+    if not getattr(config, "crypto_trend_enabled", False):
+        return
+    try:
+        from src.services.crypto_trend_strategy import TrendConfig, current_targets, load_daily_closes
+        from src.services.strategy_paper_book import StrategyPaperBook, format_book_report
+
+        trend = TrendConfig(assets=tuple(config.crypto_trend_assets))
+        prices = load_daily_closes(trend.assets)
+        book = StrategyPaperBook(config=trend, initial_capital=float(config.crypto_trend_capital))
+        step = book.step(prices)
+        report = format_book_report(book.summary(), current_targets(prices, trend))
+        logger.info("\n%s", report)
+        if send_notification and notifier is not None and step["new_trades"]:
+            notifier.send(report, dedup_key=f"crypto-trend:{book.state.get('last_date')}")
+    except Exception as exc:  # noqa: BLE001 - optional sidecar, fail-open
+        logger.warning("Kripto trend sanal portföy adımı hatası (yoksayıldı): %s", exc)
+
+
+def _run_quant_allocation_paper_step(
+    config: Config,
+    *,
+    notifier: Any = None,
+    send_notification: bool = False,
+) -> None:
+    """Advance PAA & Meta-Portfolio A StrategyPaperBooks after the daily run (opt-in, fail-open)."""
+    if not getattr(config, "quant_paper_enabled", False):
+        return
+    try:
+        from src.quant.paper_book import resolve_active_quant_paper_strategies, step_quant_paper_books
+
+        res = step_quant_paper_books(
+            strategies=tuple(resolve_active_quant_paper_strategies(getattr(config, "quant_paper_strategies", None))),
+            initial_capital=float(getattr(config, "quant_paper_capital", 10000.0)),
+            cost_bps=float(getattr(config, "quant_paper_cost_bps", 5.0)),
+            rebalance_mode=str(getattr(config, "quant_paper_rebalance_mode", "monthly")),
+            force_refresh_prices=True,
+        )
+        if not res.get("ok"):
+            logger.warning("PAA/Meta-A sanal portföy adımı atlandı: %s", res.get("error"))
+            return
+        report = res.get("report_text") or ""
+        if report:
+            logger.info("\n%s", report)
+        if send_notification and notifier is not None and int(res.get("total_new_trades") or 0) > 0:
+            books = res.get("books") or []
+            last_date = books[0].get("last_date") if books else "latest"
+            notifier.send(report, dedup_key=f"quant-paper:{last_date}")
+    except Exception as exc:  # noqa: BLE001 - optional sidecar, fail-open
+        logger.warning("PAA/Meta-A sanal portföy adımı hatası (yoksayıldı): %s", exc)
+    finally:
+        _refresh_strategy_snapshots_fail_open()
+
+
+def _refresh_strategy_snapshots_fail_open() -> None:
+    """Keep the /simple screen's tournament & research v3 snapshots current (never fatal)."""
+    try:
+        from src.quant.snapshot_refresh import format_snapshot_refresh_report, refresh_strategy_snapshots
+
+        line = format_snapshot_refresh_report(refresh_strategy_snapshots())
+        if line:
+            logger.info(line)
+    except Exception as exc:  # noqa: BLE001 - optional sidecar, fail-open
+        logger.warning("Strateji verisi yenilenemedi (yoksayıldı): %s", exc)
+
+
+def _resolve_bist_screener_codes(config: Config, args: argparse.Namespace) -> Optional[List[str]]:
+    """Return screened BIST stock codes when enabled, or ``None`` to keep STOCK_LIST."""
+    if not (getattr(config, "bist_screener_enabled", False) or getattr(args, "screen_bist", False)):
+        return None
+    try:
+        from src.services.bist_screener import format_bist_screener_report, screen_bist_stocks
+
+        top_n = int(getattr(config, "bist_screener_top_n", 8) or 8)
+        result = screen_bist_stocks(top_n=top_n)
+        selected = result.get("selected_codes") or []
+        if selected:
+            logger.info("\n%s", format_bist_screener_report(result))
+            return list(selected)
+        logger.warning("[bist-screener] Eşiği geçen hisse bulunamadı; STOCK_LIST kullanılacak.")
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.warning("[bist-screener] Tarama hatası, STOCK_LIST kullanılacak: %s", exc)
+    return None
+
+
+def _resolve_us_screener_codes(config: Config, args: argparse.Namespace) -> Optional[List[str]]:
+    """Return screened US stock codes when enabled, or ``None`` to keep STOCK_LIST."""
+    if not (getattr(config, "us_screener_enabled", False) or getattr(args, "screen_us", False)):
+        return None
+    try:
+        from src.services.us_quant_screener import screen_us_alpha_candidates
+
+        top_n = int(getattr(config, "us_screener_top_n", 8) or 8)
+        candidates = screen_us_alpha_candidates(top_n=top_n)
+        if candidates:
+            lines = ["[us-screener] Seçilen ABD Yüksek Alfa Adayları:"]
+            for c in candidates:
+                lines.append(f"  - {c.symbol}: score={c.score:.1f} ({'; '.join(c.reasons[:3])})")
+            logger.info("\n%s", "\n".join(lines))
+            return [c.symbol for c in candidates]
+        logger.warning("[us-screener] Eşiği geçen ABD hissesi bulunamadı; STOCK_LIST kullanılacak.")
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.warning("[us-screener] Tarama hatası, STOCK_LIST kullanılacak: %s", exc)
+    return None
+
+
+def _merge_screener_stock_codes(
+    config: Config,
+    args: argparse.Namespace,
+) -> Optional[List[str]]:
+    """Resolve enabled BIST/US screener candidates and merge with STOCK_LIST by default.
+
+    Preserves ``STOCK_LIST`` when ``screener_merge_with_stock_list`` is True so
+    enabling ``US_SCREENER_ENABLED=true`` or ``BIST_SCREENER_ENABLED=true`` augments
+    the user's watchlist instead of silently replacing it.
+    """
+    bist_codes = _resolve_bist_screener_codes(config, args) or []
+    us_codes = _resolve_us_screener_codes(config, args) or []
+    screener_codes = list(dict.fromkeys([*us_codes, *bist_codes]))
+    if not screener_codes:
+        return None
+
+    merge_flag = getattr(config, "screener_merge_with_stock_list", True)
+    should_merge = merge_flag if isinstance(merge_flag, bool) else True
+    raw_base = getattr(config, "stock_list", None)
+    base_codes = (
+        list(raw_base)
+        if should_merge and isinstance(raw_base, (list, tuple))
+        else []
+    )
+
+    merged: List[str] = []
+    seen_upper: set[str] = set()
+    for raw_code in [*base_codes, *screener_codes]:
+        code = str(raw_code or "").strip()
+        key = code.upper()
+        if code and key not in seen_upper:
+            seen_upper.add(key)
+            merged.append(code)
+
+    if base_codes:
+        base_keys = {str(c or "").strip().upper() for c in base_codes if str(c or "").strip()}
+        added_count = sum(
+            1 for c in merged if c.upper() not in base_keys
+        )
+        logger.info(
+            "[screener] STOCK_LIST korundu (%d sembol) ve tarama adaylari ile birlestirildi (+%d yeni, toplam %d).",
+            len(base_codes),
+            added_count,
+            len(merged),
+        )
+    return merged
+
+
 def run_full_analysis(
     config: Config,
     args: argparse.Namespace,
@@ -758,6 +953,26 @@ def run_full_analysis(
         # Issue #529: Hot-reload STOCK_LIST from .env on each scheduled run
         if stock_codes is None and portfolio_stock_codes is None:
             config.refresh_stock_list()
+            merged_codes = _merge_screener_stock_codes(config, args)
+            if merged_codes:
+                stock_codes = merged_codes
+            # Union held Midas BIST/ABD positions so portfolio holdings are always analyzed
+            try:
+                from src.services.midas_portfolio_service import MidasPortfolioService
+
+                held_syms = MidasPortfolioService(
+                    db_path=getattr(config, "database_path", "./data/stock_analysis.db")
+                ).get_held_symbols()
+                if held_syms:
+                    base_list = list(stock_codes) if stock_codes is not None else list(config.stock_list)
+                    seen_set = {s.upper() for s in base_list}
+                    for sym in held_syms:
+                        if sym.upper() not in seen_set:
+                            base_list.append(sym)
+                            seen_set.add(sym.upper())
+                    stock_codes = base_list
+            except Exception as exc:
+                logger.debug("Midas portföy hisseleri eklenemedi (fail-open): %s", exc)
 
         # Issue #373: Trading day filter (per-stock, per-market)
         effective_codes = stock_codes if stock_codes is not None else config.stock_list
@@ -1019,6 +1234,24 @@ def run_full_analysis(
                     f"评分 {r.sentiment_score} | {r.trend_prediction}"
                 )
 
+        # Send Midas portfolio TUT/EKLE/AZALT/SAT digest to Telegram if positions exist
+        if portfolio_stock_codes is None and not args.no_notify and not getattr(args, "dry_run", False):
+            # The 100+ coin crypto scan has its own schedule after the daily candle closes:
+            # Automation Center jobs crypto_close_scan / crypto_day_watch (scripts/crypto_scan.py).
+            try:
+                from src.services.midas_portfolio_service import MidasPortfolioService
+                from src.notification_sender.telegram_sender import TelegramSender
+
+                midas_svc = MidasPortfolioService(
+                    db_path=getattr(config, "database_path", "./data/stock_analysis.db")
+                )
+                if midas_svc.get_held_positions():
+                    sender = TelegramSender(config)
+                    if sender._is_telegram_configured():
+                        sender.send_to_telegram(midas_svc.format_portfolio_report())
+            except Exception as exc:
+                logger.debug("Midas portföy Telegram özeti atlandı: %s", exc)
+
         logger.info("\n任务执行完成")
 
         # === 新增：生成飞书云文档 ===
@@ -1065,6 +1298,21 @@ def run_full_analysis(
 
         # === Auto backtest ===
         _run_auto_backtest(config)
+        _run_auto_weekly_performance_report(
+            config,
+            notifier=pipeline.notifier,
+            send_notification=not args.no_notify and not args.dry_run,
+        )
+        _run_crypto_trend_paper_step(
+            config,
+            notifier=pipeline.notifier,
+            send_notification=not args.no_notify and not args.dry_run,
+        )
+        _run_quant_allocation_paper_step(
+            config,
+            notifier=pipeline.notifier,
+            send_notification=not args.no_notify and not args.dry_run,
+        )
 
         return True
 

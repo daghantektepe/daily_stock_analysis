@@ -122,6 +122,50 @@ PY
 
 回滚方式：移除 `tw` 市场识别、交易日历注册、YFinance 路由扩展、三大法人资料层/报告消费、TWD 标注、服务层/API 市场枚举及前端市场类型放行，并删除本文档中的能力声明。
 
+## 土耳其（Borsa Istanbul）个股支持（suffix-only）
+
+当前阶段支持手动输入伊斯坦布尔证券交易所（Borsa Istanbul，BIST）股票的 Yahoo Finance `.IS` 后缀代码，进入既有个股分析、历史保存、报告渲染、DecisionSignal、Portfolio 和 Intelligence 链路，市场标签为 `tr`。
+
+支持格式：
+
+- 个股：`THYAO.IS`、`ASELS.IS`、`GARAN.IS`、`A1CAP.IS`
+- 指数：`XU100.IS`（BIST 100）、`XU030.IS`（BIST 30）可作为普通 suffix 代码进入个股分析链路
+- 代码 base 必须以字母开头，为 3-6 位字母数字（BIST 代码以字母为主，少数含数字，如 `A1CAP`）；`1234.IS`、`AB.IS` 等不合法 base 会被拒绝。
+
+约束与边界：
+
+- **严格 suffix-only**：裸 `THYAO` 等不带 `.IS` 后缀的代码仍按美股 ticker 语义处理（字母代码与美股命名空间冲突），`suffix_base_lookup_allowed` 对 `tr` 返回 False。
+- 后缀规则集中在 `src/services/market_symbol_utils.py` 的 `SuffixMarketSpec("tr", ("IS",), (), base_pattern)`；`SuffixMarketSpec` 新增可选 `base_pattern`，仅对字母数字 base 的市场生效，JP/KR/TW 的数字长度规则保持不变。
+- 日线和基础实时/近实时行情只走 `YfinanceFetcher`，不尝试 A 股专属数据源；基本面复用 offshore yfinance 轻量路径，`institution`、`capital_flow`、`dragon_tiger`、`boards` 按 `not_supported` 降级。
+- 报告 Prompt 增加土耳其市场语义：高通胀下名义涨幅与实际回报的区分、土耳其里拉（TRY）汇率、土耳其央行（TCMB）利率决议、外资持股与资金流、KAP（公开披露平台）公告、BIST ±10% 日内价格限制与 T+2 结算，并明确不要套用北向资金、龙虎榜、融资融券等 A 股概念。
+- 交易日历注册 `tr: XIST / Europe/Istanbul`。连续交易 10:00–18:00；BIST 收盘集合竞价在日历收盘（18:00）之后进行，因此 `_CLOSING_AUCTION_WINDOW_MINUTES["tr"]=0`，18:00 后直接进入 `postmarket`。土耳其法定节假日（如 10 月 29 日共和国日）由 `exchange-calendars` 识别为非交易日。
+- 报告中的财务金额以 TRY 计价时标注为「土耳其里拉」，避免落入 A 股默认「元」。
+- Portfolio 新建 `tr` 账户时默认币种为 `TRY`；`tr` 属于 partial valuation 市场（实时报价 best-effort、汇率与成本口径部分支持）。
+- 股票索引与 Web 自动补全：`scripts/fetch_kap_stock_list.py` 从 KAP 上市公司列表生成 `scripts/stock_index_seeds/stock_list_tr.csv`（约 800 个 BIST 代码，土耳其语大小写规范化名称、代码 / 简称 / 无土耳其字符 ASCII 别名），`python scripts/generate_index_from_csv.py --merge-markets TR` 仅重建 TR 条目并合并进 `stocks.index.json`，无需 A/港/美 CSV。自动补全按 `.IS` 代码、裸代码别名（如 `THYAO`）、土耳其语名称或 ASCII 名称（如 `turk hava yollari`）搜索，选中后始终提交 `.IS` 代码；后端股票名称优先使用 KAP 官方公司名称。裸代码仍不会被自动改写为 `.IS`。
+- KAP 公司公告：`KapDisclosureFetcher`（`data_provider/kap_fetcher.py`）读取 KAP（Kamuyu Aydınlatma Platformu）网站使用的公开 JSON 端点（`/tr/api/company/items/IGS/A` 公司列表、`/tr/api/disclosure/members/byCriteria` 公告查询），无需 key。仅保留公司自身发布的「Özel Durum Açıklaması」(ODA) 与「Finansal Rapor」(FR)，跳过 MKK/Takasbank 等结算类 `DKB` 通知；默认回看 14 天、最多 8 条，按发布时间倒序，并附 `https://www.kap.org.tr/tr/Bildirim/<index>` 原文链接。公告作为不可信背景证据追加到传统分析与 Agent 分析的 `news_context`，同时以 `dimension=announcements`、`provider=KAP` 写入新闻情报表，供报告页资讯区展示。
+- KAP 公告正文与事件标签：对最近 3 条公司「Özel Durum Açıklaması」读取公告页面（`/tr/Bildirim/<index>`），从表单字段（如合同金额、交易对手、对公司经营的影响）或「Ek Açıklamalar」自由文本中提取土耳其语要点（含金额 / 比例的字段优先，去除标记字段、「Hayır」答复与套话，长说明保留开头及含金额 / 结果的句子，约 800 字以内），以 `Details:` 行附在公告下方；页面按公告编号缓存（公告发布后不变）。每条公告按主题 / 标题 / 正文打事件标签（earnings、dividend、buyback、ownership、contract、regulatory、circuit_breaker 等，与多源新闻共用规则；财报类 `FR` 固定为 earnings）。
+- 其他机构发布的 `DKB` 通知只保留两类且最多 3 条：Borsa Istanbul 的个股熔断（Pay Bazında Devre Kesici）/ VBTS 等交易措施，以及 MKK「转为可在交易所交易类型」的股份转换通知（大股东出售前常见步骤）；Takasbank 违约处理、通用 SPK 交易禁令名单等结算类通知继续跳过。
+- KAP 公告监控：`scripts/kap_watch.py`（`KAP_WATCH_INTERVAL_SECONDS` / `KAP_WATCH_HOURS`）在伊斯坦布尔时间活跃时段轮询 `.IS` 股票，新出现的重要公告（按事件标签判定）附正文要点推送到已配置通知渠道；首次轮询只记录已有公告，状态存于 `data/kap_watch_state.json`。
+- 模拟交易基准：`.IS` 模拟交易按相同日期与金额复制到 BIST 100 计算超额收益，并按当日 USD/TRY 计算美元口径收益（`benchmarks` 字段 / `scripts/paper_trading_report.py`），行情取自 Yahoo Finance，缺失时对应指标为空。
+- KAP 链路 **fail-open**：网络错误、限流、返回结构变化或未知代码一律返回空结果，不中断主分析；公司列表缓存 24 小时、公告缓存 15 分钟，连续 3 次失败后熔断约 5 分钟。KAP 官方 API（MKK）需要 key 与 IP 白名单，本实现使用的是网站端点，结构可能无预告变化。当前不新增开关，回滚方式为 revert 对应代码。
+- 新闻检索：`.IS` 代码在 `SearchService` 中按 foreign 股票处理，使用英文检索维度，不再套用中文 A 股检索词。Intelligence 内置 `tr` 市场 RSS 模板：Anadolu Ajansı Ekonomi、Dünya Gazetesi、Bloomberg HT。
+- 土耳其多源新闻交叉验证：`TrNewsHub`（`data_provider/tr_news_hub.py`）无需 key，按代码 / 公司名查询 Google News Türkiye 搜索 RSS（聚合数十家土耳其媒体并标注发布方），并读取 15 个公开经济频道 RSS（Bloomberg HT、AA、Dünya、Ekonomim、Paratic、BorsaGündem、Ekonomist、Investing.com Türkiye、Habertürk、Sözcü、Cumhuriyet、Yeni Şafak、Haber Global、CNN Türk、TRT Haber）。处理步骤：
+  - 相关性：仅保留标题中出现代码（大写）或公司 / 品牌名的条目（约 50 家大型股有人工品牌别名，如 THY、Garanti BBVA、Erdemir；其余从 KAP 公司名推导），丢弃体育 / 赞助噪音（以公司命名的球队）与 KAP 镜像标题（KAP 由 `KapDisclosureFetcher` 直接读取，避免重复计数）。
+  - 聚类：同一事件的不同媒体标题合并为一个 story（标题词干 / 数字重合；业绩、分红、配股、回购、股权变动、监管、评级、目标价、经纪商资金流等一次性事件在 36 小时内按事件类型合并；合同类不按事件合并）。同一媒体的不同名称（如 `Paratic` / `Paratic Haber`）只计一次。
+  - 来源分级：官方机构 > 一线财经媒体 > 主流媒体 > 小型网站 / 博客；验证等级 `OFFICIAL`（官方来源或主流媒体引用 KAP 披露）/ `CONFIRMED`（含一线财经媒体的 2+ 家，或 3+ 家主流以上媒体）/ `REPORTED`（单家一线或主流媒体，或 3+ 家小站）/ `WEAK`（仅小站）/ `RUMOR`（半数以上标题含 iddia、kulis、duyum 等传闻措辞且无官方来源）。
+  - 输出：按等级、媒体数、时间排序的前 12 个 story（含事件标签、媒体列表、时间跨度与多条代表标题，便于模型发现媒体分歧），外加按「土耳其政策 / 汇率 / 通胀 > BIST > 海外」排序的 36 小时宏观标题；作为不可信背景证据追加到传统分析与 Agent 分析的 `news_context`，并以 `dimension=latest_news`、`provider=TrNewsHub` 写入新闻情报表。`MARKET_REVIEW_REGION=tr` 的大盘复盘把前 4 条宏观 story 放在搜索新闻之前（无搜索服务时也可用）。
+  - **fail-open**：每个来源独立超时（10 秒）、2 MB 上限与熔断（连续 3 次失败约 5 分钟）；成功结果缓存 10 分钟、失败缓存 1 分钟，并发分析共享同一次下载。只保存标题、短摘要与链接，不抓取正文；Midas 等应用页面不抓取（其文章经 Google News 进入）。当前不新增开关，回滚方式为 revert 对应代码。
+
+不承诺项：
+
+- 不承诺实时行情；Yahoo Finance 的 BIST 数据可能延迟或字段缺失。
+- BIST 大盘复盘 v1：`MARKET_REVIEW_REGION=tr`（或与其他市场组合，如 `us,tr`）通过 Yahoo Finance 获取 BIST 100 `XU100.IS`、BIST 30 `XU030.IS`、银行指数 `XBANK.IS` 与美元/里拉 `TRY=X`，使用土耳其市场 profile / 策略蓝图（指数同向、银行股确认、里拉与 TCMB 利率路径、名义涨幅与里拉贬值区分）；交易日按 `XIST` 过滤。`both` 保持原有五市场含义（cn,hk,us,jp,kr），**不包含 `tr`**，需显式填写，避免既有用户被静默增加复盘与推送。
+- 不提供 BIST Market Light 告警、市场宽度、涨跌家数或板块排行。
+- KAP 正文只解析最近 3 条公司公告的页面文字，不解析附件（如财报 PDF、投资者演示）；页面模板变化时该条公告仅保留标题。
+- 多源新闻只基于标题做规则化聚类与分级，不判断新闻真伪或利好利空；部分站点改版后 RSS 地址可能失效（该来源自动降级为空）。验证等级衡量的是「多少可信媒体报道了同一说法」，转载同一通讯社稿件不代表独立核实。
+
+回滚方式：移除 `market_symbol_utils` 中的 `tr` 规则与 `base_pattern` 扩展、`XIST` 交易日历注册、YFinance/DataFetcherManager 路由扩展、`market_context` 土耳其语义、TRY 币种标注、服务层/API 市场枚举及前端市场类型放行，并删除本文档中的能力声明。
+
 ## 日本/韩国 Portfolio 与 Market Light 边界（Issue #1815 Phase 3）
 
 Portfolio 允许 JP/KR 账户、交易和持仓快照进入现有链路，但会将账户/持仓快照标记为 `data_quality=partial`，并通过 `limitations` 明确 `realtime_quote_best_effort`、`fx_and_cost_basis_partial`、`sector_and_risk_metrics_limited`；不承诺 JPY/KRW 汇率、成本、市值、行业集中度或组合风险指标完整口径。
@@ -136,3 +180,29 @@ Portfolio 允许 JP/KR 账户、交易和持仓快照进入现有链路，但会
 - Web UI 可视证据口径：Market Light 告警目标范围切到“大盘市场”时，市场区域下拉只显示 A 股、港股、美股，不显示日股/韩股；设置页 `MARKET_REVIEW_REGION` 渲染为可输入逗号分隔值的文本框。当前仓库不保存一次性截图证据，可替代证据为 `apps/dsa-web/src/components/alerts/__tests__/AlertRuleForm.test.tsx`、`apps/dsa-web/src/components/settings/__tests__/SettingsField.test.tsx` 和 `apps/dsa-web/tests/system_config_i18n.test.ts` 的断言。
 
 回滚方式：移除 Portfolio snapshot 的 `data_quality` / `limitations` 扩展，恢复告警前端/后端对市场枚举的旧边界说明；如需整体回滚，移除 `jp/kr` 市场识别、交易日历注册、YFinance 路由扩展、Web/API 类型放行、`scripts/stock_index_seeds/` 日韩种子索引，并删除本文档中的能力声明。
+
+## 欧洲（European Exchanges / UCITS）个股与 ETF 支持（suffix-only）
+
+当前阶段支持手动输入欧洲主要证券交易所的 Yahoo Finance 后缀代码，进入既有个股/UCITS ETF 分析、历史保存、报告渲染、DecisionSignal、Portfolio 和 Intelligence 链路，市场标签为 `eu`。
+
+支持格式：
+
+- 德国 Xetra：`.DE`（如 `SAP.DE`、`SIE.DE`、`EXSA.DE`、`VWCE.DE`、`XEON.DE`）
+- 荷兰阿姆斯特丹：`.AS`（如 `ASML.AS`、`UNA.AS`）
+- 法国巴黎：`.PA`（如 `MC.PA`、`OR.PA`、`CSH2.PA`）
+- 英国伦敦：`.L`（如 `AZN.L`、`SHEL.L`、`BP.L`、`CSPX.L`；美股单字母股类正则排除 `.L`，`BRK.A` / `BRK.B` 仍保持美股语义）
+- 瑞士 SIX：`.SW`（如 `NESN.SW`、`NOVN.SW`）
+- 意大利米兰：`.MI`（如 `ENEL.MI`、`RACE.MI`）
+- 西班牙马德里：`.MC`（如 `ITX.MC`、`IBE.MC`）
+- 丹麦哥本哈根：`.CO`（如 `NOVO-B.CO`、`ORSTED.CO`）
+- 代码 base 必须以字母开头，为 2–8 位字母数字或连字符（`[A-Z][A-Z0-9-]{1,7}`）。
+
+约束与边界：
+
+- **严格 suffix-only**：裸 `SAP`、`ASML`、`AZN` 等不带后缀的代码仍按美股 ADR/ticker 语义处理。
+- 日线、实时/近实时行情与轻量基本面仅走 `YfinanceFetcher`，跳过 A 股专属数据源及筹码分布（`get_chip_distribution`）。
+- 交易日历默认注册 `eu: XETR / Europe/Berlin`（09:00–17:30 CET/CEST 连续交易基准）。
+- 报告 Prompt 增加欧洲市场语义（ECB / BoE / SNB 货币政策、EUR/GBP/CHF 汇率、STOXX Europe 600 / DAX / FTSE 周期、UCITS 分红/累积基金结构及伦敦 `.L` 英便士 `GBp/GBX` 报价提示）。
+- Portfolio 新建 `eu` 账户默认币种为 `EUR`，属于 `partial` 估值市场。
+
+回滚方式：移除 `market_symbol_utils` 中的 `eu` 规则、`us_index_mapping` 中的 `.L` 排除、`XETR` 交易日历注册、YFinance/DataFetcherManager 路由、`market_context` 欧洲语义、服务层/API/前端 `eu` 枚举及本文档声明。

@@ -1905,7 +1905,7 @@ class TestTelegramSender(unittest.TestCase):
         self.assertTrue(result)
         first_payload = mock_post.call_args_list[0][1]["json"]
         second_payload = mock_post.call_args_list[1][1]["json"]
-        self.assertEqual(first_payload["text"], "关注 *AAPL* \\(未闭合\\)")
+        self.assertEqual(first_payload["text"], "关注 *AAPL* (未闭合)")
         self.assertEqual(second_payload["text"], content)
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
@@ -1988,7 +1988,7 @@ class TestTelegramSender(unittest.TestCase):
         mock_post.return_value = _response(200, {"ok": True})
         cfg = _config(telegram_bot_token="BOT", telegram_chat_id="CHAT")
         sender = TelegramSender(cfg)
-        content = "(" * 4090
+        content = ("kelime_(test) " * 450).strip()
 
         result = sender.send_to_telegram(content)
 
@@ -1997,6 +1997,9 @@ class TestTelegramSender(unittest.TestCase):
         payload_texts = [call.kwargs["json"]["text"] for call in mock_post.call_args_list]
         self.assertTrue(all(len(text) <= 4096 for text in payload_texts))
         self.assertEqual("".join(payload_texts), sender._convert_to_telegram_markdown(content))
+        # Boundary split must not slice inside "kelime_(test)"
+        for chunk in payload_texts[:-1]:
+            self.assertTrue(chunk.endswith(" "), f"Unexpected mid-word split: {chunk[-20:]!r}")
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_send_plain_text_fallback_handles_non_json_200(self, mock_post):

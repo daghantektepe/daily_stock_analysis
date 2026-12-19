@@ -6,9 +6,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from src.analyzer import GeminiAnalyzer
+if TYPE_CHECKING:
+    from src.analyzer import GeminiAnalyzer
 from src.config import (
     ANSPIRE_LLM_BASE_URL_DEFAULT,
     ANSPIRE_LLM_MODEL_DEFAULT,
@@ -31,7 +32,7 @@ from src.llm.backend_registry import (
     SUPPORTED_GENERATION_BACKENDS,
     normalize_backend_id,
     resolve_generation_backend_id,
-    resolve_generation_fallback_backend_id,
+    resolve_generation_fallback_backend_ids,
 )
 from src.llm.generation_backend import GenerationCapabilities, GenerationError, GenerationErrorCode
 from src.llm.hermes import (
@@ -190,7 +191,15 @@ class GenerationBackendStatusService:
     ) -> None:
         self._effective_map = {str(k).upper(): "" if v is None else str(v) for k, v in effective_map.items()}
         self._validation_issues = list(validation_issues or [])
-        self._analyzer_factory = analyzer_factory or (lambda config: GeminiAnalyzer(config=config))
+        if analyzer_factory is not None:
+            self._analyzer_factory = analyzer_factory
+        else:
+            def _default_analyzer_factory(config: Config) -> "GeminiAnalyzer":
+                from src.analyzer import GeminiAnalyzer
+
+                return GeminiAnalyzer(config=config)
+
+            self._analyzer_factory = _default_analyzer_factory
 
     def get_status(self) -> Dict[str, Any]:
         config = self._build_backend_config()
@@ -207,6 +216,7 @@ class GenerationBackendStatusService:
             return {
                 "primary_backend_id": primary["backend_id"],
                 "fallback_backend_id": None,
+                "fallback_backend_ids": [],
                 "primary": primary,
                 "fallback": None,
                 "backends": [primary],
@@ -214,15 +224,16 @@ class GenerationBackendStatusService:
 
         fallback_error: Optional[GenerationError] = None
         try:
-            fallback_id = resolve_generation_fallback_backend_id(config)
+            fallback_ids = list(resolve_generation_fallback_backend_ids(config))
         except GenerationError as exc:
-            fallback_id = str(
+            fallback_ids = [str(
                 exc.details.get("requested_backend")
                 or exc.backend
                 or getattr(config, "generation_fallback_backend", "")
                 or "unknown"
-            )
+            )]
             fallback_error = exc
+        fallback_id = fallback_ids[0] if fallback_ids else None
 
         primary = self._build_status(
             backend_id=primary_id,
@@ -230,31 +241,30 @@ class GenerationBackendStatusService:
             fallback_target=fallback_id,
             health_status="not_tested",
         )
+        fallback_statuses = []
         if fallback_error is not None:
-            fallback = self._status_for_error(
-                backend_id=fallback_id,
+            fallback_statuses.append(self._status_for_error(
+                backend_id=fallback_ids[0],
                 is_primary=False,
                 fallback_target=None,
                 error=fallback_error,
-            )
-        elif fallback_id:
-            fallback = self._build_status(
-                backend_id=fallback_id,
-                is_primary=False,
-                fallback_target=None,
-                health_status="not_tested",
-            )
+            ))
         else:
-            fallback = None
-        backends = [primary]
-        if fallback is not None:
-            backends.append(fallback)
+            for index, backend_id in enumerate(fallback_ids):
+                fallback_statuses.append(self._build_status(
+                    backend_id=backend_id,
+                    is_primary=False,
+                    fallback_target=fallback_ids[index + 1] if index + 1 < len(fallback_ids) else None,
+                    health_status="not_tested",
+                ))
+        fallback = fallback_statuses[0] if fallback_statuses else None
         return {
             "primary_backend_id": primary_id,
             "fallback_backend_id": fallback_id,
+            "fallback_backend_ids": fallback_ids,
             "primary": primary,
             "fallback": fallback,
-            "backends": backends,
+            "backends": [primary, *fallback_statuses],
         }
 
     def smoke_test(
@@ -334,7 +344,7 @@ class GenerationBackendStatusService:
         return {
             "success": True,
             "mode": request.mode,
-            "message": "生成后端冒烟测试通过",
+            "message": "Üretim arka ucu bağlantı testi başarılı",
             "status": status,
         }
 
@@ -799,6 +809,14 @@ class GenerationBackendStatusService:
 
     @classmethod
     def _infer_legacy_litellm_model(cls, effective_map: Dict[str, str]) -> str:
+        deepseek_keys = cls._split_csv(
+            effective_map.get("DEEPSEEK_API_KEYS")
+            or effective_map.get("DEEPSEEK_API_KEY")
+            or ""
+        )
+        if deepseek_keys:
+            return "deepseek/deepseek-flash"
+
         gemini_keys = cls._split_csv(effective_map.get("GEMINI_API_KEYS") or effective_map.get("GEMINI_API_KEY") or "")
         if gemini_keys:
             model = (effective_map.get("GEMINI_MODEL") or "gemini-3.1-pro-preview").strip()
@@ -812,14 +830,6 @@ class GenerationBackendStatusService:
         if anthropic_keys:
             model = (effective_map.get("ANTHROPIC_MODEL") or "claude-sonnet-4-6").strip()
             return model if "/" in model else f"anthropic/{model}"
-
-        deepseek_keys = cls._split_csv(
-            effective_map.get("DEEPSEEK_API_KEYS")
-            or effective_map.get("DEEPSEEK_API_KEY")
-            or ""
-        )
-        if deepseek_keys:
-            return "deepseek/deepseek-chat"
 
         if cls._openai_keys_from_map(effective_map):
             model = (effective_map.get("OPENAI_MODEL") or "gpt-5.5").strip()

@@ -30,14 +30,14 @@ _ACTION_VALUES = set(get_args(DecisionAction))
 _NON_STOCK_REPORT_TYPES = {"market_review"}
 
 _ACTION_LABELS: Dict[str, Dict[str, str]] = {
-    "buy": {"zh": "买入", "en": "Buy", "ko": "매수"},
-    "add": {"zh": "加仓", "en": "Add", "ko": "추가 매수"},
-    "hold": {"zh": "持有", "en": "Hold", "ko": "보유"},
-    "reduce": {"zh": "减仓", "en": "Reduce", "ko": "비중축소"},
-    "sell": {"zh": "卖出", "en": "Sell", "ko": "매도"},
-    "watch": {"zh": "观望", "en": "Watch", "ko": "관망"},
-    "avoid": {"zh": "回避", "en": "Avoid", "ko": "회피"},
-    "alert": {"zh": "预警", "en": "Alert", "ko": "경고"},
+    "buy": {"zh": "买入", "en": "Buy", "ko": "매수", "tr": "Al"},
+    "add": {"zh": "加仓", "en": "Add", "ko": "추가 매수", "tr": "Pozisyon Artır"},
+    "hold": {"zh": "持有", "en": "Hold", "ko": "보유", "tr": "Tut"},
+    "reduce": {"zh": "减仓", "en": "Reduce", "ko": "비중축소", "tr": "Azalt"},
+    "sell": {"zh": "卖出", "en": "Sell", "ko": "매도", "tr": "Sat"},
+    "watch": {"zh": "观望", "en": "Watch", "ko": "관망", "tr": "İzle"},
+    "avoid": {"zh": "回避", "en": "Avoid", "ko": "회피", "tr": "Uzak Dur"},
+    "alert": {"zh": "预警", "en": "Alert", "ko": "경고", "tr": "Uyarı"},
 }
 
 _EXPLICIT_ALIASES: Dict[str, DecisionAction] = {
@@ -385,6 +385,9 @@ def build_action_fields(
         advice_text = str(operation_advice or "").strip()
         if advice_text:
             action = normalize_decision_action(advice_text)
+            if action is None:
+                # Localized advice (e.g. tr "Tut", ko "보유") only matches via its canonical English form.
+                action = normalize_decision_action(localize_operation_advice(advice_text, "en"))
 
     if align_with_score and score_action_conflicts_without_guardrail(
         score=sentiment_score,

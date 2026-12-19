@@ -6,8 +6,10 @@ Normalizes function-calling / tool-use across all providers into a unified
 interface consumed by the AgentExecutor, via LiteLLM.
 """
 
+import importlib.util
 import json
 import logging
+import os
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -54,6 +56,35 @@ from src.llm.provider_cache import (
 logger = logging.getLogger(__name__)
 
 
+def _should_skip_litellm_mcp_handler(tools: Iterable[Any]) -> bool:
+    """Bypass LiteLLM's experimental MCP gateway import when only function tools exist and `mcp` is absent."""
+    has_mcp_tool = any(
+        isinstance(tool, dict) and str(tool.get("type") or "").strip().lower() == "mcp"
+        for tool in tools
+    )
+    if has_mcp_tool:
+        return False
+    return importlib.util.find_spec("mcp") is None
+
+
+_DEFAULT_OLLAMA_NUM_CTX = 8192
+
+
+def _resolve_ollama_num_ctx() -> Optional[int]:
+    """Return Ollama context window override (defaults to 8192 so 18-tool prompts fit 100% GPU)."""
+    raw = os.getenv("OLLAMA_NUM_CTX", "").strip()
+    if not raw:
+        return _DEFAULT_OLLAMA_NUM_CTX
+    if raw.lower() in {"0", "off", "false", "none", "disable", "disabled"}:
+        return None
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning("[LLMAdapter] Invalid OLLAMA_NUM_CTX=%r; falling back to %d", raw, _DEFAULT_OLLAMA_NUM_CTX)
+        return _DEFAULT_OLLAMA_NUM_CTX
+    return value if value > 0 else None
+
+
 def _resolve_litellm_exception(name: str) -> type[BaseException]:
     """Return a catchable LiteLLM exception class even in stubbed test environments."""
     exc = getattr(litellm, name, None)
@@ -97,10 +128,11 @@ class LLMResponse:
 # Models that auto-return reasoning_content; do NOT send extra_body (may cause 400).
 _AUTO_THINKING_MODELS: List[str] = ["deepseek-reasoner", "deepseek-r1", "qwq"]
 
-# Models that need explicit opt-in via extra_body; payload decoupled from model name.
+# Models that need explicit opt-in or env-controlled thinking toggle via extra_body.
 _OPT_IN_THINKING_MODELS: Dict[str, dict] = {
     "deepseek-chat": {"thinking": {"type": "enabled"}},
 }
+_DEEPSEEK_TOGGLEABLE_MODELS: List[str] = ["deepseek-flash", "deepseek-chat"]
 
 # Custom model pricing for models not in LiteLLM's built-in price list.
 # Official MiniMax pricing: https://platform.minimax.io/docs/guides/pricing-paygo
@@ -280,19 +312,25 @@ def _get_opt_in_payload(model: str, opt_in: Dict[str, dict]) -> Optional[dict]:
     return None
 
 
+def is_deepseek_thinking_enabled() -> bool:
+    """Return True only when DEEPSEEK_THINKING_ENABLED is explicitly enabled (default False)."""
+    raw = os.getenv("DEEPSEEK_THINKING_ENABLED", "false").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
 def get_thinking_extra_body(model: str) -> Optional[dict]:
     """Return extra_body for thinking mode, or None.
 
     - Auto-thinking models (_AUTO_THINKING_MODELS: deepseek-reasoner, deepseek-r1, qwq):
-      These models automatically return reasoning_content in API responses; sending
-      extra_body would cause 400 because the API already enables thinking by default.
       Return None to avoid duplicate activation.
-    - Opt-in models (_OPT_IN_THINKING_MODELS: deepseek-chat): Return the activation
-      payload to explicitly enable thinking mode.
-    - All other models: Return None (no thinking mode).
+    - Toggleable DeepSeek models (deepseek-flash, deepseek-chat):
+      Respect DEEPSEEK_THINKING_ENABLED (default False -> disabled to save reasoning tokens).
+    - All other models: Return None unless in _OPT_IN_THINKING_MODELS.
     """
     if _model_matches(model, _AUTO_THINKING_MODELS):
         return None
+    if _model_matches(model, _DEEPSEEK_TOGGLEABLE_MODELS):
+        return {"thinking": {"type": "enabled"}} if is_deepseek_thinking_enabled() else {"thinking": {"type": "disabled"}}
     return _get_opt_in_payload(model, _OPT_IN_THINKING_MODELS)
 
 
@@ -706,6 +744,8 @@ class LLMToolAdapter:
 
         if tools:
             call_kwargs["tools"] = tools
+            if _should_skip_litellm_mcp_handler(tools):
+                call_kwargs["_skip_mcp_handler"] = True
 
         # Use Router for primary model (multi-key), direct litellm for others
         use_channel_router = self._has_channel_config()
@@ -730,6 +770,11 @@ class LLMToolAdapter:
             self._get_temperature() if temperature is None else temperature,
             model_list=recovery_model_list,
         )
+        wire_model = resolve_litellm_wire_model(model, recovery_model_list)
+        if wire_model.startswith(("ollama/", "ollama_chat/")) and "num_ctx" not in call_kwargs:
+            ollama_num_ctx = _resolve_ollama_num_ctx()
+            if ollama_num_ctx is not None:
+                call_kwargs["num_ctx"] = ollama_num_ctx
         diagnostics_level = normalize_prompt_cache_diagnostics_level(
             getattr(self._config, "llm_prompt_cache_diagnostics_level", "off")
         )

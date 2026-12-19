@@ -299,8 +299,21 @@ class TelegramSender:
             if len(section) <= limit:
                 return [section]
             chunks: list[str] = []
-            for start in range(0, len(section), limit):
-                chunks.append(section[start:start + limit])
+            remaining = section
+            while len(remaining) > limit:
+                window = remaining[:limit]
+                split_idx = -1
+                for sep in ("\n\n", "\n", " "):
+                    idx = window.rfind(sep)
+                    if idx > limit // 3:
+                        split_idx = idx + len(sep)
+                        break
+                if split_idx <= 0:
+                    split_idx = limit
+                chunks.append(remaining[:split_idx])
+                remaining = remaining[split_idx:]
+            if remaining:
+                chunks.append(remaining)
             return chunks
 
         for section in sections:
@@ -391,9 +404,9 @@ class TelegramSender:
             return f"{_link_placeholder}{len(_links) - 1}"
         result = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', _save_link, result)
 
-        # Step 2: escape remaining special chars
-        for char in ['[', ']', '(', ')']:
-            result = result.replace(char, f'\\{char}')
+        # Step 2: leave parentheses/brackets unescaped for Telegram legacy Markdown v1
+        # (Telegram Markdown v1 renders `\(` and `\[` as literal backslashes).
+        result = result
 
         # Step 3: restore links
         for i, link in enumerate(_links):

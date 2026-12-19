@@ -5,6 +5,7 @@ import os
 import sqlite3
 import tempfile
 import threading
+from contextlib import closing
 from datetime import date
 from unittest.mock import patch
 
@@ -22,7 +23,7 @@ class TestStorage(unittest.TestCase):
 
     @staticmethod
     def _list_sqlite_indexes(db_path: str, table_name: str) -> dict[str, list[str]]:
-        with sqlite3.connect(db_path) as conn:
+        with closing(sqlite3.connect(db_path)) as conn:
             indexes = {}
             for row in conn.execute(f"PRAGMA index_list({table_name})").fetchall():
                 index_name = row[1]
@@ -37,7 +38,7 @@ class TestStorage(unittest.TestCase):
 
     @staticmethod
     def _list_sqlite_unique_indexes(db_path: str, table_name: str) -> dict[str, list[str]]:
-        with sqlite3.connect(db_path) as conn:
+        with closing(sqlite3.connect(db_path)) as conn:
             rows = conn.execute(f"PRAGMA index_list({table_name})").fetchall()
             unique_indexes = {}
             for row in rows:
@@ -57,7 +58,7 @@ class TestStorage(unittest.TestCase):
         db_path = os.path.join(temp_dir.name, "legacy_intel.sqlite")
 
         try:
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn, conn:
                 conn.execute(
                     """CREATE TABLE intelligence_sources (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -137,7 +138,7 @@ class TestStorage(unittest.TestCase):
                 unique_indexes_after["uix_intel_item_scope"],
                 ["source_id", "url", "scope_type", "scope_value", "market"],
             )
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn:
                 table_count = conn.execute("SELECT COUNT(*) FROM intelligence_items").fetchone()[0]
                 temp_tables = conn.execute(
                     "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'intelligence_items_recreate_tmp_%'"
@@ -226,7 +227,7 @@ class TestStorage(unittest.TestCase):
         deeply_nested_json = "[" * 10_000 + "]" * 10_000
 
         try:
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn, conn:
                 conn.execute(
                     """CREATE TABLE decision_signals (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -288,7 +289,7 @@ class TestStorage(unittest.TestCase):
             with self.assertLogs("src.storage", level="INFO") as logs:
                 DatabaseManager(db_url=f"sqlite:///{db_path}")
 
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn:
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(decision_signals)").fetchall()}
                 rows = conn.execute(
                     "SELECT id, decision_profile FROM decision_signals ORDER BY id"
@@ -365,7 +366,7 @@ class TestStorage(unittest.TestCase):
         db_path = os.path.join(temp_dir.name, "existing_decision_profile.db")
 
         try:
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn, conn:
                 conn.execute(
                     """CREATE TABLE decision_signals (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -395,7 +396,7 @@ class TestStorage(unittest.TestCase):
             with self.assertLogs("src.storage", level="INFO") as logs:
                 DatabaseManager(db_url=f"sqlite:///{db_path}")
 
-            with sqlite3.connect(db_path) as conn:
+            with closing(sqlite3.connect(db_path)) as conn:
                 profiles = conn.execute(
                     "SELECT decision_profile FROM decision_signals ORDER BY id"
                 ).fetchall()
@@ -526,6 +527,39 @@ class TestStorage(unittest.TestCase):
         self.assertIn(DatabaseManager._parse_sniper_value("1.52-1.53 (回踩MA5/10附近)"), [1.52, 1.53])
         self.assertIn(DatabaseManager._parse_sniper_value("1.55-1.56(MA5/M20支撑)"), [1.55, 1.56])
         self.assertIn(DatabaseManager._parse_sniper_value("1.49-1.50(MA60附近企稳)"), [1.49, 1.50])
+
+        # 8. Türkçe / Avrupa ondalık virgülü (binlik ayırıcı sanılıp x100 olmamalı)
+        self.assertEqual(DatabaseManager._parse_sniper_value("İdeal alım: 152,28 TL çevresi (MA5)"), 152.28)
+        self.assertEqual(DatabaseManager._parse_sniper_value("248,67 USD civarı; tutunma teyidi"), 248.67)
+        self.assertEqual(DatabaseManager._parse_sniper_value("Risk seviyesi: 33,00 dolar"), 33.0)
+        self.assertEqual(DatabaseManager._parse_sniper_value("0,825 yuan"), 0.825)
+        self.assertEqual(DatabaseManager._parse_sniper_value("1.234,56 TL"), 1234.56)
+        self.assertEqual(DatabaseManager._parse_sniper_value("1,234.56 USD"), 1234.56)
+        self.assertEqual(DatabaseManager._parse_sniper_value("100.5，200.0元"), 200.0)
+        self.assertEqual(
+            DatabaseManager._parse_sniper_value(
+                "480,13 USD; 489,93 USD referans fiyatının yaklaşık %2 altındaki mekanik risk eşiği."
+            ),
+            480.13,
+        )
+        self.assertEqual(
+            DatabaseManager._parse_sniper_value(
+                "Zarar kes: 292,72 USD; MA20’nin yaklaşık %1 altında günlük kapanışta risk azaltın."
+            ),
+            292.72,
+        )
+        self.assertEqual(
+            DatabaseManager._parse_sniper_value(
+                "304,00 USD: 2026-11-23 tepesine yakın ilk hedef; ancak yalnızca teyitli girişten sonra."
+            ),
+            304.0,
+        )
+        self.assertEqual(
+            DatabaseManager._parse_sniper_value(
+                "1.364,29 USD: koşullu girişten sonra MA5'in yaklaşık %0,6 altı; günlük kapanışla uygula."
+            ),
+            1364.29,
+        )
 
     def test_get_chat_sessions_prefix_is_scoped_by_colon_boundary(self):
         DatabaseManager.reset_instance()
@@ -1155,8 +1189,8 @@ class TestStorage(unittest.TestCase):
 
             self.assertEqual(total, 1)
         finally:
-            temp_dir.cleanup()
             DatabaseManager.reset_instance()
+            temp_dir.cleanup()
 
 if __name__ == '__main__':
     unittest.main()

@@ -13,8 +13,8 @@
 
 import re
 
-# 美股代码正则：1-5 个大写字母，可选 .X 后缀（如 BRK.B）
-_US_STOCK_PATTERN = re.compile(r'^[A-Z]{1,5}(\.[A-Z])?$')
+# 美股代码正则：1-5 个大写字母，可选 .X 股类后缀（如 BRK.B）；排除 .L（伦敦证券交易所 Yahoo 后缀，如 AZN.L）
+_US_STOCK_PATTERN = re.compile(r'^[A-Z]{1,5}(\.[A-KM-Z])?$')
 
 
 # 用户输入 -> (Yahoo Finance 符号, 中文名称)

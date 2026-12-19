@@ -27,12 +27,16 @@ const NEWS_SOURCE_TEXT = {
     sourceLabel: '관련 뉴스 / 후속 검색',
     sourceHint: '출처: 리포트 페이지 보충 뉴스이며, 분석 사용 여부는 입력 데이터 블록 기준입니다.',
   },
+  tr: {
+    sourceLabel: 'İlgili haberler / ek arama',
+    sourceHint: 'Kaynak: rapor sayfası ek haberleri; analizde kullanılıp kullanılmadığı Girdi Blokları bölümünde gösterilir.',
+  },
 } as const;
 
 /**
  * 资讯区组件 - 终端风格
  */
-export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, language = 'zh' }) => {
+export const ReportNews: React.FC<ReportNewsProps> = ({ recordId, limit = 8, language = 'tr' }) => {
   const reportLanguage = normalizeReportLanguage(language);
   const text = getReportText(reportLanguage);
   const sourceText = NEWS_SOURCE_TEXT[reportLanguage];

@@ -80,6 +80,19 @@ export function normalizeStockCode(stockCode: string): string {
       return `${base}.${suffix}`;
     }
 
+    // TR Borsa Istanbul Yahoo suffix-only codes (`THYAO.IS`), alphanumeric base.
+    if (suffix === 'IS' && /^[A-Z][A-Z0-9]{2,5}$/.test(base.toUpperCase())) {
+      return `${base.toUpperCase()}.${suffix}`;
+    }
+
+    // EU European Yahoo suffix-only codes (`SAP.DE`, `ASML.AS`, `MC.PA`, `AZN.L`, `EXSA.DE`, `NOVO-B.CO`).
+    if (
+      ['DE', 'AS', 'PA', 'L', 'SW', 'MI', 'MC', 'CO'].includes(suffix) &&
+      /^[A-Z][A-Z0-9-]{1,7}$/.test(base.toUpperCase())
+    ) {
+      return `${base.toUpperCase()}.${suffix}`;
+    }
+
     // 00700.HK → HK00700
     if (suffix === 'HK' && /^\d{1,5}$/.test(base)) {
       return `HK${base.padStart(5, '0')}`;

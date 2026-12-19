@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import logging
 import math
-from typing import Any, Dict, Literal, Mapping, Optional
+from typing import Any, Dict, List, Literal, Mapping, Optional
 
 from data_provider.base import normalize_stock_code
 
@@ -20,6 +20,11 @@ from src.schemas.decision_scale import (
 )
 from src.services.decision_signal_service import DecisionSignalService
 from src.services.portfolio_service import VALID_MARKETS
+from src.services.run_diagnostics import current_diagnostic_snapshot
+from src.services.signal_reliability_gate import (
+    apply_signal_reliability_gate,
+    summarize_run_diagnostics_for_signal,
+)
 from src.utils.sniper_points import extract_sniper_points
 
 
@@ -40,6 +45,16 @@ _CONFIDENCE_MAP = {
 }
 
 
+def _config_reliability_gate_enabled() -> bool:
+    try:
+        from src.config import get_config
+
+        val = getattr(get_config(), "signal_reliability_gate_enabled", False)
+        return val is True
+    except Exception:
+        return False
+
+
 def build_decision_signal_payload_from_report(
     result: AnalysisResult,
     *,
@@ -50,6 +65,7 @@ def build_decision_signal_payload_from_report(
     query_source: str,
     report_type: str,
     profile_source: ProfileSource,
+    reliability_gate_enabled: Optional[bool] = None,
 ) -> Dict[str, Any] | None:
     """Build a DecisionSignal payload from a completed stock analysis report."""
 
@@ -89,6 +105,10 @@ def build_decision_signal_payload_from_report(
         return None
 
     sniper_points = extract_sniper_points(result)
+    sniper_points, normalized_scale_fields = _normalize_sniper_scale_against_reference(
+        sniper_points,
+        _resolve_reference_price_for_sniper(result, context_snapshot),
+    )
     entry_low, entry_high = _entry_range(
         sniper_points.get("ideal_buy"),
         sniper_points.get("secondary_buy"),
@@ -133,6 +153,11 @@ def build_decision_signal_payload_from_report(
     if market_structure_summary:
         metadata.update(market_structure_summary)
     metadata["holding_state"] = _extract_holding_state(portfolio_context)
+    diag_summary = summarize_run_diagnostics_for_signal(current_diagnostic_snapshot())
+    if diag_summary:
+        metadata["diagnostic_summary"] = diag_summary
+    if normalized_scale_fields:
+        metadata["sniper_scale_normalized_fields"] = normalized_scale_fields
 
     payload: Dict[str, Any] = {
         "stock_code": raw_code,
@@ -165,7 +190,20 @@ def build_decision_signal_payload_from_report(
         "metadata": metadata,
         "report_language": getattr(result, "report_language", None),
     }
-    return {key: value for key, value in payload.items() if value not in (None, "", [], {})}
+    cleaned = {key: value for key, value in payload.items() if value not in (None, "", [], {})}
+    gate_active = (
+        bool(reliability_gate_enabled)
+        if reliability_gate_enabled is not None
+        else (profile_source == "auto_default" and _config_reliability_gate_enabled())
+    )
+    if gate_active:
+        cleaned = apply_signal_reliability_gate(
+            cleaned,
+            result=result,
+            context_snapshot=context_snapshot,
+            enabled=True,
+        )
+    return cleaned
 
 
 def resolve_decision_signal_action_fields(
@@ -209,6 +247,7 @@ def extract_and_persist_from_analysis_result(
     report_type: str,
     profile_source: ProfileSource,
     service: Optional[DecisionSignalService] = None,
+    reliability_gate_enabled: Optional[bool] = None,
 ) -> Dict[str, Any] | None:
     """Best-effort extract and persist a DecisionSignal from an analysis result."""
 
@@ -222,6 +261,7 @@ def extract_and_persist_from_analysis_result(
             query_source=query_source,
             report_type=report_type,
             profile_source=profile_source,
+            reliability_gate_enabled=reliability_gate_enabled,
         )
         if payload is None:
             return None
@@ -355,6 +395,47 @@ def _extract_guardrail_reason(
 def _confidence_from_level(value: Any) -> Optional[float]:
     key = str(value or "").strip().lower()
     return _CONFIDENCE_MAP.get(key)
+
+
+def _resolve_reference_price_for_sniper(
+    result: AnalysisResult,
+    context_snapshot: Optional[Mapping[str, Any]],
+) -> Optional[float]:
+    snap = _as_mapping(context_snapshot)
+    rt = _as_mapping(snap.get("realtime_quote"))
+    daily = _as_mapping(snap.get("daily"))
+    for candidate in (
+        getattr(result, "current_price", None),
+        rt.get("price"),
+        daily.get("close"),
+        daily.get("last_close"),
+    ):
+        try:
+            val = float(candidate)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(val) and val > 0.0:
+            return val
+    return None
+
+
+def _normalize_sniper_scale_against_reference(
+    sniper_points: Dict[str, Optional[float]],
+    reference_price: Optional[float],
+) -> tuple[Dict[str, Optional[float]], List[str]]:
+    """Correct literal x100 unit/comma-stripped levels (ratio in [75, 135]) relative to spot."""
+    if reference_price is None or reference_price <= 0:
+        return sniper_points, []
+    updated = dict(sniper_points)
+    normalized_fields: List[str] = []
+    for key, value in sniper_points.items():
+        if value is None or not math.isfinite(value) or value <= 0.0:
+            continue
+        ratio = value / reference_price
+        if 75.0 <= ratio <= 135.0:
+            updated[key] = round(value / 100.0, 4)
+            normalized_fields.append(key)
+    return updated, normalized_fields
 
 
 def _entry_range(ideal_buy: Optional[float], secondary_buy: Optional[float]) -> tuple[Optional[float], Optional[float]]:

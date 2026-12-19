@@ -24,6 +24,7 @@
 | [小白客户端安装与配置](beginner-client-setup.md) | 面向不会代码用户的客户端下载、Anspire Open / AIHubMix 模型配置、新闻源配置和常见问题 |
 | [完整配置与部署指南](full-guide.md) | 环境准备、运行方式、配置说明、部署路径和常见问题 |
 | [FAQ](FAQ.md) | 常见配置、模型、通知、部署和运行问题 |
+| [土耳其个人部署指南（Türkçe）](turkey-personal-setup.md) | 本机用 Claude / Gemini / Codex CLI 订阅运行 BIST 分析、Türkçe 报告、隐私边界与首次运行检查 |
 | [数据源稳定性与故障处理图示](data-source-stability.md) | Tushare、TickFlow、AkShare、Efinance、YFinance、Longbridge 等已接入源的使用场景、fallback 链路和推荐配置 |
 | [更新日志](CHANGELOG.md) | 版本变化、能力调整和迁移说明 |
 
@@ -49,6 +50,9 @@
 | [分析上下文包契约、运行态消费与可见性](analysis-context-pack.md) | AnalysisContextPack 首版范围、字段质量状态、P1/P2 内部契约、P3 Prompt 摘要消费、P4 历史/API/Web 低敏可见性、P5 数据质量评分、P6 迁移回滚与源码锚点；完整指南补充 #1386 阶段感知分析、迁移与回滚入口 |
 | [图片识别 Prompt](image-extract-prompt.md) | 图片识别股票信息的 Prompt 与使用边界 |
 | [OpenClaw Skill 集成](openclaw-skill-integration.md) | OpenClaw / Skill 外部集成说明 |
+| [CLI-Native Copilot & DSA MCP Bridge](cli-native-mcp-bridge.md) | Claude Code CLI / Gemini CLI 本地 MCP 桥接、WebUI 全局 Copilot 抽屉（`Ctrl+J`）与终端原生命令 `dsa.cmd` |
+| [多宇宙量化策略锦标赛报告（Strategy Tournament）](STRATEGY_TOURNAMENT_REPORT.md) | 25 套量化策略（US ETF / Sectors / Crypto / BIST + PAA 崩盘护盾 + Meta-Portfolio A/B）零前视实证回测、OOS 样本外指标与 DSR 排行 |
+| [独立浏览器 Web App / PWA 部署指南](standalone-web-app.md) | 零 Electron 依赖运行方案：PWA 一键安装、`dsa-web.cmd` 本地应用模式、局域网/手机访问、Docker 与 Vercel/Netlify 静态托管 |
 
 ## 部署与打包
 
@@ -73,3 +77,11 @@
 | [英文文档索引](INDEX_EN.md) | English documentation index |
 | [英文 README](README_EN.md) | English project overview and quick start |
 | [繁中 README](README_CHT.md) | 繁體中文項目概覽與快速開始 |
+
+
+---
+
+## 🚀 v1.0.0 Kullanıcı Rehberi, Türkiye Köprüleri ve Devir Belgeleri
+- [Sıfırdan Yatırımcı ve Kullanıcı Rehberi (KULLANICI_REHBERI.md)](./KULLANICI_REHBERI.md) — `/simple` ("Bugün Ne Yapayım?"), `/guide` ("Öğren & Sözlük"), TL bütçe hesaplayıcı ve TEFAS fon karşılıkları.
+- [Türkiye & Küresel Veri / Aracı Kurum Köprüleri (BROKER_AND_DATA_BRIDGES.md)](./BROKER_AND_DATA_BRIDGES.md) — Binance Spot Testnet, TEFAS, TCMB EVDS2, Midas CSV/XLSX ve `BrokerAdapter` mimarisi.
+- [Claude & Mühendislik Devir Paketi (CLAUDE_HANDOVER.md)](./CLAUDE_HANDOVER.md) — `v1.0.0` sürüm durumu, donmuş ileri doğrulama parmak izleri, test kapsamı ve güvenlik kilitleri.

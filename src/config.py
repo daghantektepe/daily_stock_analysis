@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
@@ -47,6 +48,8 @@ from src.llm.backend_registry import (
     SUPPORTED_AGENT_GENERATION_BACKENDS,
     SUPPORTED_AGENT_UI_BACKENDS,
     SUPPORTED_GENERATION_BACKENDS,
+    SUPPORTED_GENERATION_FALLBACK_BACKENDS,
+    parse_generation_fallback_chain,
 )
 from src.llm.local_cli_backend import (
     DEFAULT_GENERATION_BACKEND_MAX_CONCURRENCY,
@@ -121,7 +124,7 @@ _FALLBACK_LITELLM_MODEL_PROVIDERS = _MANAGED_LITELLM_KEY_PROVIDERS | set(SUPPORT
 }
 _FALSEY_ENV_VALUES = {"0", "false", "no", "off"}
 PROMPT_CACHE_DIAGNOSTICS_LEVELS = {"off", "basic", "debug"}
-SUPPORTED_AGENT_BACKENDS = {"auto", "litellm", "codex_app_server"}
+SUPPORTED_AGENT_BACKENDS = {"auto", "litellm", "codex_app_server", "claude_cli", "gemini_cli"}
 TICKFLOW_KLINE_ADJUST_VALUES = {"none", "forward", "backward", "forward_additive", "backward_additive"}
 # Fallback defaults used when ANSPIRE_API_KEYS is reused as legacy OpenAI-compatible source.
 # These are compatibility examples; actual availability should be validated by Anspire console/model entitlement.
@@ -431,27 +434,31 @@ def is_supported_llm_channel_api_surface_value(value: Optional[str]) -> bool:
     return not canonical or canonical in SUPPORTED_LLM_CHANNEL_API_SURFACES
 
 
+_LITELLM_IMPORT_LOCK = threading.Lock()
+
+
 @lru_cache(maxsize=1)
 def get_litellm_model_providers() -> frozenset[str]:
     """Return provider identifiers from the installed LiteLLM routing enum.
 
-    LiteLLM adds direct providers independently of this repository. Loading
-    its enum keeps channel validation aligned with the actual router instead
-    of relying on a permanently incomplete local allow-list. The fallback is
-    only for lightweight test stubs or a broken optional import; a production
-    installation gets the complete provider set from its pinned LiteLLM.
+    Serialized via ``_LITELLM_IMPORT_LOCK`` so concurrent HTTP requests and
+    background scheduler threads never deadlock inside Python's per-module
+    import lock (``litellm._logging`` / ``litellm._uuid`` circular import race).
     """
     providers = set(_FALLBACK_LITELLM_MODEL_PROVIDERS)
-    try:
-        from litellm.types.utils import LlmProviders
+    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+    with _LITELLM_IMPORT_LOCK:
+        try:
+            import litellm  # noqa: F401
+            from litellm.types.utils import LlmProviders
 
-        providers.update(
-            str(provider.value).strip().lower()
-            for provider in LlmProviders
-            if str(getattr(provider, "value", "")).strip()
-        )
-    except (ImportError, AttributeError, TypeError):
-        logger.debug("LiteLLM provider metadata unavailable; using the compatibility fallback")
+            providers.update(
+                str(provider.value).strip().lower()
+                for provider in LlmProviders
+                if str(getattr(provider, "value", "")).strip()
+            )
+        except Exception:
+            logger.debug("LiteLLM provider metadata unavailable; using the compatibility fallback")
     return frozenset(providers)
 
 
@@ -939,6 +946,7 @@ class Config:
     anthropic_api_keys: List[str] = field(default_factory=list)
     openai_api_keys: List[str] = field(default_factory=list)
     deepseek_api_keys: List[str] = field(default_factory=list)
+    deepseek_thinking_enabled: bool = False  # Control DeepSeek thinking mode (DEEPSEEK_THINKING_ENABLED=false saves tokens)
 
     # Legacy single-key fields (kept for backward compatibility; gemini_api_keys[0] when set)
     gemini_api_key: Optional[str] = None
@@ -980,6 +988,12 @@ class Config:
     serpapi_keys: List[str] = field(default_factory=list)  # SerpAPI Keys
     searxng_base_urls: List[str] = field(default_factory=list)  # SearXNG instance URLs (self-hosted, no quota)
     searxng_public_instances_enabled: bool = True  # Auto-discover public SearXNG instances when base URLs are absent
+    free_rss_enabled: bool = True  # Zero-key Bing News RSS + Google News RSS + Yahoo Finance RSS search provider
+    free_search_first: bool = True  # Prefer unlimited zero-cost search providers before metered API keys
+    tavily_search_depth: str = "basic"  # "basic" (1 credit) or "advanced" (2 credits)
+    tavily_daily_credit_limit: int = 30  # Daily Tavily credit cap (0 = unlimited)
+    tavily_monthly_credit_limit: int = 900  # Monthly Tavily credit cap (0 = unlimited; 900 keeps safety buffer under 1000 free tier)
+    tavily_budget_file: str = "./data/tavily_budget.json"  # Persistent daily/monthly credit counter
 
     # === Social Sentiment (US stocks only, api.adanos.org) ===
     social_sentiment_api_key: Optional[str] = None
@@ -999,6 +1013,8 @@ class Config:
     agent_backend: str = "auto"
     agent_generation_backend: str = AUTO_AGENT_BACKEND_ID
     agent_litellm_model: str = ""  # Optional Agent-only primary model; empty inherits LITELLM_MODEL
+    claude_cli_model: str = ""  # Optional model override for native Claude CLI + MCP chat backend
+    gemini_cli_model: str = ""  # Optional model override for native Gemini CLI + MCP chat backend
     agent_mode: bool = False
     _agent_mode_explicit: bool = False  # True when AGENT_MODE was explicitly set in env
     agent_max_steps: int = AGENT_MAX_STEPS_DEFAULT
@@ -1107,6 +1123,7 @@ class Config:
     notification_timezone: str = ""
     notification_min_severity: str = ""
     notification_daily_digest_enabled: bool = False
+    notification_simple_mode: bool = False
 
     # 单股推送模式：每分析完一只股票立即推送，而不是汇总后推送
     single_stock_notify: bool = False
@@ -1174,6 +1191,79 @@ class Config:
     backtest_min_age_days: int = 14
     backtest_engine_version: str = "v1"
     backtest_neutral_band_pct: float = 2.0
+
+    # === 模拟交易（Paper trading）===
+    paper_trading_enabled: bool = False
+    paper_trading_position_size: float = 10000.0
+    paper_trading_risk_pct: float = 5.0
+    paper_trading_atr_stop_mult: float = 2.0
+    paper_trading_atr_tp_mult: float = 3.0
+    paper_trading_commission_bps: float = 0.0
+    paper_trading_slippage_bps: float = 0.0
+    paper_trading_vol_target_pct: Optional[float] = None
+    paper_trading_max_holding_days: Optional[int] = None
+    paper_trading_max_open_positions: Optional[int] = None
+    paper_trading_max_sector_positions: Optional[int] = None
+    paper_trading_max_drawdown_pct: Optional[float] = None
+    paper_trading_market_regime_filter: bool = False
+    paper_trading_quant_gate_enabled: bool = False
+    paper_trading_quant_min_score: float = 40.0
+    paper_trading_live_quotes: bool = False
+    signal_reliability_gate_enabled: bool = False
+    # Alpaca US equity broker (defaults strictly to paper endpoint)
+    alpaca_api_key: Optional[str] = None
+    alpaca_secret_key: Optional[str] = None
+    alpaca_paper: bool = True
+    alpaca_auto_execute: bool = False
+    # Second switch for real-money orders (ALPACA_PAPER=false alone only allows read-only calls)
+    alpaca_live_trading_confirmed: bool = False
+    # Binance Spot broker (defaults strictly to testnet + manual approval)
+    binance_api_key: Optional[str] = None
+    binance_api_secret: Optional[str] = None
+    binance_testnet: bool = True
+    binance_auto_execute: bool = False
+    binance_live_trading_confirmed: bool = False
+    # TCMB EVDS2 macro & inflation API key (optional; USD/TRY falls back to Yahoo TRY=X)
+    evds_api_key: Optional[str] = None
+    # Deniz Yatırım AlgoLab BIST REST bridge (strictly read-only by default)
+    algolab_api_key: Optional[str] = None
+    algolab_username: Optional[str] = None
+    algolab_read_only: bool = True
+    # Interactive Brokers TWS / Gateway Paper port 7497 bridge (optional, read-only default)
+    ibkr_host: str = "127.0.0.1"
+    ibkr_port: int = 7497
+    ibkr_client_id: int = 17
+    ibkr_read_only: bool = True
+    # Crypto trend strategy paper book (scripts/crypto_trend.py)
+    crypto_trend_enabled: bool = False
+    crypto_trend_assets: List[str] = field(default_factory=lambda: ["BTC-USD", "ETH-USD"])
+    crypto_trend_capital: float = 10000.0
+    # Live rule-based crypto scanner (scripts/live_scanner.py) — paper execution only
+    live_scanner_watch_assets: List[str] = field(
+        default_factory=lambda: ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"]
+    )
+    live_scanner_capital: float = 10000.0
+    live_scanner_interval_seconds: int = 60
+    live_scanner_max_spread_bps: float = 20.0
+    live_scanner_fee_bps: float = 10.0
+    # Quant allocation paper books: PAA Crash-Shield & Meta-Portfolio A (scripts/quant_paper.py)
+    quant_paper_enabled: bool = False
+    quant_paper_strategies: List[str] = field(default_factory=lambda: ["paa", "meta_a", "v3_trp"])
+    quant_paper_capital: float = 10000.0
+    quant_paper_cost_bps: float = 5.0
+    quant_paper_rebalance_mode: str = "monthly"
+    # KAP watcher (scripts/kap_watch.py): poll interval and active window in Istanbul time
+    kap_watch_interval_seconds: int = 300
+    kap_watch_hours: str = "08:00-23:00"
+    kap_watch_news_enabled: bool = True
+    # BIST screener (scripts/bist_screener.py): scan ~800 BIST stocks to pick top N candidates
+    bist_screener_enabled: bool = False
+    bist_screener_top_n: int = 8
+    # US high-alpha screener (Quant + PEAD 2.0 + Live SEC Form 4)
+    us_screener_enabled: bool = False
+    us_screener_top_n: int = 8
+    # Merge screener candidates onto STOCK_LIST instead of replacing STOCK_LIST
+    screener_merge_with_stock_list: bool = True
     
     # === 日志配置 ===
     log_dir: str = "./logs"  # 日志文件目录
@@ -1296,7 +1386,7 @@ class Config:
 
     # --- Post-init validation ---------------------------------------------------
     _VALID_AGENT_ARCH = {"single", "multi"}
-    _VALID_ORCHESTRATOR_MODES = {"quick", "standard", "full", "specialist"}
+    _VALID_ORCHESTRATOR_MODES = {"quick", "standard", "full", "specialist", "debate"}
     _VALID_SKILL_ROUTING = {"auto", "manual"}
     _WEBUI_RUNTIME_ENV_FILE_PRIORITY_KEYS = frozenset(
         {
@@ -1499,7 +1589,6 @@ class Config:
         # the higher-priority sources and Hermes blocking issues are known.
         litellm_model_explicit = os.getenv('LITELLM_MODEL', '').strip()
         litellm_model = litellm_model_explicit
-        inferred_legacy_deepseek_model = False
         _openai_model_env = os.getenv('OPENAI_MODEL', '').strip()
         if using_anspire_llm_legacy:
             _openai_model_name = _anspire_llm_model_env or _openai_model_env or ANSPIRE_LLM_MODEL_DEFAULT
@@ -1575,13 +1664,12 @@ class Config:
             if not litellm_model:
                 _gemini_model_name = os.getenv('GEMINI_MODEL', 'gemini-3.1-pro-preview').strip()
                 _anthropic_model_name = os.getenv('ANTHROPIC_MODEL', 'claude-sonnet-4-6').strip()
-                if gemini_api_keys:
+                if deepseek_api_keys:
+                    litellm_model = 'deepseek/deepseek-flash'
+                elif gemini_api_keys:
                     litellm_model = f'gemini/{_gemini_model_name}'
                 elif anthropic_api_keys:
                     litellm_model = f'anthropic/{_anthropic_model_name}'
-                elif deepseek_api_keys:
-                    litellm_model = 'deepseek/deepseek-chat'
-                    inferred_legacy_deepseek_model = True
                 elif openai_api_keys:
                     # For openai-compatible models, add prefix only if not already prefixed
                     if '/' not in _openai_model_name:
@@ -1595,17 +1683,6 @@ class Config:
                 if litellm_model.startswith('gemini/') and _gemini_fallback:
                     _fb = f'gemini/{_gemini_fallback}' if '/' not in _gemini_fallback else _gemini_fallback
                     litellm_fallback_models = [_fb]
-
-        if (
-            inferred_legacy_deepseek_model
-            and llm_models_source == "legacy_env"
-            and litellm_model == 'deepseek/deepseek-chat'
-        ):
-            logger.warning(
-                "Deprecation warning:\n"
-                "deepseek-chat will be deprecated on 2026-07-24,\n"
-                "please migrate to deepseek-v4-flash."
-            )
 
         generation_backend = (
             os.getenv('GENERATION_BACKEND', LITELLM_BACKEND_ID).strip().lower()
@@ -1709,6 +1786,29 @@ class Config:
             os.getenv('SEARXNG_PUBLIC_INSTANCES_ENABLED'),
             default=True,
         )
+        free_rss_enabled = parse_env_bool(
+            os.getenv('FREE_RSS_ENABLED'),
+            default=True,
+        )
+        free_search_first = parse_env_bool(
+            os.getenv('FREE_SEARCH_PRIORITY'),
+            default=True,
+        )
+        raw_tavily_depth = (os.getenv('TAVILY_SEARCH_DEPTH') or 'basic').strip().lower()
+        tavily_search_depth = raw_tavily_depth if raw_tavily_depth in ('basic', 'advanced') else 'basic'
+        tavily_daily_credit_limit = parse_env_int(
+            os.getenv('TAVILY_DAILY_CREDIT_LIMIT'),
+            30,
+            field_name='TAVILY_DAILY_CREDIT_LIMIT',
+            minimum=0,
+        )
+        tavily_monthly_credit_limit = parse_env_int(
+            os.getenv('TAVILY_MONTHLY_CREDIT_LIMIT'),
+            900,
+            field_name='TAVILY_MONTHLY_CREDIT_LIMIT',
+            minimum=0,
+        )
+        tavily_budget_file = (os.getenv('TAVILY_BUDGET_FILE') or './data/tavily_budget.json').strip() or './data/tavily_budget.json'
 
         # 企微消息类型与最大字节数逻辑
         wechat_msg_type = os.getenv('WECHAT_MSG_TYPE', 'markdown')
@@ -1830,6 +1930,10 @@ class Config:
             anthropic_api_keys=anthropic_api_keys,
             openai_api_keys=openai_api_keys,
             deepseek_api_keys=deepseek_api_keys,
+            deepseek_thinking_enabled=parse_env_bool(
+                os.getenv('DEEPSEEK_THINKING_ENABLED'),
+                default=False,
+            ),
             gemini_api_key=os.getenv('GEMINI_API_KEY'),
             gemini_model=os.getenv('GEMINI_MODEL', 'gemini-3.1-pro-preview'),
             gemini_model_fallback=os.getenv('GEMINI_MODEL_FALLBACK', 'gemini-3-flash-preview'),
@@ -1867,6 +1971,12 @@ class Config:
             serpapi_keys=serpapi_keys,
             searxng_base_urls=searxng_base_urls,
             searxng_public_instances_enabled=searxng_public_instances_enabled,
+            free_rss_enabled=free_rss_enabled,
+            free_search_first=free_search_first,
+            tavily_search_depth=tavily_search_depth,
+            tavily_daily_credit_limit=tavily_daily_credit_limit,
+            tavily_monthly_credit_limit=tavily_monthly_credit_limit,
+            tavily_budget_file=tavily_budget_file,
             social_sentiment_api_key=os.getenv('SOCIAL_SENTIMENT_API_KEY') or None,
             social_sentiment_api_url=os.getenv('SOCIAL_SENTIMENT_API_URL', 'https://api.adanos.org').rstrip('/'),
             news_max_age_days=parse_env_int(os.getenv('NEWS_MAX_AGE_DAYS'), 3, field_name='NEWS_MAX_AGE_DAYS', minimum=1),
@@ -1903,6 +2013,8 @@ class Config:
             agent_backend=(os.getenv('AGENT_BACKEND', 'auto') or 'auto').strip().lower(),
             agent_generation_backend=agent_generation_backend,
             agent_litellm_model=agent_litellm_model,
+            claude_cli_model=(os.getenv('DSA_CLAUDE_CLI_MODEL', '') or '').strip(),
+            gemini_cli_model=(os.getenv('DSA_GEMINI_CLI_MODEL', '') or '').strip(),
             agent_mode=os.getenv('AGENT_MODE', 'false').lower() == 'true',
             _agent_mode_explicit=os.getenv('AGENT_MODE') is not None,
             agent_max_steps=parse_env_int(
@@ -2065,6 +2177,10 @@ class Config:
                 os.getenv('NOTIFICATION_DAILY_DIGEST_ENABLED'),
                 default=False,
             ),
+            notification_simple_mode=parse_env_bool(
+                os.getenv('NOTIFICATION_SIMPLE_MODE'),
+                default=False,
+            ),
             single_stock_notify=os.getenv('SINGLE_STOCK_NOTIFY', 'false').lower() == 'true',
             report_type=cls._parse_report_type(os.getenv('REPORT_TYPE', 'simple')),
             report_language=cls._parse_report_language(report_language_raw),
@@ -2129,6 +2245,205 @@ class Config:
                 2.0,
                 field_name='BACKTEST_NEUTRAL_BAND_PCT',
                 minimum=0.0,
+            ),
+            paper_trading_enabled=parse_env_bool(os.getenv('PAPER_TRADING_ENABLED'), default=False),
+            paper_trading_position_size=parse_env_float(
+                os.getenv('PAPER_TRADING_POSITION_SIZE'),
+                10000.0,
+                field_name='PAPER_TRADING_POSITION_SIZE',
+                minimum=1.0,
+            ),
+            paper_trading_risk_pct=parse_env_float(
+                os.getenv('PAPER_TRADING_RISK_PCT'),
+                5.0,
+                field_name='PAPER_TRADING_RISK_PCT',
+                minimum=0.1,
+                maximum=100.0,
+            ),
+            paper_trading_atr_stop_mult=parse_env_float(
+                os.getenv('PAPER_TRADING_ATR_STOP_MULT'),
+                2.0,
+                field_name='PAPER_TRADING_ATR_STOP_MULT',
+                minimum=0.5,
+            ),
+            paper_trading_atr_tp_mult=parse_env_float(
+                os.getenv('PAPER_TRADING_ATR_TP_MULT'),
+                3.0,
+                field_name='PAPER_TRADING_ATR_TP_MULT',
+                minimum=0.5,
+            ),
+            paper_trading_commission_bps=parse_env_float(
+                os.getenv('PAPER_TRADING_COMMISSION_BPS'),
+                0.0,
+                field_name='PAPER_TRADING_COMMISSION_BPS',
+                minimum=0.0,
+            ),
+            paper_trading_slippage_bps=parse_env_float(
+                os.getenv('PAPER_TRADING_SLIPPAGE_BPS'),
+                0.0,
+                field_name='PAPER_TRADING_SLIPPAGE_BPS',
+                minimum=0.0,
+            ),
+            paper_trading_vol_target_pct=(
+                parse_env_float(
+                    os.getenv('PAPER_TRADING_VOL_TARGET_PCT'),
+                    12.0,
+                    field_name='PAPER_TRADING_VOL_TARGET_PCT',
+                    minimum=1.0,
+                )
+                if os.getenv('PAPER_TRADING_VOL_TARGET_PCT')
+                else None
+            ),
+            paper_trading_max_holding_days=(
+                parse_env_int(
+                    os.getenv('PAPER_TRADING_MAX_HOLDING_DAYS'),
+                    20,
+                    field_name='PAPER_TRADING_MAX_HOLDING_DAYS',
+                    minimum=1,
+                )
+                if os.getenv('PAPER_TRADING_MAX_HOLDING_DAYS')
+                else None
+            ),
+            paper_trading_max_open_positions=(
+                parse_env_int(
+                    os.getenv('PAPER_TRADING_MAX_OPEN_POSITIONS'),
+                    8,
+                    field_name='PAPER_TRADING_MAX_OPEN_POSITIONS',
+                    minimum=1,
+                )
+                if os.getenv('PAPER_TRADING_MAX_OPEN_POSITIONS')
+                else None
+            ),
+            paper_trading_max_sector_positions=(
+                parse_env_int(
+                    os.getenv('PAPER_TRADING_MAX_SECTOR_POSITIONS'),
+                    2,
+                    field_name='PAPER_TRADING_MAX_SECTOR_POSITIONS',
+                    minimum=1,
+                )
+                if os.getenv('PAPER_TRADING_MAX_SECTOR_POSITIONS')
+                else None
+            ),
+            paper_trading_max_drawdown_pct=(
+                parse_env_float(
+                    os.getenv('PAPER_TRADING_MAX_DRAWDOWN_PCT'),
+                    10.0,
+                    field_name='PAPER_TRADING_MAX_DRAWDOWN_PCT',
+                    minimum=1.0,
+                )
+                if os.getenv('PAPER_TRADING_MAX_DRAWDOWN_PCT')
+                else None
+            ),
+            paper_trading_market_regime_filter=parse_env_bool(
+                os.getenv('PAPER_TRADING_MARKET_REGIME_FILTER'), default=False
+            ),
+            paper_trading_quant_gate_enabled=parse_env_bool(
+                os.getenv('PAPER_TRADING_QUANT_GATE_ENABLED'), default=False
+            ),
+            paper_trading_quant_min_score=parse_env_float(
+                os.getenv('PAPER_TRADING_QUANT_MIN_SCORE'),
+                40.0,
+                field_name='PAPER_TRADING_QUANT_MIN_SCORE',
+                minimum=0.0,
+            ),
+            paper_trading_live_quotes=parse_env_bool(
+                os.getenv('PAPER_TRADING_LIVE_QUOTES'), default=False
+            ),
+            signal_reliability_gate_enabled=parse_env_bool(
+                os.getenv('SIGNAL_RELIABILITY_GATE_ENABLED'), default=False
+            ),
+            alpaca_api_key=(os.getenv('ALPACA_API_KEY') or '').strip() or None,
+            alpaca_secret_key=(os.getenv('ALPACA_SECRET_KEY') or '').strip() or None,
+            alpaca_paper=parse_env_bool(os.getenv('ALPACA_PAPER'), default=True),
+            alpaca_auto_execute=parse_env_bool(os.getenv('ALPACA_AUTO_EXECUTE'), default=False),
+            alpaca_live_trading_confirmed=parse_env_bool(os.getenv('ALPACA_LIVE_TRADING_CONFIRMED'), default=False),
+            binance_api_key=(os.getenv('BINANCE_API_KEY') or '').strip() or None,
+            binance_api_secret=(os.getenv('BINANCE_API_SECRET') or '').strip() or None,
+            binance_testnet=parse_env_bool(os.getenv('BINANCE_TESTNET'), default=True),
+            binance_auto_execute=parse_env_bool(os.getenv('BINANCE_AUTO_EXECUTE'), default=False),
+            binance_live_trading_confirmed=parse_env_bool(os.getenv('BINANCE_LIVE_TRADING_CONFIRMED'), default=False),
+            evds_api_key=(os.getenv('EVDS_API_KEY') or '').strip() or None,
+            algolab_api_key=(os.getenv('ALGOLAB_API_KEY') or '').strip() or None,
+            algolab_username=(os.getenv('ALGOLAB_USERNAME') or '').strip() or None,
+            algolab_read_only=parse_env_bool(os.getenv('ALGOLAB_READ_ONLY'), default=True),
+            ibkr_host=(os.getenv('IBKR_HOST') or '127.0.0.1').strip(),
+            ibkr_port=parse_env_int(
+                os.getenv('IBKR_PORT'), 7497, field_name='IBKR_PORT', minimum=1, maximum=65535,
+            ),
+            ibkr_client_id=parse_env_int(
+                os.getenv('IBKR_CLIENT_ID'), 17, field_name='IBKR_CLIENT_ID', minimum=1,
+            ),
+            ibkr_read_only=parse_env_bool(os.getenv('IBKR_READ_ONLY'), default=True),
+            crypto_trend_enabled=parse_env_bool(os.getenv('CRYPTO_TREND_ENABLED'), default=False),
+            crypto_trend_assets=[
+                item.strip().upper()
+                for item in (os.getenv('CRYPTO_TREND_ASSETS') or 'BTC-USD,ETH-USD').split(',')
+                if item.strip()
+            ] or ["BTC-USD", "ETH-USD"],
+            crypto_trend_capital=parse_env_float(
+                os.getenv('CRYPTO_TREND_CAPITAL'), 10000.0, field_name='CRYPTO_TREND_CAPITAL', minimum=100.0,
+            ),
+            live_scanner_watch_assets=[
+                item.strip().upper()
+                for item in (os.getenv('LIVE_SCANNER_WATCH_ASSETS') or 'BTC-USD,ETH-USD,SOL-USD,BNB-USD,XRP-USD').split(',')
+                if item.strip()
+            ] or ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD"],
+            live_scanner_capital=parse_env_float(
+                os.getenv('LIVE_SCANNER_CAPITAL'), 10000.0, field_name='LIVE_SCANNER_CAPITAL', minimum=100.0,
+            ),
+            live_scanner_interval_seconds=parse_env_int(
+                os.getenv('LIVE_SCANNER_INTERVAL_SECONDS'), 60, field_name='LIVE_SCANNER_INTERVAL_SECONDS', minimum=10,
+            ),
+            live_scanner_max_spread_bps=parse_env_float(
+                os.getenv('LIVE_SCANNER_MAX_SPREAD_BPS'), 20.0, field_name='LIVE_SCANNER_MAX_SPREAD_BPS', minimum=0.0,
+            ),
+            live_scanner_fee_bps=parse_env_float(
+                os.getenv('LIVE_SCANNER_FEE_BPS'), 10.0, field_name='LIVE_SCANNER_FEE_BPS', minimum=0.0,
+            ),
+            quant_paper_enabled=parse_env_bool(os.getenv('QUANT_PAPER_ENABLED'), default=False),
+            quant_paper_strategies=[
+                item.strip().lower()
+                for item in (os.getenv('QUANT_PAPER_STRATEGIES') or 'paa,meta_a,v3_trp,v6_tri').split(',')
+                if item.strip()
+            ] or ["paa", "meta_a", "v3_trp", "v6_tri"],
+            quant_paper_capital=parse_env_float(
+                os.getenv('QUANT_PAPER_CAPITAL'), 10000.0, field_name='QUANT_PAPER_CAPITAL', minimum=100.0,
+            ),
+            quant_paper_cost_bps=parse_env_float(
+                os.getenv('QUANT_PAPER_COST_BPS'), 5.0, field_name='QUANT_PAPER_COST_BPS', minimum=0.0,
+            ),
+            quant_paper_rebalance_mode=(
+                (os.getenv('QUANT_PAPER_REBALANCE_MODE') or 'monthly').strip().lower()
+                if (os.getenv('QUANT_PAPER_REBALANCE_MODE') or 'monthly').strip().lower() in ('monthly', 'daily')
+                else 'monthly'
+            ),
+            kap_watch_interval_seconds=parse_env_int(
+                os.getenv('KAP_WATCH_INTERVAL_SECONDS'),
+                300,
+                field_name='KAP_WATCH_INTERVAL_SECONDS',
+                minimum=60,
+            ),
+            kap_watch_hours=(os.getenv('KAP_WATCH_HOURS') or "08:00-23:00").strip(),
+            kap_watch_news_enabled=parse_env_bool(os.getenv('KAP_WATCH_NEWS_ENABLED'), default=True),
+            bist_screener_enabled=parse_env_bool(os.getenv('BIST_SCREENER_ENABLED'), default=False),
+            bist_screener_top_n=parse_env_int(
+                os.getenv('BIST_SCREENER_TOP_N'),
+                8,
+                field_name='BIST_SCREENER_TOP_N',
+                minimum=1,
+                maximum=25,
+            ),
+            us_screener_enabled=parse_env_bool(os.getenv('US_SCREENER_ENABLED'), default=False),
+            us_screener_top_n=parse_env_int(
+                os.getenv('US_SCREENER_TOP_N'),
+                8,
+                field_name='US_SCREENER_TOP_N',
+                minimum=1,
+                maximum=25,
+            ),
+            screener_merge_with_stock_list=parse_env_bool(
+                os.getenv('SCREENER_MERGE_WITH_STOCK_LIST'),
+                default=True,
             ),
             log_dir=os.getenv('LOG_DIR', './logs'),
             log_level=os.getenv('LOG_LEVEL', 'INFO'),
@@ -2964,6 +3279,7 @@ class Config:
             or self.tavily_api_keys
             or self.brave_api_keys
             or self.serpapi_keys
+            or self.free_rss_enabled
             or self.has_searxng_enabled()
         )
 
@@ -3114,14 +3430,20 @@ class Config:
                 ),
                 field="GENERATION_BACKEND",
             ))
-        if generation_fallback_backend and generation_fallback_backend == generation_backend:
-            generation_fallback_backend = ""
-        if generation_fallback_backend and generation_fallback_backend != LITELLM_BACKEND_ID:
+        unsupported_fallbacks = [
+            backend_id
+            for backend_id in parse_generation_fallback_chain(generation_fallback_backend)
+            if backend_id != generation_backend
+            and backend_id not in SUPPORTED_GENERATION_FALLBACK_BACKENDS
+        ]
+        if unsupported_fallbacks:
             issues.append(ConfigIssue(
                 severity="error",
                 message=(
-                    "GENERATION_FALLBACK_BACKEND 当前支持 litellm、与 primary 相同的 no-op 值，或空字符串。"
-                    f"已配置的值为：{generation_fallback_backend}。"
+                    "GENERATION_FALLBACK_BACKEND 支持按顺序逗号分隔的 "
+                    f"{'、'.join(sorted(SUPPORTED_GENERATION_FALLBACK_BACKENDS))}，"
+                    "与 primary 相同的值会被忽略，空字符串表示禁用。"
+                    f"不支持的值：{', '.join(unsupported_fallbacks)}。"
                 ),
                 field="GENERATION_FALLBACK_BACKEND",
             ))
@@ -3142,7 +3464,7 @@ class Config:
             issues.append(ConfigIssue(
                 severity="error",
                 message=(
-                    "AGENT_BACKEND 当前支持 auto、litellm、codex_app_server。"
+                    "AGENT_BACKEND 当前支持 auto、litellm、codex_app_server、claude_cli、gemini_cli。"
                     f"已配置的值为：{agent_backend}。"
                 ),
                 field="AGENT_BACKEND",

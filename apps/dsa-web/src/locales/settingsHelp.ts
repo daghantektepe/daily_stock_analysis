@@ -39,7 +39,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
     usage: '通常保持“默认模型配置”。只有在本机已安装并登录对应 CLI，且你信任它处理分析内容时，才选择本地 CLI 生成方式（实验）。',
     valueNotes: [
       '本地 CLI 生成方式是本机启动的命令行程序，不等于离线模型；背后的服务可能处理股票代码、新闻、持仓上下文、分析请求和报告草稿。',
-      'Docker、云服务器、CI 不天然拥有你本机的登录状态；DSA 不读取 Codex/Claude/OpenCode 登录凭据文件，但对应 CLI 自己可能使用它的登录状态。',
+      'Docker、云服务器、CI 不天然拥有你本机的登录状态；DSA 不读取 Codex/Claude/OpenCode/Gemini 登录凭据文件，但对应 CLI 自己可能使用它的登录状态。',
     ],
     impact: ['影响普通分析、大盘复盘和文本生成入口，不改变问股助手的工具执行规则。'],
     notes: [
@@ -52,11 +52,12 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.ai_model.GENERATION_FALLBACK_BACKEND': {
     title: '备用生成方式',
     showFieldKey: false,
-    summary: '决定本地 CLI 生成失败后，是直接报错，还是再尝试默认模型配置。',
-    usage: '选择“禁用”表示失败就报错；选择“默认模型配置”表示再尝试你已经配置好的普通模型。',
+    summary: '决定主生成方式失败后，按什么顺序尝试其他生成方式。',
+    usage: '填写按顺序逗号分隔的列表，例如 gemini_cli,codex_cli,litellm：主生成方式失败后依次尝试。留空表示失败就报错；litellm 即“默认模型配置”，表示再尝试你已经配置好的普通模型。',
     valueNotes: [
       '如果只是想设置主模型失败后的备用模型，请使用“备选模型”，不是这个字段。',
       '主生成方式本身就是默认模型配置时，这个字段不会额外生效。',
+      '与主生成方式相同的项和重复项会被忽略；遇到不可回退的错误会立即停止。',
     ],
     impact: ['不改变现有备用模型顺序，也不会影响渠道编辑器里的模型配置。'],
     notes: [
@@ -571,7 +572,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.notification.report_output': {
     title: '报告输出设置',
     summary: '控制通知报告的详细程度、默认输出语言和模板输出。',
-    usage: 'REPORT_TYPE 可选 simple/full/brief，REPORT_LANGUAGE 可选 zh/en/ko；Agent Chat 只有在未显式传入 context.report_language 时才继承这里的默认语言。',
+    usage: 'REPORT_TYPE 可选 simple/full/brief，REPORT_LANGUAGE 可选 zh/en/ko/tr；Agent Chat 只有在未显式传入 context.report_language 时才继承这里的默认语言。',
     valueNotes: ['报告语言会影响默认模板、通知文案，以及未单独指定语言的 Agent Chat 回复；它不等同于前端界面语言。'],
     impact: ['影响通知正文长度、语言和未显式指定语言的 Agent Chat 阅读体验。'],
     notes: ['full 报告可能更长，部分平台可能触发分段发送。'],
@@ -911,7 +912,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.agent.AGENT_ORCHESTRATOR_MODE': {
     title: '编排器模式',
     summary: '仅在 AGENT_ARCH=multi 时生效，控制 pipeline 包含哪些子 Agent。',
-    usage: 'quick：技术→决策；standard：技术→情报→决策；full：技术→情报→风险→决策；specialist：full + 每策略专项 Agent。',
+    usage: 'quick：技术→决策；standard：技术→情报→决策；full：技术→情报→风险→决策；specialist：full + 每策略专项 Agent；debate：技术→情报→多头研究员→空头研究员→风险→决策。',
     valueNotes: [
       '模式越完整，分析越深入，但耗时和 token 消耗也越大。',
       'specialist 模式会为每个策略启动独立 Agent。',
@@ -1034,6 +1035,17 @@ const settingsHelpZhCN: SettingsHelpMap = {
     ],
     impact: ['影响历史回测评估、记忆校准和回测报告生成；不直接控制 Skill Outcome 权重。'],
     notes: ['AGENT_SKILL_AUTOWEIGHT 不再依赖全局回测胜率。'],
+  },
+  'settings.backtest.PAPER_TRADING': {
+    title: '模拟交易',
+    summary: '把个股分析生成的买卖信号记入独立的模拟交易账本，用于观察 AI 建议的真实收益表现。',
+    usage: 'PAPER_TRADING_ENABLED=true 开启；PAPER_TRADING_POSITION_SIZE 设定每次建仓金额（按股票报价币种）。buy/add 在空仓时建仓，reduce 卖出一半，sell 清仓，其余动作不交易。',
+    valueNotes: [
+      '模拟账本与持仓（Portfolio）完全分离，不影响持仓统计、组合风险或分析中的持仓上下文。',
+      '不会下真实订单；成交价取分析时的当前价，不含手续费与滑点。',
+    ],
+    impact: ['影响模拟交易账本与 /api/v1/paper-trading/summary 汇总。'],
+    notes: ['默认关闭；同一信号只会成交一次。'],
   },
   'settings.backtest.eval_params': {
     title: '回测评估参数',
@@ -1235,7 +1247,7 @@ const settingsHelpZhCN: SettingsHelpMap = {
   'settings.system.market_review': {
     title: '大盘分析',
     summary: '控制大盘分析功能的开关、支持的市场子集和配色方案。',
-    usage: 'MARKET_REVIEW_ENABLED 开启大盘分析；DAILY_MARKET_CONTEXT_ENABLED 默认开启，会把当日大盘摘要用于个股分析 Prompt 与保守护栏；MARKET_REVIEW_REGION 支持输入逗号分隔的市场子集（如 cn,us,jp 或 cn,us,jp,kr），不传可回退为 cn；MARKET_REVIEW_COLOR_SCHEME 选择配色。',
+    usage: 'MARKET_REVIEW_ENABLED 开启大盘分析；DAILY_MARKET_CONTEXT_ENABLED 默认开启，会把当日大盘摘要用于个股分析 Prompt 与保守护栏；MARKET_REVIEW_REGION 支持输入逗号分隔的市场子集（如 cn,us,jp、cn,us,jp,kr 或 us,tr），both 不含 tr，不传可回退为 cn；MARKET_REVIEW_COLOR_SCHEME 选择配色。',
     valueNotes: [
       'cn 覆盖 A 股，hk 覆盖港股，us 覆盖美股，jp 覆盖日股，kr 覆盖韩股，both 覆盖全部（cn,hk,us,jp,kr）。',
       'MARKET_REVIEW_REGION 直接写入文本框，支持逗号分隔的子集；空值或非法值会回退到 cn。',
@@ -1267,7 +1279,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
     usage: 'Usually keep Default model settings. Choose a local CLI backend only when the corresponding CLI is installed and logged in on this machine and you trust it to handle analysis content.',
     valueNotes: [
       'Local CLI backends are local command-line programs, not offline models. The service behind them may process stock symbols, news, position context, analysis requests, and report drafts.',
-      'Docker, cloud servers, and CI do not automatically have your local login state. DSA does not read Codex/Claude/OpenCode credential files, but the corresponding CLI itself may use its login state.',
+      'Docker, cloud servers, and CI do not automatically have your local login state. DSA does not read Codex/Claude/OpenCode/Gemini credential files, but the corresponding CLI itself may use its login state.',
     ],
     impact: ['Affects regular analysis, market review, and text generation entry points. It does not change how the ask-stock assistant runs tools.'],
     notes: [
@@ -1280,11 +1292,12 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.ai_model.GENERATION_FALLBACK_BACKEND': {
     title: 'Fallback Generation Method',
     showFieldKey: false,
-    summary: 'Chooses whether a failed local CLI generation should stop with an error or try Default model settings next.',
-    usage: 'Disabled means the local failure is returned immediately. Default model settings means the system tries your configured regular model next.',
+    summary: 'Chooses which generation methods are tried, in order, after the primary method fails.',
+    usage: 'Enter an ordered comma-separated list such as gemini_cli,codex_cli,litellm; each is tried in order after the primary fails. Leave empty to return the failure immediately; litellm means Default model settings and tries your configured regular model.',
     valueNotes: [
       'Use fallback models for model-to-model fallback; this field only handles local CLI backends versus Default model settings.',
       'When the primary generation method is already Default model settings, this field has no extra effect.',
+      'Entries equal to the primary and duplicates are ignored; a non-fallbackable error stops the chain.',
     ],
     impact: ['Affects local CLI failure handling for stock analysis, market review, and free-form text generation.'],
     notes: [
@@ -1766,7 +1779,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.notification.report_output': {
     title: 'Report Output',
     summary: 'Controls notification detail level, default output language, and template output.',
-    usage: 'REPORT_TYPE supports simple/full/brief. REPORT_LANGUAGE supports zh/en/ko. Agent Chat inherits this default only when context.report_language is omitted.',
+    usage: 'REPORT_TYPE supports simple/full/brief. REPORT_LANGUAGE supports zh/en/ko/tr. Agent Chat inherits this default only when context.report_language is omitted.',
     valueNotes: ['Report language affects default templates, notification text, and Agent Chat replies that do not explicitly set a language; it does not change the Web UI language.'],
     impact: ['Affects notification length, language, and the readability of Agent Chat replies that rely on the default language.'],
     notes: ['Full reports can be long and may be split by some platforms.'],
@@ -2098,7 +2111,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.agent.AGENT_ORCHESTRATOR_MODE': {
     title: 'Orchestrator Mode',
     summary: 'Only effective when AGENT_ARCH=multi. Controls which sub-agents the pipeline includes.',
-    usage: 'quick: tech→decision; standard: tech→intel→decision; full: tech→intel→risk→decision; specialist: full + per-strategy agents.',
+    usage: 'quick: tech→decision; standard: tech→intel→decision; full: tech→intel→risk→decision; specialist: full + per-strategy agents; debate: tech→intel→bull researcher→bear researcher→risk→decision.',
     valueNotes: [
       'More complete modes produce deeper analysis but consume more time and tokens.',
       'specialist mode starts a dedicated Agent for each strategy.',
@@ -2221,6 +2234,17 @@ const settingsHelpEnUS: SettingsHelpMap = {
     ],
     impact: ['Affects historical backtesting, memory calibration, and backtest reports; it does not directly control Skill Outcome weights.'],
     notes: ['AGENT_SKILL_AUTOWEIGHT no longer depends on a global backtest win rate.'],
+  },
+  'settings.backtest.PAPER_TRADING': {
+    title: 'Paper Trading',
+    summary: 'Record buy/sell signals from stock analysis in a separate simulated ledger to track how AI suggestions would have performed.',
+    usage: 'Set PAPER_TRADING_ENABLED=true to enable; PAPER_TRADING_POSITION_SIZE sets the notional per buy in the stock quote currency. buy/add opens a position when flat, reduce sells half, sell closes, other actions do not trade.',
+    valueNotes: [
+      'The paper ledger is fully separate from Portfolio and never affects holdings, portfolio risk, or the holding context used in analysis.',
+      'No real orders are placed; fills use the analysis-time current price without fees or slippage.',
+    ],
+    impact: ['Affects the paper-trading ledger and the /api/v1/paper-trading/summary endpoint.'],
+    notes: ['Off by default; each signal fills at most once.'],
   },
   'settings.backtest.eval_params': {
     title: 'Backtest Evaluation Parameters',
@@ -2422,7 +2446,7 @@ const settingsHelpEnUS: SettingsHelpMap = {
   'settings.system.market_review': {
     title: 'Market Review',
     summary: 'Controls the market review feature: on/off, market subset input, and color scheme.',
-    usage: 'MARKET_REVIEW_ENABLED toggles market review; DAILY_MARKET_CONTEXT_ENABLED is on by default and controls whether the daily market summary is injected into stock-analysis prompts and conservative guardrails; MARKET_REVIEW_REGION accepts a comma-separated region subset (for example cn,us,jp or cn,us,jp,kr), and `both` keeps all supported markets; invalid or empty values fall back to `cn`; MARKET_REVIEW_COLOR_SCHEME selects colors.',
+    usage: 'MARKET_REVIEW_ENABLED toggles market review; DAILY_MARKET_CONTEXT_ENABLED is on by default and controls whether the daily market summary is injected into stock-analysis prompts and conservative guardrails; MARKET_REVIEW_REGION accepts a comma-separated region subset (for example cn,us,jp, cn,us,jp,kr, or us,tr), and `both` keeps the original five markets (cn,hk,us,jp,kr; add tr explicitly); invalid or empty values fall back to `cn`; MARKET_REVIEW_COLOR_SCHEME selects colors.',
     valueNotes: [
       'cn covers A-shares, hk covers Hong Kong, us covers US stocks, jp covers Japan, kr covers Korea, and both covers all (cn,hk,us,jp,kr).',
       'MARKET_REVIEW_REGION is free-text input; you can enter a comma-separated subset like cn,us or cn,us,jp,kr.',
@@ -2435,10 +2459,10 @@ const settingsHelpEnUS: SettingsHelpMap = {
 };
 
 function getPreferredHelpMap(locale?: string | null): SettingsHelpMap {
-  if (locale?.toLowerCase().startsWith('en')) {
-    return settingsHelpEnUS;
+  if (locale?.toLowerCase().startsWith('zh')) {
+    return settingsHelpZhCN;
   }
-  return settingsHelpZhCN;
+  return settingsHelpEnUS;
 }
 
 export function getSettingsHelpContent(
@@ -2450,14 +2474,14 @@ export function getSettingsHelpContent(
     return null;
   }
 
-  const localized = getPreferredHelpMap(locale)[helpKey] ?? settingsHelpZhCN[helpKey];
+  const localized = getPreferredHelpMap(locale)[helpKey] ?? settingsHelpEnUS[helpKey];
   if (localized) {
     return localized;
   }
 
   if (fallbackDescription) {
     return {
-      title: locale?.toLowerCase().startsWith('en') ? 'Configuration help' : '配置说明',
+      title: locale?.toLowerCase().startsWith('tr') ? 'Yapılandırma Yardımı' : 'Configuration help',
       summary: fallbackDescription,
     };
   }

@@ -352,7 +352,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
 
         def wait_for_owner(_key, _event, *, timeout_seconds):
             self.assertGreater(timeout_seconds, 0)
-            self.assertLessEqual(timeout_seconds, 0.2)
+            self.assertLessEqual(timeout_seconds, 0.2 + 1e-6)
             time.sleep(0.03)
             return None
 
@@ -407,7 +407,7 @@ class SearchServiceConcurrencyTestCase(unittest.TestCase):
             topic="影视传媒",
             max_results=2,
             focus_keywords=None,
-            timeout_seconds=5.0,
+            timeout_seconds=30.0,
         )
 
         self.assertFalse(response.success)

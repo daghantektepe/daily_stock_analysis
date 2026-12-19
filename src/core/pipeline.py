@@ -84,13 +84,14 @@ from src.services.run_diagnostics import (
     reset_run_diagnostic_context,
     sanitize_diagnostic_text,
 )
+from src.services.paper_trading_service import apply_paper_trade_for_signal
 from src.services.decision_signal_extractor import (
     extract_and_persist_from_analysis_result,
     resolve_decision_signal_action_fields,
 )
 from src.services.decision_signal_summary import summarize_decision_signal
 from src.enums import ReportType
-from src.stock_analyzer import StockTrendAnalyzer, TrendAnalysisResult
+from src.stock_analyzer import StockTrendAnalyzer, TrendAnalysisResult, benchmark_for_stock
 from src.core.trading_calendar import (
     build_market_phase_context,
     get_effective_trading_date,
@@ -283,6 +284,8 @@ class StockAnalysisPipeline:
                 minimax_keys=self.config.minimax_api_keys,
                 searxng_base_urls=self.config.searxng_base_urls,
                 searxng_public_instances_enabled=self.config.searxng_public_instances_enabled,
+                free_rss_enabled=getattr(self.config, "free_rss_enabled", True),
+                free_search_first=getattr(self.config, "free_search_first", True),
                 news_max_age_days=self.config.news_max_age_days,
                 news_strategy_profile=getattr(self.config, "news_strategy_profile", "short"),
             )
@@ -384,9 +387,16 @@ class StockAnalysisPipeline:
                 )
                 return True, None
 
-            # 从数据源获取数据
-            logger.info(f"{stock_name}({code}) 开始从数据源获取数据...")
-            df, source_name = self.fetcher_manager.get_daily_data(code, days=30)
+            # 从数据源获取数据（本地历史不足 200 个交易日时自动回溯 1 年，满足 SMA200 / 12-1M 动量计算）
+            fetch_days = 30
+            try:
+                hist_check = self.db.get_data_range(code, target_date - timedelta(days=400), target_date)
+                if isinstance(hist_check, (list, tuple)) and len(hist_check) < 200:
+                    fetch_days = 365
+            except Exception:
+                fetch_days = 30
+            logger.info(f"{stock_name}({code}) 开始从数据源获取数据 (days={fetch_days})...")
+            df, source_name = self.fetcher_manager.get_daily_data(code, days=fetch_days)
 
             if df is None or df.empty:
                 return False, "获取数据为空"
@@ -434,6 +444,14 @@ class StockAnalysisPipeline:
             portfolio_context = getattr(self, "portfolio_context", None)
             if not isinstance(portfolio_context, dict):
                 portfolio_context = None
+            if portfolio_context is None:
+                try:
+                    from src.services.midas_portfolio_service import MidasPortfolioService
+                    portfolio_context = MidasPortfolioService(
+                        db_path=getattr(self.config, "database_path", "./data/stock_analysis.db")
+                    ).build_portfolio_context_for_stock(code)
+                except Exception:
+                    portfolio_context = None
             market = get_market_for_stock(normalize_stock_code(code))
             market_phase_context = build_market_phase_context(
                 market=market,
@@ -568,14 +586,30 @@ class StockAnalysisPipeline:
                 _mkt = get_market_for_stock(normalize_stock_code(code))
                 frozen = get_frozen_target_date()
                 end_date = frozen if frozen else get_market_now(_mkt).date()
-                start_date = end_date - timedelta(days=89)  # ~60 trading days for MA60
+                start_date = end_date - timedelta(days=390)  # ~265 trading days for SMA200 / 12-1M RS
                 historical_bars = self.db.get_data_range(code, start_date, end_date)
                 if historical_bars:
                     df = pd.DataFrame([bar.to_dict() for bar in historical_bars])
                     # Issue #234: Augment with realtime for intraday MA calculation
                     if self.config.enable_realtime_quote and realtime_quote:
                         df = self._augment_historical_with_realtime(df, realtime_quote, code)
-                    trend_result = self.trend_analyzer.analyze(df, code)
+                    benchmark_df = None
+                    bench_code = benchmark_for_stock(code)
+                    if bench_code:
+                        try:
+                            bench_bars = self.db.get_data_range(bench_code, start_date, end_date)
+                            if bench_bars:
+                                benchmark_df = pd.DataFrame([b.to_dict() for b in bench_bars])
+                        except Exception:
+                            benchmark_df = None
+                    if benchmark_df is not None:
+                        trend_result = self.trend_analyzer.analyze(df, code, benchmark_df=benchmark_df)
+                    else:
+                        trend_result = self.trend_analyzer.analyze(df, code)
+                    fundamental_context = self._enrich_capital_flow_from_ohlcv(
+                        fundamental_context,
+                        trend_result,
+                    )
                     logger.info(f"{stock_name}({code}) 趋势分析: {trend_result.trend_status.value}, "
                               f"买入信号={trend_result.buy_signal.value}, 评分={trend_result.signal_score}")
             except Exception as e:
@@ -659,6 +693,14 @@ class StockAnalysisPipeline:
                             news_context = social_context
                 except Exception as e:
                     logger.warning(f"{stock_name}({code}) Social sentiment fetch failed: {e}")
+
+            # Step 4.6: KAP company disclosures + cross-checked Turkish news (Borsa Istanbul only, fail-open)
+            for tr_context in (
+                self._build_kap_disclosure_context(code=code, stock_name=stock_name, query_id=query_id),
+                self._build_tr_news_context(code=code, stock_name=stock_name, query_id=query_id),
+            ):
+                if tr_context:
+                    news_context = f"{news_context}\n\n{tr_context}" if news_context else tr_context
 
             if persisted_intelligence_context:
                 news_context = (
@@ -977,7 +1019,7 @@ class StockAnalysisPipeline:
         
         # 添加趋势分析结果
         if trend_result:
-            enhanced['trend_analysis'] = {
+            trend_payload = {
                 'trend_status': trend_result.trend_status.value,
                 'ma_alignment': trend_result.ma_alignment,
                 'trend_strength': trend_result.trend_strength,
@@ -990,6 +1032,20 @@ class StockAnalysisPipeline:
                 'signal_reasons': trend_result.signal_reasons,
                 'risk_factors': trend_result.risk_factors,
             }
+            for extra_key in (
+                'cmf_20', 'mfi_14', 'obv_delta_5d', 'obv_delta_10d',
+                'ohlcv_flow_bias', 'ohlcv_flow_label',
+                'atr_14', 'atr_pct', 'suggested_stop_loss', 'suggested_take_profit',
+                'adx_14', 'plus_di_14', 'minus_di_14',
+                'bb_bandwidth_pct', 'bb_pct_b', 'bb_squeeze',
+                'weekly_trend', 'benchmark_code', 'rs_5d_diff', 'rs_20d_diff',
+                'rs_126d_diff', 'rs_12_1_diff', 'relative_strength_label',
+                'ma200', 'above_ma200', 'bias_ma200', 'benchmark_above_ma200', 'chandelier_stop',
+            ):
+                val = getattr(trend_result, extra_key, None)
+                if isinstance(val, (bool, int, float, str)):
+                    trend_payload[extra_key] = val
+            enhanced['trend_analysis'] = trend_payload
 
         # Issue #234：盘中分析使用实时 OHLC 与趋势 MA 覆盖 today。
         # 防护条件：trend_result.ma5 > 0 表示 MA 计算已成功且数据量充足。
@@ -1108,6 +1164,64 @@ class StockAnalysisPipeline:
         )
 
         return enhanced
+
+    @staticmethod
+    def _enrich_capital_flow_from_ohlcv(
+        fundamental_context: Optional[Dict[str, Any]],
+        trend_result: Optional[TrendAnalysisResult],
+    ) -> Optional[Dict[str, Any]]:
+        """Populate universal OHLCV money-flow proxy when market-native capital flow is unsupported."""
+        if not isinstance(fundamental_context, dict) or trend_result is None:
+            return fundamental_context
+        flow_bias = getattr(trend_result, "ohlcv_flow_bias", None)
+        if not isinstance(flow_bias, str) or flow_bias not in {"inflow", "outflow", "neutral"}:
+            return fundamental_context
+
+        existing_cf = fundamental_context.get("capital_flow")
+        existing_data = existing_cf.get("data", {}) if isinstance(existing_cf, dict) else {}
+        existing_sf = existing_data.get("stock_flow", {}) if isinstance(existing_data, dict) else {}
+        existing_status = str(existing_cf.get("status") or "").strip().lower() if isinstance(existing_cf, dict) else ""
+        has_native_flow = (
+            existing_status == "ok"
+            and isinstance(existing_sf, dict)
+            and any(v is not None for v in existing_sf.values())
+        )
+        if has_native_flow:
+            return fundamental_context
+
+        cmf_20 = getattr(trend_result, "cmf_20", None)
+        mfi_14 = getattr(trend_result, "mfi_14", None)
+        obv5 = getattr(trend_result, "obv_delta_5d", None)
+        obv10 = getattr(trend_result, "obv_delta_10d", None)
+        main_val = round(float(cmf_20) * 100.0, 2) if isinstance(cmf_20, (int, float)) else 0.0
+
+        enriched = dict(fundamental_context)
+        sector_rankings = existing_data.get("sector_rankings", {}) if isinstance(existing_data, dict) else {}
+        source_chain = list(existing_cf.get("source_chain", [])) if isinstance(existing_cf, dict) else []
+        source_chain.append({"provider": "ohlcv_flow_proxy", "result": "ok", "duration_ms": 0})
+        enriched["capital_flow"] = {
+            "status": "ok",
+            "source": "ohlcv_flow_proxy",
+            "data": {
+                "stock_flow": {
+                    "main_net_inflow": main_val,
+                    "inflow_5d": obv5 if isinstance(obv5, (int, float)) else None,
+                    "inflow_10d": obv10 if isinstance(obv10, (int, float)) else None,
+                    "cmf_20": cmf_20 if isinstance(cmf_20, (int, float)) else None,
+                    "mfi_14": mfi_14 if isinstance(mfi_14, (int, float)) else None,
+                    "flow_source": "ohlcv_proxy",
+                    "flow_bias": flow_bias,
+                },
+                "sector_rankings": sector_rankings,
+            },
+            "source_chain": source_chain,
+        }
+        coverage = enriched.get("coverage")
+        if isinstance(coverage, dict):
+            cov = dict(coverage)
+            cov["capital_flow"] = "ok"
+            enriched["coverage"] = cov
+        return enriched
 
     def _attach_belong_boards_to_fundamental_context(
         self,
@@ -1385,6 +1499,19 @@ class StockAnalysisPipeline:
                 except Exception as e:
                     logger.warning(f"[{code}] Agent mode: social sentiment fetch failed: {e}")
 
+            for label, tr_context in (
+                ("KAP disclosures", self._build_kap_disclosure_context(
+                    code=code, stock_name=stock_name, query_id=query_id,
+                )),
+                ("Turkish multi-source news", self._build_tr_news_context(
+                    code=code, stock_name=stock_name, query_id=query_id,
+                )),
+            ):
+                if tr_context:
+                    existing = initial_context.get("news_context")
+                    initial_context["news_context"] = f"{existing}\n\n{tr_context}" if existing else tr_context
+                    logger.info(f"[{code}] Agent mode: {label} injected into news_context")
+
             persisted_intelligence_context = self._load_persisted_intelligence_context(
                 code=code,
                 stock_name=stock_name,
@@ -1427,7 +1554,7 @@ class StockAnalysisPipeline:
                 initial_context["analysis_context_pack_summary"] = analysis_context_pack_summary
 
             # 运行 Agent
-            if report_language in ("en", "ko"):
+            if report_language in ("en", "ko", "tr"):
                 message = f"Analyze stock {code} ({stock_name}) and return the full decision dashboard JSON."
             else:
                 message = f"请分析股票 {code} ({stock_name})，并生成决策仪表盘报告。"
@@ -1755,13 +1882,13 @@ class StockAnalysisPipeline:
         }
 
     def _get_analysis_context_with_market_fallback(self, code: str) -> Optional[Dict[str, Any]]:
-        """Load analysis context, fetching JP/KR/TW daily bars when DB has no context."""
+        """Load analysis context, fetching JP/KR/TW/TR daily bars when DB has no context."""
         context = self.db.get_analysis_context(code)
         if isinstance(context, dict) and context:
             return context
 
         market = get_market_for_stock(normalize_stock_code(code))
-        if market not in {"jp", "kr", "tw"}:
+        if market not in {"jp", "kr", "tw", "tr"}:
             return context
 
         try:
@@ -2095,6 +2222,7 @@ class StockAnalysisPipeline:
                 result.error_message = (
                     "Agent failed to generate a valid decision dashboard" if report_language == "en"
                     else "에이전트가 유효한 결정 대시보드를 생성하지 못했습니다" if report_language == "ko"
+                    else "Agent geçerli bir karar paneli üretemedi" if report_language == "tr"
                     else "Agent 未能生成有效的决策仪表盘"
                 )
 
@@ -2276,6 +2404,8 @@ class StockAnalysisPipeline:
                 return f"Trend view: {trend}; action advice: {advice}."
             if report_language == "ko":
                 return f"추세 결론: {trend}; 대응 전략: {advice}."
+            if report_language == "tr":
+                return f"Trend görüşü: {trend}; işlem önerisi: {advice}."
             return f"趋势结论：{trend}；操作建议：{advice}。"
         return ""
 
@@ -2315,6 +2445,7 @@ class StockAnalysisPipeline:
             ) or (
                 "Analysis pending" if report_language == "en"
                 else "분석 보완 예정" if report_language == "ko"
+                else "Analiz tamamlanacak" if report_language == "tr"
                 else "分析待补充"
             )
 
@@ -2662,6 +2793,11 @@ class StockAnalysisPipeline:
                 summary = summarize_decision_signal(signal_result.get("item"))
                 if summary:
                     setattr(result, "decision_signal_summary", summary)
+                # Opt-in paper trading sidecar (PAPER_TRADING_ENABLED); fail-open.
+                apply_paper_trade_for_signal(
+                    signal_result,
+                    price=getattr(result, "current_price", None),
+                )
         except Exception as exc:
             logger.warning(
                 "Decision signal extraction skipped after history save: query_id=%s stock_code=%s error=%s",
@@ -2746,6 +2882,138 @@ class StockAnalysisPipeline:
                 )
             except Exception as exc:
                 logger.warning("回写通知诊断快照失败（fail-open）: %s", exc)
+
+    def _build_kap_disclosure_context(
+        self,
+        *,
+        code: str,
+        stock_name: str,
+        query_id: Optional[str],
+    ) -> str:
+        """Fetch recent KAP disclosures for ``.IS`` stocks and persist them as news intel.
+
+        Fail-open: any error returns an empty string and never interrupts analysis.
+        """
+        if get_market_for_stock(normalize_stock_code(code)) != "tr":
+            return ""
+        try:
+            from data_provider.kap_fetcher import (
+                DEFAULT_DETAIL_ITEMS,
+                DEFAULT_LOOKBACK_DAYS,
+                format_kap_disclosure_context,
+                get_kap_fetcher,
+            )
+
+            fetcher = get_kap_fetcher()
+            disclosures = fetcher.get_recent_disclosures(code, days=DEFAULT_LOOKBACK_DAYS)
+            if not disclosures:
+                return ""
+            # Body text (amounts, counterparty) for the newest filings; fail-open per item.
+            fetcher.attach_details(disclosures, limit=DEFAULT_DETAIL_ITEMS)
+            context = format_kap_disclosure_context(
+                disclosures,
+                stock_code=code,
+                lookback_days=DEFAULT_LOOKBACK_DAYS,
+            )
+        except Exception as exc:  # noqa: BLE001 - optional evidence, fail-open
+            logger.warning(f"[{code}] KAP disclosure fetch failed: {exc}")
+            return ""
+
+        try:
+            from src.search_service import SearchResponse, SearchResult
+
+            response = SearchResponse(
+                query=f"KAP {code}",
+                results=[
+                    SearchResult(
+                        title=item["title"],
+                        snippet=" · ".join(
+                            part for part in (
+                                item["class_label"],
+                                item["publisher"],
+                                str(item.get("details") or "")[:300],
+                            ) if part
+                        ),
+                        url=item["url"],
+                        source="KAP",
+                        published_date=item["published_date"],
+                    )
+                    for item in disclosures
+                ],
+                provider="KAP",
+            )
+            self.db.save_news_intel(
+                code=code,
+                name=stock_name,
+                dimension="announcements",
+                query=response.query,
+                response=response,
+                query_context=self._build_query_context(query_id=query_id),
+            )
+        except Exception as exc:  # noqa: BLE001 - persistence is best-effort
+            logger.warning(f"[{code}] KAP disclosure persistence failed: {exc}")
+        logger.info(f"[{code}] KAP disclosures added: {len(disclosures)}")
+        return context
+
+    def _build_tr_news_context(
+        self,
+        *,
+        code: str,
+        stock_name: str,
+        query_id: Optional[str],
+    ) -> str:
+        """Cross-checked multi-source Turkish news for ``.IS`` stocks, persisted as news intel.
+
+        Fail-open: any error returns an empty string and never interrupts analysis.
+        """
+        if get_market_for_stock(normalize_stock_code(code)) != "tr":
+            return ""
+        try:
+            from data_provider.tr_news_hub import format_tr_news_context, get_tr_news_hub, story_summary
+
+            days = max(1, int(self.config.get_effective_news_window_days() or 3))
+            digest = get_tr_news_hub().digest(code, stock_name or "", days=days)
+            context = format_tr_news_context(digest)
+        except Exception as exc:  # noqa: BLE001 - optional evidence, fail-open
+            logger.warning(f"[{code}] Turkish news hub failed: {exc}")
+            return ""
+        if not context:
+            return ""
+
+        if digest.stories:
+            try:
+                from src.search_service import SearchResponse, SearchResult
+
+                response = SearchResponse(
+                    query=f"TR news {code}",
+                    results=[
+                        SearchResult(
+                            title=story.lead.title,
+                            snippet=story_summary(story),
+                            url=story.lead.url,
+                            source=", ".join(story.sources[:3]),
+                            published_date=story.first_seen.isoformat() if story.first_seen else None,
+                        )
+                        for story in digest.stories
+                    ],
+                    provider="TrNewsHub",
+                )
+                self.db.save_news_intel(
+                    code=code,
+                    name=stock_name,
+                    dimension="latest_news",
+                    query=response.query,
+                    response=response,
+                    query_context=self._build_query_context(query_id=query_id),
+                )
+            except Exception as exc:  # noqa: BLE001 - persistence is best-effort
+                logger.warning(f"[{code}] Turkish news persistence failed: {exc}")
+        logger.info(
+            f"[{code}] Turkish news hub: {len(digest.stories)} stories from {digest.headline_count} headlines, "
+            f"{len(digest.macro_stories)} macro, feeds {digest.feeds_ok}/{digest.feeds_total}, "
+            f"google={'ok' if digest.google_ok else 'unavailable'}"
+        )
+        return context
 
     def _load_persisted_intelligence_context(
         self,

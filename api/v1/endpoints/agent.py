@@ -20,24 +20,27 @@ from src.config import get_config
 from src.services.agent_chat_session_service import AgentChatSessionService
 from src.services.agent_model_service import list_agent_model_deployments
 
-# Tool name -> Chinese display name mapping
+from src.agent.cli_bridge_common import MCP_TOOL_DISPLAY_NAMES
+
+# Tool name -> display name mapping
 TOOL_DISPLAY_NAMES: Dict[str, str] = {
-    "get_realtime_quote":         "获取实时行情",
-    "get_daily_history":          "获取历史K线",
-    "get_chip_distribution":      "分析筹码分布",
-    "get_analysis_context":       "获取分析上下文",
-    "get_stock_info":             "获取股票基本面",
-    "search_stock_news":          "搜索股票新闻",
-    "search_comprehensive_intel": "搜索综合情报",
-    "analyze_trend":              "分析技术趋势",
-    "calculate_ma":               "计算均线系统",
-    "get_volume_analysis":        "分析量能变化",
-    "analyze_pattern":            "识别K线形态",
-    "get_market_indices":         "获取市场指数",
-    "get_sector_rankings":        "分析行业板块",
-    "get_skill_backtest_summary": "获取技能回测概览",
-    "get_strategy_backtest_summary": "获取策略回测概览",
-    "get_stock_backtest_summary": "获取个股回测数据",
+    "get_realtime_quote":         "Canlı Fiyat Alınıyor",
+    "get_daily_history":          "Günlük Fiyat Geçmişi Alınıyor",
+    "get_chip_distribution":      "Hisse Dağılımı Analiz Ediliyor",
+    "get_analysis_context":       "Analiz Bağlamı Yükleniyor",
+    "get_stock_info":             "Temel Veriler Alınıyor",
+    "search_stock_news":          "Hisse Haberleri Taranıyor",
+    "search_comprehensive_intel": "Kapsamlı İstihbarat Taranıyor",
+    "analyze_trend":              "Teknik Trend Analiz Ediliyor",
+    "calculate_ma":               "Hareketli Ortalamalar Hesaplanıyor",
+    "get_volume_analysis":        "Hacim Analizi Yapılıyor",
+    "analyze_pattern":            "Fiyat Formasyonları İnceleniyor",
+    "get_market_indices":         "Piyasa Endeksleri Alınıyor",
+    "get_sector_rankings":        "Sektör Sıralaması Analiz Ediliyor",
+    "get_skill_backtest_summary": "Strateji Backtest Özeti Alınıyor",
+    "get_strategy_backtest_summary": "Strateji Backtest Özeti Alınıyor",
+    "get_stock_backtest_summary": "Hisse Backtest Verisi Alınıyor",
+    **MCP_TOOL_DISPLAY_NAMES,
 }
 
 logger = logging.getLogger(__name__)
@@ -46,6 +49,7 @@ router = APIRouter()
 
 _ACTIVE_CODEX_STREAMS: Dict[str, threading.Event] = {}
 _ACTIVE_CODEX_STREAMS_LOCK = threading.Lock()
+_SERVER_CANCELLABLE_BACKENDS = frozenset({"codex_app_server", "claude_cli", "gemini_cli"})
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -53,6 +57,10 @@ class ChatRequest(BaseModel):
     message: str
     session_id: Optional[str] = None
     request_id: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    backend: Optional[str] = Field(
+        default=None,
+        description="Optional per-request backend override: claude_cli, gemini_cli, litellm, codex_app_server",
+    )
     skills: Optional[List[str]] = Field(
         default=None,
         validation_alias=AliasChoices("skills", "strategies"),
@@ -132,11 +140,46 @@ async def get_agent_models():
     )
 
 
+class AgentBackendOption(BaseModel):
+    id: str
+    label: str
+    available: bool
+    version: Optional[str] = None
+    mcp_enabled: bool = False
+    is_default: bool = False
+    error_code: Optional[str] = None
+    message: Optional[str] = None
+    description: str = ""
+
+
+class AgentBackendsResponse(BaseModel):
+    configured_default: str
+    recommended_backend: str
+    mcp_server_name: str = "dsa"
+    backends: List[AgentBackendOption]
+
+
 @router.get("/status", response_model=AgentBackendStatusResponse)
 async def get_agent_status():
     """Return the current effective Chat backend status for the Chat page."""
     payload = await asyncio.to_thread(_get_agent_chat_status, get_config())
     return _agent_status_response(payload)
+
+
+@router.get("/backends", response_model=AgentBackendsResponse)
+async def get_agent_backends():
+    """Return all available Chat backends (Claude CLI + MCP, Gemini CLI + MCP, LiteLLM)."""
+    from src.services.agent_backend_status_service import AgentBackendStatusService
+
+    payload = await asyncio.to_thread(
+        lambda: AgentBackendStatusService(config=get_config()).list_backends()
+    )
+    return AgentBackendsResponse(
+        configured_default=payload["configured_default"],
+        recommended_backend=payload["recommended_backend"],
+        mcp_server_name=payload.get("mcp_server_name", "dsa"),
+        backends=[AgentBackendOption(**item) for item in payload.get("backends", [])],
+    )
 
 
 def _agent_status_response(payload: Dict[str, Any]) -> AgentBackendStatusResponse:
@@ -148,6 +191,25 @@ def _agent_status_response(payload: Dict[str, Any]) -> AgentBackendStatusRespons
         error_code=payload.get("error_code"),
         message=payload.get("message"),
     )
+
+
+_SKILL_LABELS_TR: Dict[str, tuple[str, str]] = {
+    "bull_trend": ("Yükseliş Trendi", "Çoklu ortalama yükseliş dizilimi, trend devamı ve geri çekilme fırsatlarını analiz eder."),
+    "ma_golden_cross": ("Altın Kesişim (MA)", "Hacim destekli hareketli ortalama altın kesişim ve trend dönüş sinyallerini tarar."),
+    "volume_breakout": ("Hacimli Kırılım", "Direnç seviyelerinin güçlü işlem hacmiyle yukarı kırılımını tespit eder."),
+    "hot_theme": ("Sektör / Tema Gücü", "Sektör rotasyonu, makro katalizörler ve göreli güç liderlerini izler."),
+    "shrink_pullback": ("Destek Geri Çekilme", "Yükseliş trendinde ortalama desteğine düşük hacimli geri çekilme girişlerini bulur."),
+    "event_driven": ("Katalizör Odaklı", "Bilanço, sözleşme, KAP ve SEC Form 4 gibi olayların fiyatlama etkisini değerlendirir."),
+    "box_oscillation": ("Yatay Bant İşlemi", "Destek-direnç bandı içinde destekten alım, dirençte kâr al kurulumlarını tespit eder."),
+    "growth_quality": ("Kaliteli Büyüme", "Gelir/kâr büyümesi, ROE ve nakit akışına göre yüksek kaliteli büyüme hisselerini seçer."),
+    "bottom_volume": ("Dip Hacim Dönüşü", "Uzun düşüş sonrası dipte hacim artışıyla potansiyel taban dönüşünü tarar."),
+    "expectation_repricing": ("Beklenti Fiyatlama", "Bilanço sürprizi ve değerleme farkı kaynaklı yeniden fiyatlama fırsatlarını ölçer."),
+    "chan_theory": ("Yapısal Trend & Pivot", "Pivot yapısı, kanal dengesi ve momentum uyumsuzluğuyla giriş/çıkış noktalarını analiz eder."),
+    "wave_theory": ("Elliott Dalga Analizi", "İtki ve düzeltme dalgalarına göre mevcut trend evresini ve hedef bölgelerini belirler."),
+    "dragon_head": ("Sektör Lideri", "Sektör hareketinde hacim ve göreli güçle öne çıkan lider hisseleri belirler."),
+    "emotion_cycle": ("Duygu Döngüsü", "Aşırı korku dipleri ile aşırı coşku tepelerini hacim/devir yapısıyla ayrıştırır."),
+    "one_yang_three_yin": ("Trend Konsolidasyon", "Güçlü yükseliş sonrası dar geri çekilmeyle trend devamı giriş sinyallerini arar."),
+}
 
 
 def _build_skills_response(config) -> SkillsResponse:
@@ -167,10 +229,17 @@ def _build_skills_response(config) -> SkillsResponse:
             skill.name,
         ),
     )
-    skills = [
-        SkillInfo(id=skill.name, name=skill.display_name, description=skill.description)
-        for skill in available_skills
-    ]
+    use_zh = str(getattr(config, "report_language", "tr") or "tr").strip().lower() == "zh"
+    skills = []
+    for skill in available_skills:
+        localized = None if use_zh else _SKILL_LABELS_TR.get(skill.name)
+        skills.append(
+            SkillInfo(
+                id=skill.name,
+                name=localized[0] if localized else skill.display_name,
+                description=localized[1] if localized else skill.description,
+            )
+        )
     return SkillsResponse(
         skills=skills,
         default_skill_id=get_primary_default_skill_id(available_skills),
@@ -207,7 +276,11 @@ async def agent_chat(
     endpoint's existing behavior.
     """
     config = get_config()
-    backend_id = _select_agent_chat_backend(config)
+    backend_id = (
+        _select_agent_chat_backend(config, backend_override=request.backend)
+        if request.backend
+        else _select_agent_chat_backend(config)
+    )
     if backend_id == "codex_app_server":
         raise HTTPException(
             status_code=400,
@@ -227,9 +300,14 @@ async def agent_chat(
         )
         skills = skill_selection.effective_skill_ids
         selected_skill_ids = skill_selection.selected_skill_ids_update
-        executor = _build_executor(config, skills or None)
-
         ctx = _build_agent_chat_context(request, config, skills)
+        page_route = str(ctx.get("page_route") or "").strip() or None
+        executor = _resolve_chat_executor(
+            config,
+            skills or None,
+            backend_override=request.backend,
+            page_route=page_route,
+        )
 
         # Offload the blocking call to a thread to avoid blocking the event loop.
         loop = asyncio.get_running_loop()
@@ -345,7 +423,7 @@ async def send_chat_to_notification(request: SendChatRequest):
         return {
             "success": False,
             "error": "no_channels",
-            "message": "未配置通知渠道，请先在设置中配置",
+            "message": "Bildirim kanalı yapılandırılmamış, lütfen önce Ayarlar sayfasından ekleyin",
         }
     return {"success": True}
 
@@ -357,17 +435,41 @@ def _build_executor(config, skills: Optional[List[str]] = None):
     return build_agent_chat_executor(config, skills=skills)
 
 
+def _resolve_chat_executor(
+    config,
+    skills: Optional[List[str]] = None,
+    *,
+    backend_override: Optional[str] = None,
+    page_route: Optional[str] = None,
+):
+    """Preserve the 2-arg ``_build_executor`` call when no override/route is passed."""
+    if not backend_override and not page_route:
+        return _build_executor(config, skills)
+    from src.agent.factory import build_agent_chat_executor
+
+    return build_agent_chat_executor(
+        config,
+        skills=skills,
+        backend_override=backend_override,
+        page_route=page_route,
+    )
+
+
 def _get_agent_chat_status(config) -> Dict[str, Any]:
     from src.services.agent_backend_status_service import AgentBackendStatusService
 
     return AgentBackendStatusService(config=config).get_status()
 
 
-def _select_agent_chat_backend(config) -> str:
+def _select_agent_chat_backend(config, *, backend_override: Optional[str] = None) -> str:
     """Select the runtime backend without repeating the compatibility probe."""
     from src.services.agent_backend_status_service import evaluate_agent_backend_config
 
-    evaluation = evaluate_agent_backend_config(config)
+    evaluation = (
+        evaluate_agent_backend_config(config, backend_override=backend_override)
+        if backend_override
+        else evaluate_agent_backend_config(config)
+    )
     if not evaluation["available"]:
         raise HTTPException(
             status_code=400,
@@ -494,7 +596,12 @@ async def agent_chat_stream(
       - error: error occurred, contains 'message'
     """
     config = get_config()
-    backend_id = _select_agent_chat_backend(config)
+    backend_id = (
+        _select_agent_chat_backend(config, backend_override=request.backend)
+        if request.backend
+        else _select_agent_chat_backend(config)
+    )
+    is_cancellable = backend_id in _SERVER_CANCELLABLE_BACKENDS
 
     session_id = request.session_id or str(uuid.uuid4())
     loop = asyncio.get_running_loop()
@@ -509,8 +616,9 @@ async def agent_chat_stream(
     skills = skill_selection.effective_skill_ids
     selected_skill_ids = skill_selection.selected_skill_ids_update
     stream_ctx = _build_agent_chat_context(request, config, skills)
+    page_route = str(stream_ctx.get("page_route") or "").strip() or None
 
-    if backend_id == "codex_app_server":
+    if is_cancellable:
         with _ACTIVE_CODEX_STREAMS_LOCK:
             if request_id in _ACTIVE_CODEX_STREAMS:
                 raise HTTPException(
@@ -523,12 +631,12 @@ async def agent_chat_stream(
             _ACTIVE_CODEX_STREAMS[request_id] = cancel_event
 
     def progress_callback(event: dict):
-        if backend_id == "codex_app_server" and cancel_event.is_set():
+        if is_cancellable and cancel_event.is_set():
             return
         # Enrich tool events with display names
         if event.get("type") in ("tool_start", "tool_done"):
             tool = event.get("tool", "")
-            event["display_name"] = TOOL_DISPLAY_NAMES.get(tool, tool)
+            event["display_name"] = TOOL_DISPLAY_NAMES.get(tool, event.get("display_name") or tool)
         asyncio.run_coroutine_threadsafe(queue.put(event), loop)
 
     def run_sync(executor, turn):
@@ -536,7 +644,7 @@ async def agent_chat_stream(
             execute_kwargs = {
                 "progress_callback": progress_callback,
             }
-            if backend_id == "codex_app_server":
+            if is_cancellable:
                 execute_kwargs["cancel_event"] = cancel_event
             result = executor.execute_turn(
                 turn,
@@ -571,7 +679,16 @@ async def agent_chat_stream(
         fut = None
         try:
             try:
-                executor = await asyncio.to_thread(_build_executor, config, skills or None)
+                if request.backend or page_route:
+                    executor = await asyncio.to_thread(
+                        _resolve_chat_executor,
+                        config,
+                        skills or None,
+                        backend_override=request.backend,
+                        page_route=page_route,
+                    )
+                else:
+                    executor = await asyncio.to_thread(_build_executor, config, skills or None)
                 turn = await asyncio.to_thread(
                     executor.prepare_turn,
                     message=request.message,
@@ -606,31 +723,30 @@ async def agent_chat_stream(
             fut = loop.run_in_executor(None, run_sync, executor, turn)
             while True:
                 try:
-                    if backend_id == "codex_app_server":
-                        # Codex owns one authoritative backend deadline.  A
-                        # second API timeout would race it and could emit a
-                        # terminal event before process cleanup finishes.
+                    if is_cancellable:
+                        # Managed CLI backends own one authoritative backend deadline.
+                        # A second API timeout would race cleanup before exit.
                         event = await queue.get()
                     else:
                         event = await asyncio.wait_for(queue.get(), timeout=300.0)
                 except asyncio.TimeoutError:
-                    event = {"type": "error", "message": "分析超时"}
+                    event = {"type": "error", "message": "Analiz zaman aşımına uğradı"}
                     yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
                     break
                 yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
                 if event.get("type") in ("done", "error"):
                     break
         finally:
-            if backend_id == "codex_app_server" and (fut is None or not fut.done()):
+            if is_cancellable and (fut is None or not fut.done()):
                 cancel_event.set()
             try:
-                if backend_id == "codex_app_server" and fut is not None:
+                if is_cancellable and fut is not None:
                     while not fut.done():
                         try:
                             await asyncio.shield(fut)
                         except asyncio.CancelledError:
                             # Client disconnect cancellation must not abandon the
-                            # owned Codex/tool worker before it actually exits.
+                            # owned CLI/MCP worker before it actually exits.
                             cancel_event.set()
                     if not fut.cancelled():
                         fut.result()
@@ -644,7 +760,7 @@ async def agent_chat_stream(
             except Exception as exc:
                 logger.warning("agent executor cleanup error (ignored): %s", exc, exc_info=True)
             finally:
-                if backend_id == "codex_app_server":
+                if is_cancellable:
                     with _ACTIVE_CODEX_STREAMS_LOCK:
                         if _ACTIVE_CODEX_STREAMS.get(request_id) is cancel_event:
                             _ACTIVE_CODEX_STREAMS.pop(request_id, None)

@@ -18,9 +18,11 @@ import time
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List, Tuple, Callable
 
-import litellm
+from src.config import _LITELLM_IMPORT_LOCK
+with _LITELLM_IMPORT_LOCK:
+    import litellm
+    from litellm import Router
 from json_repair import repair_json
-from litellm import Router
 
 from src.agent.llm_adapter import (
     get_thinking_extra_body,
@@ -56,6 +58,7 @@ from src.llm.backend_registry import (
     LITELLM_BACKEND_ID,
     resolve_generation_backend_id,
     resolve_generation_fallback_backend_id,
+    resolve_generation_fallback_backend_ids,
 )
 from src.llm.backend_factory import create_generation_backend
 from src.llm.generation_backend import (
@@ -79,6 +82,7 @@ from src.llm.provider_cache import (
 from src.llm.response_content import strip_leading_think_wrapper
 from src.storage import persist_llm_usage
 from src.data.stock_mapping import STOCK_NAME_MAP
+from src.formatters import display_value
 from src.report_language import (
     get_signal_level,
     get_no_data_text,
@@ -92,6 +96,7 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    sanitize_turkish_payload,
 )
 from src.schemas.decision_action import build_action_fields
 from src.schemas.decision_scale import (
@@ -107,13 +112,29 @@ from src.market_structure_prompt import format_market_structure_prompt_section
 logger = logging.getLogger(__name__)
 
 
-def _localized_text(language: Any, *, en: str, zh: str, ko: str) -> str:
-    """Pick a deterministic fallback string for the report language (zh/en/ko)."""
+_PROMPT_PRICE_UNIT_BY_MARKET = {
+    "cn": "元",
+    "hk": "港元",
+    "us": "美元",
+    "jp": "日元",
+    "kr": "韩元",
+    "tw": "新台币",
+    "tr": "土耳其里拉",
+}
+
+
+def _localized_text(language: Any, *, en: str, zh: str, ko: str, tr: Optional[str] = None) -> str:
+    """Pick a deterministic fallback string for the report language (zh/en/ko/tr).
+
+    Turkish falls back to English (never Chinese) when no ``tr`` text is given.
+    """
     normalized = normalize_report_language(language)
     if normalized == "en":
         return en
     if normalized == "ko":
         return ko
+    if normalized == "tr":
+        return tr if tr is not None else en
     return zh
 
 
@@ -248,9 +269,9 @@ def _legacy_audit_marker_specs(
     add("stock_code", code)
     add("stock_name", stock_name)
     add("analysis_date", context.get("date"))
-    add("market_phase", "## Market Phase Context" if report_language in ("en", "ko") else "## 市场阶段上下文")
-    add("daily_market_context", "## Daily Market Context" if report_language in ("en", "ko") else "## 大盘环境摘要")
-    add("market_structure_context", "## Market Structure Context" if report_language in ("en", "ko") else "## 市场结构上下文")
+    add("market_phase", "## Market Phase Context" if report_language in ("en", "ko", "tr") else "## 市场阶段上下文")
+    add("daily_market_context", "## Daily Market Context" if report_language in ("en", "ko", "tr") else "## 大盘环境摘要")
+    add("market_structure_context", "## Market Structure Context" if report_language in ("en", "ko", "tr") else "## 市场结构上下文")
     add("analysis_context_pack", analysis_context_pack_summary)
     add("quote", "## 📈 技术面数据")
     add("news_context", "## 📰 舆情情报" if news_context else None)
@@ -405,24 +426,28 @@ def apply_placeholder_fill(result: "AnalysisResult", missing_fields: List[str]) 
             en="Model did not provide a phase action window",
             zh="模型未提供阶段化行动窗口",
             ko="모델이 단계별 행동 구간을 제공하지 않았습니다",
+            tr="Model aşamaya göre işlem zamanı sağlamadı",
         ),
         "dashboard.phase_decision.immediate_action": _localized_text(
             report_language,
             en="Model did not provide a phase-aware immediate action",
             zh="模型未提供阶段化即时动作",
             ko="모델이 단계 인식 즉시 동작을 제공하지 않았습니다",
+            tr="Model aşamaya duyarlı anlık aksiyon sağlamadı",
         ),
         "dashboard.phase_decision.next_check_time": _localized_text(
             report_language,
             en="Model did not provide a next check point",
             zh="模型未提供下一次检查点",
             ko="모델이 다음 점검 시점을 제공하지 않았습니다",
+            tr="Model sonraki kontrol noktasını sağlamadı",
         ),
         "dashboard.phase_decision.confidence_reason": _localized_text(
             report_language,
             en="Model did not provide a phase confidence rationale",
             zh="模型未提供阶段化置信度理由",
             ko="모델이 단계별 신뢰도 근거를 제공하지 않았습니다",
+            tr="Model aşamaya göre güven gerekçesi sağlamadı",
         ),
     }
     for field in missing_fields:
@@ -1540,8 +1565,15 @@ def _set_structural_hold_wording(
             "shakeout": "흔들기 관찰",
             "hold": "보유 관찰",
         },
+        "tr": {
+            "range": "Yatay seyirde izle",
+            "shakeout": "Silkeleme takibi",
+            "hold": "Tut ve izle",
+        },
     }
-    advice_default = {"zh": "持有观察", "en": "Hold and watch", "ko": "보유 관찰"}.get(language, "Hold and watch")
+    advice_default = {
+        "zh": "持有观察", "en": "Hold and watch", "ko": "보유 관찰", "tr": "Tut ve izle",
+    }.get(language, "Hold and watch")
     advice = advice_map.get(language, advice_map["en"]).get(advice_key, advice_default)
     reason_templates = {
         "zh": {
@@ -1568,6 +1600,14 @@ def _set_structural_hold_wording(
             "hold_shakeout": "가격이 지지선 부근까지 눌렸지만 유출이 확인되지 않아 흔들기 관찰로 처리하는 것이 적절합니다.",
             "hold_mid_range": "가격이 지지선과 저항선 사이이고 자금 흐름이 불명확해 박스권 관망이 더 실행 가능합니다.",
         },
+        "tr": {
+            "buy_near_resistance": "Fiyat dirence yakın ve ana para girişi teyit edilmedi; yalnızca kısa vadeli tepki yükselişi için alım yapmak uygun değil.",
+            "buy_with_outflow": "Ana para çıkışı alım sonucuyla çelişiyor; destek teyidi veya para girişinin geri dönmesini bekleyin.",
+            "sell_near_support": "Fiyat desteğe yakın ve sürekli para çıkışı görülmüyor; tek günlük düşüş satış için yeterli değil.",
+            "sell_with_inflow": "Ana para girişi satış sonucuyla çelişiyor; önce tutup izleyin ve desteğin kırılıp kırılmadığını takip edin.",
+            "hold_shakeout": "Fiyat desteğe yakın geri çekildi ancak para çıkışı teyit edilmedi; silkeleme takibi olarak değerlendirmek daha uygun.",
+            "hold_mid_range": "Fiyat destek ile direnç arasında ve para akışı belirsiz; yatay seyirde izlemek daha uygulanabilir.",
+        },
     }
     reason = reason_templates.get(language, reason_templates["en"]).get(reason_key, "")
     if calibrate_score:
@@ -1581,6 +1621,8 @@ def _set_structural_hold_wording(
             result.trend_prediction = "Sideways"
         elif language == "ko":
             result.trend_prediction = "횡보"
+        elif language == "tr":
+            result.trend_prediction = "Yatay"
 
     if language == "zh":
         no_position = "空仓先不追涨杀跌，等待支撑确认、放量突破或资金回流后再行动。"
@@ -1588,6 +1630,9 @@ def _set_structural_hold_wording(
     elif language == "ko":
         no_position = "현금 보유 시 추격·투매를 삼가고 지지 확인·대량 돌파·자금 재유입 후 행동하세요."
         has_position = "보유 시 핵심 지지선을 리스크 관리선으로 삼고, 이탈 전까지 관찰과 분할 관리 위주로 대응하세요."
+    elif language == "tr":
+        no_position = "Pozisyonu olmayanlar yükselişi kovalamasın, panikle satmasın; destek teyidi, hacimli kırılım veya para girişinin dönmesini bekleyin."
+        has_position = "Pozisyonu olanlar ana desteği risk çizgisi olarak kullansın; destek kırılmadıkça izleyip pozisyon büyüklüğünü kademeli yönetsin."
     else:
         no_position = "Do not chase or panic; wait for support confirmation, breakout, or renewed inflow."
         has_position = "Use key support as the risk line and manage position size unless support fails."
@@ -2345,10 +2390,21 @@ class GeminiAnalyzer:
         )
 
     def _get_analysis_system_prompt(self, report_language: str, stock_code: str = "") -> str:
-        """Build the analyzer system prompt with output-language guidance."""
+        """Build a byte-identical static system prompt per language for DeepSeek Context Caching.
+
+        Dynamic fields (stock_code, date/time, exchange-specific rules) are placed in the
+        user prompt so every stock analyzed in a batch shares the exact same system prefix.
+        """
         lang = normalize_report_language(report_language)
-        market_role = get_market_role(stock_code, lang)
-        market_guidelines = get_market_guidelines(stock_code, lang)
+        if lang in ("en", "tr", "ko"):
+            market_role = "multi-market equities (US, Borsa Istanbul, Europe, HK, China)"
+            market_guidelines = (
+                "- Strictly follow the market-specific trading rules and shared daily market context "
+                "provided at the top of the user message."
+            )
+        else:
+            market_role = "多市场股票（A股/港股/美股/土耳其股/欧股等）"
+            market_guidelines = "- 请严格遵循用户消息顶部提供的市场专属交易规则与当日共同市场上下文。"
         skill_instructions, default_skill_policy, use_legacy_default_prompt = self._get_skill_prompt_sections()
         if use_legacy_default_prompt:
             base_prompt = self.LEGACY_DEFAULT_SYSTEM_PROMPT.replace(
@@ -2389,6 +2445,20 @@ class GeminiAnalyzer:
 - `decision_type` must remain `buy|hold|sell`.
 - All human-readable JSON values must be written in Korean (한국어).
 - Use the common Korean or original listed company name when confident; do not invent one.
+- This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, nested dashboard text, checklist items, and all narrative summaries.
+"""
+        if lang == "tr":
+            return base_prompt + """
+
+## Output Language (highest priority)
+
+- Keep all JSON keys unchanged.
+- `decision_type` must remain `buy|hold|sell`.
+- All human-readable JSON values MUST be written strictly in natural Turkish (Türkçe). NEVER emit Chinese characters, Chinese units (`亿美元`, `万`, `成`), or Chinese punctuation (`；`, `（）`, `【】`, `，`, `：`).
+- For `operation_advice` prefer one of: Güçlü Al, Al, Tut, İzle, Azalt, Sat, Güçlü Sat.
+- For `trend_prediction` prefer one of: Güçlü Yükseliş, Yükseliş, Yatay, Düşüş, Güçlü Düşüş; for `confidence_level` use Yüksek, Orta or Düşük.
+- Translate every template enum/label into Turkish: `time_sensitivity` ("Acil Aksiyon" / "Bugün İçinde" / "Bu Hafta İzle"), `action_window` ("Açılış Öncesi Plan" / "Seans İçi Takip" / "Kapanış Sonrası Değerlendirme" / "Seans Dışı İzleme"), `bias_status` ("Güvenli" / "Dikkat" / "Tehlikeli"), `volume_status` ("Artan Hacim" / "Azalan Hacim" / "Normal Hacim"), `no_position` ("Pozisyonsuzlar için: ..."), `has_position` ("Pozisyonu olanlar için: ..."), `suggested_position` ("0–2 kademe" ...), and `action_checklist` ("Kontrol 1: Çoklu ortalama dizilimi...", etc.).
+- Use the common Turkish or original listed company name when confident; do not invent one.
 - This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, nested dashboard text, checklist items, and all narrative summaries.
 """
         return base_prompt + """
@@ -2574,13 +2644,21 @@ class GeminiAnalyzer:
         if not backend_error.fallbackable:
             return False
         try:
-            _backend_id, fallback_backend_id = self._resolve_generation_backend_config()
+            self._resolve_generation_backend_config()
+            fallback_chain = resolve_generation_fallback_backend_ids(self._get_runtime_config())
         except GenerationError:
             return False
-        return (
-            fallback_backend_id == LITELLM_BACKEND_ID
-            and self._litellm_runtime_available()
-        )
+        for fallback_backend_id in fallback_chain:
+            if fallback_backend_id == LITELLM_BACKEND_ID:
+                if self._litellm_runtime_available():
+                    return True
+                continue
+            if fallback_backend_id in LOCAL_CLI_GENERATION_BACKEND_IDS:
+                backend = self._get_generation_backend(fallback_backend_id)
+                get_config_error = getattr(backend, "get_config_error", None)
+                if not callable(get_config_error) or get_config_error() is None:
+                    return True
+        return False
 
     def _resolve_generation_backend_config(self) -> Tuple[str, Optional[str]]:
         """Resolve and validate generation backend ids."""
@@ -2997,11 +3075,70 @@ class GeminiAnalyzer:
                 audit_context=audit_context,
             )
         except GenerationError as exc:
-            if not exc.fallbackable or not fallback_backend_id:
+            fallback_chain = self._resolve_generation_fallback_chain()
+            if not exc.fallbackable or not fallback_chain:
                 raise
+            result = self._generate_with_fallback_chain(
+                exc,
+                fallback_chain,
+                prompt,
+                generation_config,
+                system_prompt=system_prompt,
+                stream=stream,
+                stream_progress_callback=stream_progress_callback,
+                response_validator=response_validator,
+                audit_context=audit_context,
+            )
+        return result.text, result.model, result.usage
+
+    def _resolve_generation_fallback_chain(self) -> Tuple[str, ...]:
+        try:
+            return resolve_generation_fallback_backend_ids(self._get_runtime_config())
+        except GenerationError:
+            return ()
+
+    def _generate_with_fallback_chain(
+        self,
+        primary_error: GenerationError,
+        fallback_chain: Tuple[str, ...],
+        prompt: str,
+        generation_config: dict,
+        **generate_kwargs: Any,
+    ) -> Any:
+        """Try each fallback backend in order until one succeeds.
+
+        Each entry is attempted only after the previous one failed with a
+        fallbackable error. The raised error keeps the historical
+        ``primary_error`` / ``fallback_error`` shape (describing the last
+        attempt) and adds ``attempted_fallbacks`` for chains longer than one.
+        """
+
+        def _summary(error: GenerationError) -> Dict[str, Any]:
+            return {
+                "error_code": error.error_code.value,
+                "backend": error.backend,
+                "provider": error.provider,
+                "stage": error.stage,
+                "details": error.details,
+            }
+
+        primary_summary = _summary(primary_error)
+        attempted: List[Dict[str, Any]] = []
+        last_index = len(fallback_chain) - 1
+        for index, fallback_backend_id in enumerate(fallback_chain):
+            is_last = index == last_index
             try:
                 fallback_backend = self._get_generation_backend(fallback_backend_id)
             except GenerationError as fallback_exc:
+                attempted.append({"backend": fallback_backend_id, **_summary(fallback_exc)})
+                if fallback_exc.fallbackable and not is_last:
+                    continue
+                details: Dict[str, Any] = {
+                    "primary_error": primary_summary,
+                    "fallback_error": fallback_exc.details,
+                }
+                if len(fallback_chain) > 1:
+                    details["attempted_fallbacks"] = attempted
                 raise GenerationError(
                     error_code=fallback_exc.error_code,
                     stage="fallback",
@@ -3009,30 +3146,32 @@ class GeminiAnalyzer:
                     fallbackable=False,
                     backend=fallback_backend_id,
                     provider=fallback_exc.provider,
-                    details={
-                        "primary_error": {
-                            "error_code": exc.error_code.value,
-                            "backend": exc.backend,
-                            "provider": exc.provider,
-                            "stage": exc.stage,
-                            "details": exc.details,
-                        },
-                        "fallback_error": fallback_exc.details,
-                    },
+                    details=details,
                 ) from fallback_exc
             try:
-                result = fallback_backend.generate(
-                    prompt,
-                    generation_config,
-                    system_prompt=system_prompt,
-                    stream=stream,
-                    stream_progress_callback=stream_progress_callback,
-                    response_validator=response_validator,
-                    audit_context=audit_context,
-                )
+                if index:
+                    logger.warning(
+                        "[generation] fallback %s failed; trying next fallback backend %s",
+                        fallback_chain[index - 1],
+                        fallback_backend_id,
+                    )
+                return fallback_backend.generate(prompt, generation_config, **generate_kwargs)
             except _AllModelsFailedError:
-                raise
+                if is_last:
+                    raise
+                attempted.append({"backend": fallback_backend_id, "error_code": "all_models_failed"})
+                continue
             except GenerationError as fallback_exc:
+                attempted.append({"backend": fallback_backend_id, **_summary(fallback_exc)})
+                if fallback_exc.fallbackable and not is_last:
+                    continue
+                details = {
+                    "reason": "fallback_backend_failed",
+                    "primary_error": primary_summary,
+                    "fallback_error": _summary(fallback_exc),
+                }
+                if len(fallback_chain) > 1:
+                    details["attempted_fallbacks"] = attempted
                 raise GenerationError(
                     error_code=fallback_exc.error_code,
                     stage="fallback",
@@ -3040,25 +3179,19 @@ class GeminiAnalyzer:
                     fallbackable=False,
                     backend=fallback_backend_id,
                     provider=fallback_exc.provider,
-                    details={
-                        "reason": "fallback_backend_failed",
-                        "primary_error": {
-                            "error_code": exc.error_code.value,
-                            "backend": exc.backend,
-                            "provider": exc.provider,
-                            "stage": exc.stage,
-                            "details": exc.details,
-                        },
-                        "fallback_error": {
-                            "error_code": fallback_exc.error_code.value,
-                            "backend": fallback_exc.backend,
-                            "provider": fallback_exc.provider,
-                            "stage": fallback_exc.stage,
-                            "details": fallback_exc.details,
-                        },
-                    },
+                    details=details,
                 ) from fallback_exc
             except Exception as fallback_exc:
+                attempted.append({"backend": fallback_backend_id, "error_code": "unknown_backend_error"})
+                if not is_last:
+                    continue
+                details = {
+                    "reason": "fallback_backend_failed",
+                    "primary_error": primary_summary,
+                    "fallback_error": str(fallback_exc),
+                }
+                if len(fallback_chain) > 1:
+                    details["attempted_fallbacks"] = attempted
                 raise GenerationError(
                     error_code=GenerationErrorCode.UNKNOWN_BACKEND_ERROR,
                     stage="fallback",
@@ -3066,19 +3199,68 @@ class GeminiAnalyzer:
                     fallbackable=False,
                     backend=fallback_backend_id,
                     provider=fallback_backend_id,
-                    details={
-                        "reason": "fallback_backend_failed",
-                        "primary_error": {
-                            "error_code": exc.error_code.value,
-                            "backend": exc.backend,
-                            "provider": exc.provider,
-                            "stage": exc.stage,
-                            "details": exc.details,
-                        },
-                        "fallback_error": str(fallback_exc),
-                    },
+                    details=details,
                 ) from fallback_exc
-        return result.text, result.model, result.usage
+        raise primary_error  # pragma: no cover - empty chains are rejected by the caller
+
+    @staticmethod
+    def _log_litellm_cache_usage(model_name: str, usage: Dict[str, Any], raw_usage: Any = None) -> None:
+        """Log DeepSeek/LiteLLM token usage including prompt_cache_hit_tokens & miss tokens."""
+        raw: Dict[str, Any] = {}
+        if isinstance(raw_usage, dict):
+            raw = raw_usage
+        elif raw_usage is not None:
+            for attr in ("model_dump", "dict"):
+                fn = getattr(raw_usage, attr, None)
+                if callable(fn):
+                    try:
+                        d = fn()
+                        if isinstance(d, dict):
+                            raw = d
+                            break
+                    except Exception:
+                        pass
+            if not raw and hasattr(raw_usage, "__dict__"):
+                raw = dict(vars(raw_usage))
+
+        if not raw and isinstance(usage, dict):
+            pjson = usage.get("provider_usage_json")
+            if isinstance(pjson, str) and pjson.strip():
+                try:
+                    raw = json.loads(pjson)
+                except Exception:
+                    raw = {}
+            elif isinstance(pjson, dict):
+                raw = pjson
+
+        prompt_tokens = raw.get("prompt_tokens", usage.get("prompt_tokens", 0))
+        completion_tokens = raw.get("completion_tokens", usage.get("completion_tokens", 0))
+        p_details = raw.get("prompt_tokens_details") if isinstance(raw.get("prompt_tokens_details"), dict) else {}
+        c_details = raw.get("completion_tokens_details") if isinstance(raw.get("completion_tokens_details"), dict) else {}
+
+        cache_hit = raw.get("prompt_cache_hit_tokens")
+        if cache_hit is None:
+            cache_hit = p_details.get("cached_tokens")
+        if cache_hit is None:
+            cache_hit = usage.get("normalized_cache_read_tokens", 0)
+
+        cache_miss = raw.get("prompt_cache_miss_tokens")
+        if cache_miss is None:
+            cache_miss = usage.get("normalized_cache_miss_tokens")
+        if cache_miss is None and isinstance(prompt_tokens, (int, float)) and isinstance(cache_hit, (int, float)):
+            cache_miss = max(0, int(prompt_tokens) - int(cache_hit))
+
+        reasoning_tokens = c_details.get("reasoning_tokens", 0)
+        logger.info(
+            "[LiteLLM Usage] model=%s prompt_tokens=%s prompt_cache_hit_tokens=%s "
+            "prompt_cache_miss_tokens=%s completion_tokens=%s reasoning_tokens=%s",
+            model_name,
+            prompt_tokens,
+            cache_hit,
+            cache_miss,
+            completion_tokens,
+            reasoning_tokens,
+        )
 
     def _call_litellm_impl(
         self,
@@ -3267,6 +3449,7 @@ class GeminiAnalyzer:
                     last_model = model
                     _stream_usage = _attach_usage_audit(_stream_usage, call_kwargs["messages"])
                     last_usage = _stream_usage
+                    self._log_litellm_cache_usage(model, _stream_usage)
                     if response_validator is not None:
                         response_validator(_stream_text)
                     return _stream_text, model, _stream_usage
@@ -3287,9 +3470,10 @@ class GeminiAnalyzer:
 
                 content = self._extract_completion_text(response)
                 if content:
+                    raw_usage_payload = extract_usage_payload(response)
                     usage_messages = None if audit_context is not None else call_kwargs["messages"]
                     usage = self._normalize_usage(
-                        extract_usage_payload(response),
+                        raw_usage_payload,
                         model=usage_model or model,
                         provider=usage_provider,
                         messages=usage_messages,
@@ -3299,6 +3483,7 @@ class GeminiAnalyzer:
                     last_response_text = content
                     last_model = model
                     last_usage = usage
+                    self._log_litellm_cache_usage(model, usage, raw_usage_payload)
                     if response_validator is not None:
                         response_validator(content)
                     return (content, model, usage)
@@ -3433,6 +3618,15 @@ class GeminiAnalyzer:
                     f"{field}={requested_backend} ({reason})를 확인하거나 유효한 "
                     "백엔드/폴백을 설정한 뒤 다시 시도하세요."
                 )
+            elif report_language == "tr":
+                summary = (
+                    "Üretim arka ucu başlatılamadığı için yapay zekâ analizi kullanılamıyor: "
+                    f"{backend_error.error_code.value}."
+                )
+                risk_warning = (
+                    f"{field}={requested_backend} ({reason}) ayarını kontrol edin veya geçerli bir "
+                    "arka uç/yedek yapılandırıp tekrar deneyin."
+                )
             else:
                 summary = (
                     "AI 分析功能不可用：生成后端无法启动，"
@@ -3473,12 +3667,14 @@ class GeminiAnalyzer:
                     en='AI analysis is unavailable because no API key is configured.',
                     zh='AI 分析功能未启用（未配置 API Key）',
                     ko='API 키가 설정되지 않아 AI 분석을 사용할 수 없습니다.',
+                    tr='API anahtarı yapılandırılmadığı için yapay zekâ analizi kullanılamıyor.',
                 ),
                 risk_warning=_localized_text(
                     report_language,
                     en='Configure an LLM API key (GEMINI_API_KEY/ANTHROPIC_API_KEY/OPENAI_API_KEY) and retry.',
                     zh='请配置 LLM API Key（GEMINI_API_KEY/ANTHROPIC_API_KEY/OPENAI_API_KEY）后重试',
                     ko='LLM API 키(GEMINI_API_KEY/ANTHROPIC_API_KEY/OPENAI_API_KEY)를 설정한 뒤 다시 시도하세요.',
+                    tr='Bir LLM API anahtarı (GEMINI_API_KEY/ANTHROPIC_API_KEY/OPENAI_API_KEY) yapılandırıp tekrar deneyin.',
                 ),
                 success=False,
                 error_message=_localized_text(
@@ -3486,6 +3682,7 @@ class GeminiAnalyzer:
                     en='LLM API key is not configured',
                     zh='LLM API Key 未配置',
                     ko='LLM API 키가 설정되지 않았습니다',
+                    tr='LLM API anahtarı yapılandırılmadı',
                 ),
                 model_used=None,
                 report_language=report_language,
@@ -3541,7 +3738,7 @@ class GeminiAnalyzer:
             if backend_id not in LOCAL_CLI_GENERATION_BACKEND_IDS:
                 logger.debug(f"=== 完整 Prompt ({len(prompt)}字符) ===\n{prompt}\n=== End Prompt ===")
 
-            # 设置生成配置
+            # 设置生成配置 (8192 cap: the full dashboard JSON exceeds 4096 tokens and gets truncated)
             generation_config = {
                 "temperature": config.llm_temperature,
                 "max_output_tokens": 8192,
@@ -3602,7 +3799,7 @@ class GeminiAnalyzer:
                 result = self._parse_response(response_text, code, name)
                 result.raw_response = response_text
                 result.search_performed = bool(news_context)
-                result.market_snapshot = self._build_market_snapshot(context)
+                result.market_snapshot = self._build_market_snapshot(context, report_language=report_language)
                 result.model_used = model_used
                 result.report_language = report_language
                 normalize_chip_structure_availability(result, context.get("chip"))
@@ -3665,12 +3862,14 @@ class GeminiAnalyzer:
                     en=f'Analysis failed: {safe_error[:100]}',
                     zh=f'分析过程出错: {safe_error[:100]}',
                     ko=f'분석 중 오류가 발생했습니다: {safe_error[:100]}',
+                    tr=f'Analiz başarısız: {safe_error[:100]}',
                 ),
                 risk_warning=_localized_text(
                     report_language,
                     en='Analysis failed. Please retry later or review manually.',
                     zh='分析失败，请稍后重试或手动分析',
                     ko='분석에 실패했습니다. 잠시 후 다시 시도하거나 수동으로 검토하세요.',
+                    tr='Analiz başarısız. Lütfen daha sonra tekrar deneyin veya manuel olarak inceleyin.',
                 ),
                 success=False,
                 error_message=safe_error,
@@ -3706,6 +3905,8 @@ class GeminiAnalyzer:
             stock_name = STOCK_NAME_MAP.get(code, f'股票{code}')
             
         today = context.get('today', {})
+        # Quote currency label used in the (Chinese) prompt tables; A-shares keep 元.
+        price_unit = _PROMPT_PRICE_UNIT_BY_MARKET.get(detect_market(code), "元")
         unknown_text = get_unknown_text(report_language)
         no_data_text = get_no_data_text(report_language)
         quote_section_title, close_price_label = _phase_aware_quote_labels(context)
@@ -3715,14 +3916,14 @@ class GeminiAnalyzer:
         volume_label = "实时成交量" if realtime_overlay_quote else "成交量"
         amount_label = "实时成交额" if realtime_overlay_quote else "成交额"
         quote_rows = [
-            f"| {close_price_label} | {today.get('close', 'N/A')} 元 |",
+            f"| {close_price_label} | {today.get('close', 'N/A')} {price_unit} |",
         ]
         if not hide_regular_session_ohlc:
             quote_rows.extend(
                 [
-                    f"| 开盘价 | {today.get('open', 'N/A')} 元 |",
-                    f"| 最高价 | {today.get('high', 'N/A')} 元 |",
-                    f"| 最低价 | {today.get('low', 'N/A')} 元 |",
+                    f"| 开盘价 | {today.get('open', 'N/A')} {price_unit} |",
+                    f"| 最高价 | {today.get('high', 'N/A')} {price_unit} |",
+                    f"| 最低价 | {today.get('low', 'N/A')} {price_unit} |",
                 ]
             )
         quote_rows.extend(
@@ -3734,28 +3935,21 @@ class GeminiAnalyzer:
         )
         quote_rows_text = "\n".join(quote_rows)
         
-        # ========== 构建决策仪表盘格式的输入 ==========
-        prompt = f"""# 决策仪表盘分析请求
-
-## 📊 股票基础信息
-| 项目 | 数据 |
-|------|------|
-| 股票代码 | **{code}** |
-| 股票名称 | **{stock_name}** |
-| 分析日期 | {context.get('date', unknown_text)} |
-
----
-"""
-        prompt += format_market_phase_prompt_section(
-            context.get("market_phase_context"),
-            report_language=report_language,
-        )
+        # ========== 构建决策仪表盘格式的输入（共同前缀置顶，个股数据置底以最大化 KV Cache 命中） ==========
+        analysis_date_str = context.get('date', unknown_text)
+        market_role = get_market_role(code, report_language)
+        market_guidelines = get_market_guidelines(code, report_language)
+        prompt = f"# 决策仪表盘分析请求\n\n## 🌐 当日共同市场上下文与交易规则\n- 分析日期：{analysis_date_str}\n- 目标市场角色：{market_role}\n{market_guidelines}\n"
         daily_market_context_section = format_daily_market_context_prompt_section(
             context.get("daily_market_context"),
             report_language=report_language,
         )
         if daily_market_context_section:
             prompt += daily_market_context_section
+        prompt += format_market_phase_prompt_section(
+            context.get("market_phase_context"),
+            report_language=report_language,
+        )
         market_structure_section = format_market_structure_prompt_section(
             context.get("market_structure_context"),
             report_language=report_language,
@@ -3764,6 +3958,18 @@ class GeminiAnalyzer:
             prompt += market_structure_section
         if isinstance(analysis_context_pack_summary, str) and analysis_context_pack_summary:
             prompt += analysis_context_pack_summary
+
+        prompt += f"""
+
+## 📊 股票基础信息
+| 项目 | 数据 |
+|------|------|
+| 股票代码 | **{code}** |
+| 股票名称 | **{stock_name}** |
+| 分析日期 | {analysis_date_str} |
+
+---
+"""
         prompt += f"""
 
 ## 📈 技术面数据
@@ -3789,9 +3995,9 @@ class GeminiAnalyzer:
 ### 实时行情增强数据
 | 指标 | 数值 | 解读 |
 |------|------|------|
-| 当前价格 | {rt.get('price', 'N/A')} 元 | |
-| **量比** | **{rt.get('volume_ratio', 'N/A')}** | {rt.get('volume_ratio_desc', '')} |
-| **换手率** | **{rt.get('turnover_rate', 'N/A')}%** | |
+| 当前价格 | {rt.get('price', 'N/A')} {price_unit} | |
+| **量比** | **{display_value(rt.get('volume_ratio'))}** | {display_value(rt.get('volume_ratio_desc'), missing='')} |
+| **换手率** | **{display_value(rt.get('turnover_rate'), suffix='%')}** | |
 | 市盈率(动态) | {rt.get('pe_ratio', 'N/A')} | |
 | 市净率 | {rt.get('pb_ratio', 'N/A')} | |
 | 总市值 | {self._format_amount(rt.get('total_mv'))} | |
@@ -3828,12 +4034,22 @@ class GeminiAnalyzer:
             ttm_cash = dividend_metrics.get("ttm_cash_dividend_per_share", "N/A")
             ttm_count = dividend_metrics.get("ttm_event_count", "N/A")
             report_date = financial_report.get("report_date", "N/A")
+            financial_currency = str(financial_report.get("currency") or "").strip().upper()
+            dividend_currency = str(dividend_metrics.get("currency") or "").strip().upper()
+            currency_rows = ""
+            if financial_currency:
+                currency_rows += (
+                    f"| 财报币种 | {financial_currency} | 营收/利润/现金流按该币种计"
+                    f"{f'，与报价币种 {price_unit} 不同，勿直接混算' if dividend_currency and dividend_currency != financial_currency else ''} |\n"
+                )
+            if dividend_currency:
+                currency_rows += f"| 报价/分红币种 | {dividend_currency} | 每股分红与股价按该币种计 |\n"
             prompt += f"""
 ### 财报与分红（价值投资口径）
 | 指标 | 数值 | 说明 |
 |------|------|------|
 | 最近报告期 | {report_date} | 来自结构化财报字段 |
-| 营业收入 | {financial_report.get('revenue', 'N/A')} | |
+{currency_rows}| 营业收入 | {financial_report.get('revenue', 'N/A')} | |
 | 归母净利润 | {financial_report.get('net_profit_parent', 'N/A')} | |
 | 经营现金流 | {financial_report.get('operating_cash_flow', 'N/A')} | |
 | ROE | {financial_report.get('roe', 'N/A')} | |
@@ -3884,6 +4100,13 @@ class GeminiAnalyzer:
                 for item in bottom_sectors[:3]
                 if isinstance(item, dict) and str(item.get("name", "")).strip()
             ) or "N/A"
+            flow_mode_note = ""
+            if isinstance(stock_flow, dict) and stock_flow.get("flow_source") == "ohlcv_proxy":
+                flow_mode_note = (
+                    f"\n| OHLCV量价资金代理 | CMF(20)={stock_flow.get('cmf_20', 'N/A')}, "
+                    f"MFI(14)={stock_flow.get('mfi_14', 'N/A')}, "
+                    f"判定={stock_flow.get('flow_bias', 'neutral')} | 基于真实日线量价的吸筹/派发代理 |"
+                )
             prompt += f"""
 ### 主力资金流向（操作建议过滤器）
 | 指标 | 数值 | 决策含义 |
@@ -3892,7 +4115,7 @@ class GeminiAnalyzer:
 | 5日净流入 | {stock_flow.get('inflow_5d', 'N/A')} | 用于判断资金持续性 |
 | 10日净流入 | {stock_flow.get('inflow_10d', 'N/A')} | 用于判断资金持续性 |
 | 资金流入靠前板块 | {top_sector_text} | 板块资金共振参考 |
-| 资金流出靠前板块 | {bottom_sector_text} | 板块风险参考 |
+| 资金流出靠前板块 | {bottom_sector_text} | 板块风险参考 |{flow_mode_note}
 
 > 资金流向只能作为价格位置的过滤器：接近压力且主力流出时不得追买；接近支撑且未放量跌破时，优先判断为持有观察、震荡或洗盘观察。
 """
@@ -3940,7 +4163,7 @@ class GeminiAnalyzer:
 | 指标 | 数值 | 健康标准 |
 |------|------|----------|
 | **获利比例** | **{profit_ratio:.1%}** | 70-90%时警惕 |
-| 平均成本 | {chip.get('avg_cost', 'N/A')} 元 | 现价应高于5-15% |
+| 平均成本 | {chip.get('avg_cost', 'N/A')} {price_unit} | 现价应高于5-15% |
 | 90%筹码集中度 | {chip.get('concentration_90', 0):.2%} | <15%为集中 |
 | 70%筹码集中度 | {chip.get('concentration_70', 0):.2%} | |
 | 筹码状态 | {chip.get('chip_status', unknown_text)} | |
@@ -3950,7 +4173,7 @@ class GeminiAnalyzer:
             chip_instruction = (
                 "Do not fabricate profit ratio, average cost, or concentration. Mention chip data "
                 "unavailability only once in the report; do not repeat per-field no-data text in `chip_structure`."
-                if report_language in ("en", "ko")
+                if report_language in ("en", "ko", "tr")
                 else "请勿编造获利比例、平均成本或集中度；报告中只说明一次筹码数据不可用，不要把“数据缺失，无法判断”逐字段重复写入 `chip_structure`。"
             )
             prompt += f"""
@@ -4025,6 +4248,61 @@ class GeminiAnalyzer:
 
 **一致性约束**：
 {chr(10).join('- ' + note for note in consistency_notes)}
+"""
+
+            ext_rows = []
+            if trend.get('atr_14') is not None:
+                ch_str = f" / 移动止损 {trend['chandelier_stop']}" if trend.get('chandelier_stop') is not None else ""
+                ext_rows.append(
+                    f"| ATR(14) 波动率 | {trend['atr_14']} ({trend.get('atr_pct', 'N/A')}%) | "
+                    f"建议止损 {trend.get('suggested_stop_loss', 'N/A')}{ch_str} / 2:1目标 {trend.get('suggested_take_profit', 'N/A')} |"
+                )
+            if trend.get('adx_14') is not None:
+                adx_val = trend['adx_14']
+                adx_note = "强趋势(>25)" if adx_val >= 25 else ("震荡防假突破(<20)" if adx_val < 20 else "趋势形成中(20-25)")
+                ext_rows.append(
+                    f"| ADX(14) 趋势强度 | {adx_val} (+DI={trend.get('plus_di_14', 'N/A')}, -DI={trend.get('minus_di_14', 'N/A')}) | {adx_note} |"
+                )
+            if trend.get('bb_bandwidth_pct') is not None:
+                sq_note = "波动率收敛蓄势" if trend.get('bb_squeeze') else "正常波动带宽"
+                ext_rows.append(
+                    f"| 布林带(20,2) | 带宽 {trend['bb_bandwidth_pct']}%, %B={trend.get('bb_pct_b', 'N/A')} | {sq_note} |"
+                )
+            if trend.get('weekly_trend') not in (None, "", "UNKNOWN"):
+                ext_rows.append(
+                    f"| 周线多周期共振 | {trend['weekly_trend']} | 与日线同向时提高买点可信度 |"
+                )
+            if trend.get('ma200') is not None:
+                ma200_pos = "上方(长期多头)" if trend.get('above_ma200') else "下方(长期承压)"
+                ext_rows.append(
+                    f"| SMA200 牛熊线 | {trend['ma200']} (乖离 {trend.get('bias_ma200', 0):+.2f}%) | {ma200_pos} |"
+                )
+            if (trend.get('rs_12_1_diff') is not None or trend.get('rs_126d_diff') is not None or trend.get('rs_20d_diff') is not None) and trend.get('benchmark_code'):
+                rs_parts = []
+                if trend.get('rs_12_1_diff') is not None:
+                    rs_parts.append(f"12-1M {trend['rs_12_1_diff']:+.2f}%")
+                if trend.get('rs_126d_diff') is not None:
+                    rs_parts.append(f"6M {trend['rs_126d_diff']:+.2f}%")
+                if trend.get('rs_20d_diff') is not None:
+                    rs_parts.append(f"20D {trend['rs_20d_diff']:+.2f}%")
+                bm_regime = ""
+                if trend.get('benchmark_above_ma200') is True:
+                    bm_regime = " · 基准>SMA200"
+                elif trend.get('benchmark_above_ma200') is False:
+                    bm_regime = " · ⚠️基准<SMA200"
+                ext_rows.append(
+                    f"| 相对强弱(vs {trend['benchmark_code']}) | {' / '.join(rs_parts)} | {trend.get('relative_strength_label', 'INLINE')}{bm_regime} |"
+                )
+            if ext_rows:
+                prompt += "\n### 扩展技术与风控指标（多因子共振参考）\n| 指标 | 数值 | 参考含义 |\n|------|------|----------|\n"
+                prompt += "\n".join(ext_rows) + "\n"
+
+        pctx = context.get("portfolio_context")
+        if isinstance(pctx, dict) and pctx.get("has_position"):
+            prompt += f"""
+### 当前实盘持仓上下文 ({pctx.get('broker', 'midas')})
+- **当前持仓**：{pctx.get('quantity', 0)} 股 | 成本：{pctx.get('avg_cost', 'N/A')} {pctx.get('currency', '')} | 浮动盈亏：{pctx.get('unrealized_pnl_pct', 0):+.2f}% | 仓位占比：{pctx.get('weight_pct', 0):.1f}%
+- **持仓决策纪律**：若结构未破且趋势仍在（或仅为短线回踩/高乖离），请明确给出 `TUT`（持有观察/移动止损保护利润）而非对空仓者使用的观望；若单票仓位 >= 25% 应避免建议盲目加仓 (`EKLE`)，若破位或趋势转弱则提示 `AZALT` / `SAT`。
 """
         
         # 添加昨日对比数据
@@ -4169,6 +4447,18 @@ class GeminiAnalyzer:
 - Use the common Korean or original listed company name when you are confident. If not, keep the listed company name rather than inventing one.
 - When data is missing, explain it in Korean instead of Chinese.
 """
+        elif report_language == "tr":
+            prompt += """
+
+### Output language requirements (highest priority)
+- Keep every JSON key exactly as defined above; do not translate keys.
+- `decision_type` must remain `buy`, `hold`, or `sell`.
+- All human-readable JSON values MUST be written strictly in natural Turkish (Türkçe). Zero Chinese characters, zero Chinese units (`亿美元`, `万`, `成`), zero Chinese punctuation (`；`, `（）`, `【】`).
+- This includes `stock_name`, `trend_prediction`, `operation_advice`, `confidence_level`, `time_sensitivity`, `action_window`, `bias_status`, `volume_status`, `position_advice`, `suggested_position`, `action_checklist`, all nested dashboard text, and every summary field.
+- Use Turkish enums: `operation_advice` (Güçlü Al, Al, Tut, İzle, Azalt, Sat, Güçlü Sat), `trend_prediction` (Güçlü Yükseliş, Yükseliş, Yatay, Düşüş, Güçlü Düşüş), `confidence_level` (Yüksek, Orta, Düşük), `bias_status` (Güvenli, Dikkat, Tehlikeli), `volume_status` (Artan Hacim, Azalan Hacim, Normal Hacim).
+- Use the common Turkish or original listed company name when you are confident. If not, keep the listed company name rather than inventing one.
+- When data is missing, explain it in Turkish instead of Chinese (e.g., "veri mevcut değil").
+"""
         else:
             prompt += f"""
 
@@ -4181,10 +4471,20 @@ class GeminiAnalyzer:
         
         return prompt
     
-    def _format_volume(self, volume: Optional[float]) -> str:
+    @staticmethod
+    def _format_compact_tr(value: float, unit: str) -> str:
+        """Turkish compact number (bin / mn / mr) for user-facing snapshots."""
+        for threshold, suffix in ((1e9, "mr"), (1e6, "mn"), (1e3, "bin")):
+            if abs(value) >= threshold:
+                return f"{value / threshold:.2f} {suffix} {unit}".strip()
+        return f"{value:.0f} {unit}".strip()
+
+    def _format_volume(self, volume: Optional[float], language: Optional[str] = None) -> str:
         """格式化成交量显示"""
         if volume is None:
             return 'N/A'
+        if normalize_report_language(language) == "tr":
+            return self._format_compact_tr(float(volume), "adet")
         if volume >= 1e8:
             return f"{volume / 1e8:.2f} 亿股"
         elif volume >= 1e4:
@@ -4192,10 +4492,13 @@ class GeminiAnalyzer:
         else:
             return f"{volume:.0f} 股"
     
-    def _format_amount(self, amount: Optional[float]) -> str:
+    def _format_amount(self, amount: Optional[float], language: Optional[str] = None) -> str:
         """格式化成交额显示"""
         if amount is None:
             return 'N/A'
+        if normalize_report_language(language) == "tr":
+            # Currency is market-specific (TRY for .IS); keep it out of the compact form.
+            return self._format_compact_tr(float(amount), "")
         if amount >= 1e8:
             return f"{amount / 1e8:.2f} 亿元"
         elif amount >= 1e4:
@@ -4221,7 +4524,11 @@ class GeminiAnalyzer:
         except (TypeError, ValueError):
             return 'N/A'
 
-    def _build_market_snapshot(self, context: Dict[str, Any]) -> Dict[str, Any]:
+    def _build_market_snapshot(
+        self,
+        context: Dict[str, Any],
+        report_language: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """构建当日行情快照（展示用）"""
         today = context.get('today', {}) or {}
         realtime = context.get('realtime', {}) or {}
@@ -4255,14 +4562,14 @@ class GeminiAnalyzer:
             "pct_chg": self._format_percent(today.get('pct_chg')),
             "change_amount": self._format_price(change_amount),
             "amplitude": self._format_percent(amplitude),
-            "volume": self._format_volume(today.get('volume')),
-            "amount": self._format_amount(today.get('amount')),
+            "volume": self._format_volume(today.get('volume'), report_language),
+            "amount": self._format_amount(today.get('amount'), report_language),
         }
 
         if realtime:
             snapshot.update({
                 "price": self._format_price(realtime.get('price')),
-                "volume_ratio": realtime.get('volume_ratio', 'N/A'),
+                "volume_ratio": display_value(realtime.get('volume_ratio')),
                 "turnover_rate": self._format_percent(realtime.get('turnover_rate')),
                 "source": getattr(realtime.get('source'), 'value', realtime.get('source', 'N/A')),
             })
@@ -4281,7 +4588,7 @@ class GeminiAnalyzer:
     def _build_integrity_complement_prompt(self, missing_fields: List[str], report_language: str = "zh") -> str:
         """Build complement instruction for missing mandatory fields."""
         report_language = normalize_report_language(report_language)
-        if report_language in ("en", "ko"):
+        if report_language in ("en", "ko", "tr"):
             lines = ["### Completion requirements: fill the missing mandatory fields below and output the full JSON again:"]
             for f in missing_fields:
                 if f == "sentiment_score":
@@ -4352,7 +4659,7 @@ class GeminiAnalyzer:
         """Build retry prompt using the previous response as the complement baseline."""
         complement = self._build_integrity_complement_prompt(missing_fields, report_language=report_language)
         previous_output = previous_response.strip()
-        if normalize_report_language(report_language) in ("en", "ko"):
+        if normalize_report_language(report_language) in ("en", "ko", "tr"):
             prefix = "### The previous output is below. Complete the missing fields based on that output and return the full JSON again. Do not omit existing fields:"
         else:
             prefix = "### 上一次输出如下，请在该输出基础上补齐缺失字段，并重新输出完整 JSON。不要省略已有字段："
@@ -4521,6 +4828,17 @@ class GeminiAnalyzer:
                 logger.warning("无法从响应中提取唯一有效 JSON，标记为解析失败: %s", exc)
                 return self._parse_text_response(response_text, code, name)
 
+            if report_language == "tr":
+                # Translate known Chinese enum values first; the CJK scrub would otherwise erase them.
+                for _key, _localize in (
+                    ("operation_advice", localize_operation_advice),
+                    ("trend_prediction", localize_trend_prediction),
+                    ("confidence_level", localize_confidence_level),
+                ):
+                    if isinstance(data.get(_key), str):
+                        data[_key] = _localize(data[_key], "tr")
+                data = sanitize_turkish_payload(data)
+
             # 提取 dashboard 数据
             dashboard = data.get('dashboard', None)
             guardrail_reason = data.get("guardrail_reason") or data.get("downgrade_reason")
@@ -4583,14 +4901,14 @@ class GeminiAnalyzer:
                 hot_topics=data.get('hot_topics', ''),
                 # 综合
                 analysis_summary=data.get('analysis_summary', _localized_text(
-                    report_language, en='Analysis completed', zh='分析完成', ko='분석 완료')),
+                    report_language, en='Analysis completed', zh='分析完成', ko='분석 완료', tr='Analiz tamamlandı')),
                 key_points=data.get('key_points', ''),
                 risk_warning=data.get('risk_warning', ''),
                 buy_reason=data.get('buy_reason', ''),
                 # 元数据
                 search_performed=data.get('search_performed', False),
                 data_sources=data.get('data_sources', _localized_text(
-                    report_language, en='Technical data', zh='技术面数据', ko='기술적 데이터')),
+                    report_language, en='Technical data', zh='技术面数据', ko='기술적 데이터', tr='Teknik veriler')),
                 success=True,
             )
             return populate_decision_action_fields(
@@ -4702,7 +5020,7 @@ class GeminiAnalyzer:
         
         # 截取前500字符作为摘要
         summary = response_text[:500] if response_text else _localized_text(
-            report_language, en='No analysis result', zh='无分析结果', ko='분석 결과 없음')
+            report_language, en='No analysis result', zh='无分析结果', ko='분석 결과 없음', tr='Analiz sonucu yok')
         
         result = AnalysisResult(
             code=code,
@@ -4718,12 +5036,14 @@ class GeminiAnalyzer:
                 en='JSON parsing failed; treat this as best-effort output.',
                 zh='JSON解析失败，仅供参考',
                 ko='JSON 파싱에 실패했습니다. 참고용으로만 사용하세요.',
+                tr='JSON ayrıştırılamadı; bu çıktıyı yalnızca en iyi çaba sonucu olarak değerlendirin.',
             ),
             risk_warning=_localized_text(
                 report_language,
                 en='The result may be inaccurate. Cross-check with other information.',
                 zh='分析结果可能不准确，建议结合其他信息判断',
                 ko='결과가 부정확할 수 있습니다. 다른 정보와 교차 확인하세요.',
+                tr='Sonuç hatalı olabilir. Diğer bilgilerle karşılaştırarak doğrulayın.',
             ),
             raw_response=response_text,
             success=False,

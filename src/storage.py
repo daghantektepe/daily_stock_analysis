@@ -1169,6 +1169,32 @@ class DecisionSignalFeedbackRecord(Base):
     updated_at = Column(DateTime, default=utc_naive_now, onupdate=utc_naive_now, index=True)
 
 
+class PaperTradeRecord(Base):
+    """Simulated fill derived from one DecisionSignal (paper trading ledger).
+
+    Kept separate from ``portfolio_*`` tables on purpose: paper fills must never
+    affect real holdings, portfolio risk, or the holding context used in analysis.
+    ``signal_id`` is unique so a signal fills at most once.
+    """
+
+    __tablename__ = 'paper_trades'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    signal_id = Column(Integer, nullable=False, unique=True, index=True)
+    stock_code = Column(String(32), nullable=False, index=True)
+    stock_name = Column(String(128))
+    market = Column(String(8), index=True)
+    currency = Column(String(8))
+    action = Column(String(16), nullable=False)
+    side = Column(String(8), nullable=False)
+    quantity = Column(Float, nullable=False)
+    price = Column(Float, nullable=False)
+    stop_loss = Column(Float)
+    take_profit = Column(Float)
+    trade_date = Column(Date, nullable=False, index=True)
+    created_at = Column(DateTime, default=utc_naive_now, index=True)
+
+
 class SkillOpinionSampleRecord(Base):
     """Immutable, low-sensitivity skill opinion sample for Issue #1904 P2 PR1."""
 
@@ -1372,12 +1398,13 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
             Base.metadata.create_all(self._engine)
             self._ensure_llm_usage_telemetry_columns()
             self._ensure_decision_signal_profile_schema()
+            self._ensure_paper_trades_risk_columns()
             self._ensure_intelligence_item_scope_values()
             self._ensure_schema_migration_record()
             self._ensure_intelligence_items_unique_index()
 
             self._initialized = True
-            logger.info(f"数据库初始化完成: {db_url}")
+            logger.info(f"Database initialized: {db_url}")
 
             # 注册退出钩子，确保程序退出时关闭数据库连接
             atexit.register(DatabaseManager._cleanup_engine, self._engine)
@@ -1418,6 +1445,34 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
             raise
         finally:
             session.close()
+
+    def _ensure_paper_trades_risk_columns(self) -> None:
+        """Add nullable stop_loss and take_profit columns to paper_trades for existing SQLite DBs."""
+        if not self._is_sqlite_engine:
+            return
+        inspector = inspect(self._engine)
+        if not inspector.has_table(PaperTradeRecord.__tablename__):
+            return
+        try:
+            existing = {
+                column["name"]
+                for column in inspector.get_columns(PaperTradeRecord.__tablename__)
+            }
+        except Exception as exc:
+            logger.warning("[paper] failed to inspect paper_trades columns: %s", exc)
+            return
+
+        for col_name in ("stop_loss", "take_profit"):
+            if col_name in existing:
+                continue
+            try:
+                with self._engine.begin() as connection:
+                    connection.exec_driver_sql(
+                        f"ALTER TABLE {PaperTradeRecord.__tablename__} ADD COLUMN {col_name} FLOAT"
+                    )
+            except OperationalError as exc:
+                if not self._is_sqlite_duplicate_column_error(exc, col_name):
+                    raise
 
     def _ensure_decision_signal_profile_schema(self) -> None:
         """Add and backfill nullable decision_profile for existing SQLite DBs."""

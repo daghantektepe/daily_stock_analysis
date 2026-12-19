@@ -28,7 +28,7 @@ from src.services.run_diagnostics import sanitize_diagnostic_text
 logger = logging.getLogger(__name__)
 _ALLOWED_SOURCE_TYPES = {"rss", "atom", "newsnow"}
 _ALLOWED_SCOPE_TYPES = {"symbol", "market", "sector"}
-_ALLOWED_MARKETS = {"cn", "hk", "us", "jp", "kr", "tw", "global"}
+_ALLOWED_MARKETS = {"cn", "hk", "us", "jp", "kr", "tw", "tr", "eu", "global"}
 _PRIVATE_HOSTNAMES = {"localhost", "localhost.localdomain"}
 _MAX_FEED_BYTES = 2 * 1024 * 1024
 _MAX_FEED_REDIRECTS = 5
@@ -64,6 +64,33 @@ _BUILTIN_SOURCE_TEMPLATES = [
         "scope_type": "market",
         "market": "global",
         "description": "Public market news RSS for global market context. Test before enabling.",
+    },
+    {
+        "template_id": "tr-aa-economy",
+        "name": "Anadolu Ajansı Ekonomi",
+        "source_type": "rss",
+        "url": "https://www.aa.com.tr/tr/rss/default?cat=ekonomi",
+        "scope_type": "market",
+        "market": "tr",
+        "description": "Anadolu Agency economy RSS (Turkish) for Borsa Istanbul market context. Test before enabling.",
+    },
+    {
+        "template_id": "tr-dunya",
+        "name": "Dünya Gazetesi",
+        "source_type": "rss",
+        "url": "https://www.dunya.com/rss",
+        "scope_type": "market",
+        "market": "tr",
+        "description": "Dünya business newspaper RSS (Turkish) for Borsa Istanbul market context. Test before enabling.",
+    },
+    {
+        "template_id": "tr-bloomberght",
+        "name": "Bloomberg HT",
+        "source_type": "rss",
+        "url": "https://www.bloomberght.com/rss",
+        "scope_type": "market",
+        "market": "tr",
+        "description": "Bloomberg HT RSS (Turkish) for Borsa Istanbul market context. Test before enabling.",
     },
 ]
 _NEWSNOW_DEFAULT_SOURCE_DEFS = [

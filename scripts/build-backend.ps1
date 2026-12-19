@@ -98,12 +98,21 @@ $hiddenImports = @(
   'api.v1.endpoints.stocks',
   'api.v1.endpoints.health',
   'api.v1.endpoints.screening',
+  'api.v1.endpoints.alpha',
+  'api.v1.endpoints.agent',
+  'api.v1.endpoints.paper_trading',
+  'api.v1.endpoints.decision_signals',
+  'api.v1.endpoints.intelligence',
+  'api.v1.endpoints.alerts',
+  'api.v1.endpoints.portfolio',
   'src.services.screening',
   'src.services.screening.pipeline',
   'api.v1.schemas',
   'api.v1.schemas.analysis',
   'api.v1.schemas.history',
   'api.v1.schemas.stocks',
+  'api.v1.schemas.alpha',
+  'api.v1.schemas.paper_trading',
   'api.v1.schemas.common',
   'api.middlewares',
   'api.middlewares.error_handler',
@@ -112,6 +121,29 @@ $hiddenImports = @(
   'src.services.analysis_service',
   'src.services.history_service',
   'src.services.screening_service',
+  'src.services.us_quant_screener',
+  'src.services.pead_screener',
+  'src.services.pead_event_study',
+  'src.services.bist_screener',
+  'src.services.quant_risk_gate',
+  'src.services.paper_trading_service',
+  'src.services.crypto_trend_strategy',
+  'src.services.strategy_paper_book',
+  'src.services.agent_backend_status_service',
+  'src.services.kap_contract_screener',
+  'src.services.sec_form4_screener',
+  'src.quant',
+  'src.quant.tournament',
+  'src.quant.paper_book',
+  'src.quant.ai_council',
+  'src.mcp',
+  'src.mcp.server',
+  'src.mcp.tools',
+  'src.agent.cli_bridge_common',
+  'src.agent.claude_cli_backend',
+  'src.agent.gemini_cli_backend',
+  'src.brokers.alpaca',
+  'src.brokers.alpaca.client',
   'uvicorn.logging',
   'uvicorn.loops',
   'uvicorn.loops.auto',
@@ -140,6 +172,8 @@ $pyInstallerArgs = @(
   '--collect-data', 'tiktoken',
   '--collect-data', 'akshare',
   '--collect-all', 'src.services.screening',
+  '--collect-all', 'src.quant',
+  '--collect-all', 'src.mcp',
   '--collect-all', 'futu'
 )
 $pyInstallerArgs += $hiddenImportArgs
@@ -184,7 +218,9 @@ $packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' '_internal\ak
 if (-not (Test-Path $packagedAkshareCalendar)) {
   $packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' 'akshare\file_fold\calendar.json'
 }
-if (-not (Test-Path $packagedAkshareCalendar)) {
+# Newer AkShare releases (1.20.x) no longer ship file_fold/; only require it when the installed AkShare has it.
+$sourceHasCalendar = Test-PythonCode -Python $pythonBin -Code "import akshare, os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(akshare.__file__), 'file_fold', 'calendar.json')) else 1)"
+if ($sourceHasCalendar -and -not (Test-Path $packagedAkshareCalendar)) {
   throw 'Packaged AkShare calendar data not found under dist\backend\stock_analysis.'
 }
 

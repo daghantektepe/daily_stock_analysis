@@ -53,6 +53,7 @@ from src.report_language import (
     localize_trend_prediction,
     normalize_report_language,
     normalize_strategy_synthesis_payload,
+    sanitize_turkish_report_text,
     strategy_invalid_opinion_count,
 )
 from src.schemas.decision_action import (
@@ -62,7 +63,7 @@ from src.schemas.decision_action import (
 )
 from bot.models import BotMessage
 from src.utils.sanitize import sanitize_diagnostic_text
-from src.formatters import strip_hidden_markdown_metadata
+from src.formatters import display_value, strip_hidden_markdown_metadata
 from src.utils.data_processing import (
     signal_attribution_has_content,
     signal_attribution_weight_items,
@@ -252,6 +253,42 @@ class ChannelDetector:
             NotificationChannel.UNKNOWN: "未知渠道",
         }
         return names.get(channel, "未知渠道")
+
+
+def _append_debate_block(lines: List[str], dashboard: Any, labels: Dict[str, str]) -> None:
+    """Render ``dashboard["debate"]`` (debate orchestrator mode) as a bull vs bear section."""
+    debate = dashboard.get("debate") if isinstance(dashboard, dict) else None
+    if not isinstance(debate, dict) or not (debate.get("bull") or debate.get("bear")):
+        return
+
+    def label(key: str, default: str) -> str:
+        return labels.get(key) or default
+
+    lines.extend([f"### ⚖️ {label('debate_heading', 'Bull vs Bear Debate')}", ""])
+    sections = (
+        ("bull", "🐂", "bull_case_label", (("catalysts", "catalysts_label"),),
+         (("biggest_weakness", "biggest_weakness_label"), ("invalidation", "invalidation_label"))),
+        ("bear", "🐻", "bear_case_label", (("risks", "risks_label"), ("rebuttals", "rebuttals_label")),
+         (("strongest_bull_point_conceded", "conceded_label"),)),
+    )
+    for side, icon, title_key, list_fields, text_fields in sections:
+        case = debate.get(side)
+        if not isinstance(case, dict):
+            continue
+        conviction = str(case.get("conviction") or "").strip().lower()
+        conviction_text = label(f"conviction_{conviction}", conviction) if conviction else ""
+        suffix = f" ({label('conviction_label', 'conviction')}: {conviction_text})" if conviction_text else ""
+        lines.append(f"**{icon} {label(title_key, side)}**{suffix}: {case.get('thesis') or '-'}")
+        for argument in case.get("key_arguments") or []:
+            lines.append(f"- {argument}")
+        for field, field_label in list_fields:
+            values = case.get(field) or []
+            if values:
+                lines.append(f"- **{label(field_label, field)}**: " + "; ".join(values))
+        for field, field_label in text_fields:
+            if case.get(field):
+                lines.append(f"- **{label(field_label, field)}**: {case[field]}")
+        lines.append("")
 
 
 class NotificationService(
@@ -898,7 +935,7 @@ class NotificationService(
             f"# 📅 {report_date} {labels['report_title']}",
             "",
             f"> {labels['analyzed_prefix']} **{len(results)}** {labels['stock_unit']} | "
-            f"{labels['generated_at_label']}：{datetime.now().strftime('%H:%M:%S')}",
+            f"{labels['generated_at_label']}{'：' if report_language == 'zh' else ': '}{datetime.now().strftime('%H:%M:%S')}",
         ]
         self._append_market_status_line(report_lines, results, report_language)
         report_lines.extend(["---", ""])
@@ -1075,7 +1112,7 @@ class NotificationService(
         # 底部信息（去除免责声明）
         report_lines.extend([
             "",
-            f"*{labels['generated_at_label']}：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*",
+            f"*{labels['generated_at_label']}{'：' if report_language == 'zh' else ': '}{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*",
         ])
 
         return "\n".join(report_lines)
@@ -1244,19 +1281,21 @@ class NotificationService(
         report_language = self._get_report_language(results)
         labels = get_report_labels(report_language)
 
-        def _nlabel(en: str, zh: str, ko: str) -> str:
+        def _nlabel(en: str, zh: str, ko: str, tr: str) -> str:
             if report_language == "en":
                 return en
             if report_language == "ko":
                 return ko
+            if report_language == "tr":
+                return tr
             return zh
 
-        reason_label = _nlabel("Rationale", "操作理由", "판단 근거")
-        risk_warning_label = _nlabel("Risk Warning", "风险提示", "리스크 경고")
-        technical_heading = _nlabel("Technicals", "技术面", "기술적 분석")
-        ma_label = _nlabel("Moving Averages", "均线", "이동평균")
-        volume_analysis_label = _nlabel("Volume", "量能", "거래량")
-        news_heading = _nlabel("News Flow", "消息面", "뉴스 흐름")
+        reason_label = _nlabel("Rationale", "操作理由", "판단 근거", "Gerekçe")
+        risk_warning_label = _nlabel("Risk Warning", "风险提示", "리스크 경고", "Risk Uyarısı")
+        technical_heading = _nlabel("Technicals", "技术面", "기술적 분석", "Teknik Görünüm")
+        ma_label = _nlabel("Moving Averages", "均线", "이동평균", "Hareketli Ortalamalar")
+        volume_analysis_label = _nlabel("Volume", "量能", "거래량", "Hacim")
+        news_heading = _nlabel("News Flow", "消息面", "뉴스 흐름", "Haber Akışı")
         if getattr(config, 'report_renderer_enabled', False) and results:
             from src.services.report_renderer import render
             out = render(
@@ -1426,8 +1465,8 @@ class NotificationService(
                     # 量能分析
                     if vol_data:
                         report_lines.extend([
-                            f"**{labels['volume_label']}**: {labels['volume_ratio_label']} {vol_data.get('volume_ratio', 'N/A')} ({vol_data.get('volume_status', '')}) | "
-                            f"{labels['turnover_rate_label']} {vol_data.get('turnover_rate', 'N/A')}%",
+                            f"**{labels['volume_label']}**: {labels['volume_ratio_label']} {display_value(vol_data.get('volume_ratio'))} ({display_value(vol_data.get('volume_status'), missing='')}) | "
+                            f"{labels['turnover_rate_label']} {display_value(vol_data.get('turnover_rate'), suffix='%')}",
                             f"💡 *{vol_data.get('volume_meaning', '')}*",
                             "",
                         ])
@@ -1524,6 +1563,8 @@ class NotificationService(
                         report_lines.append(f"**🐻 {labels['strongest_bearish_signal_label']}**: {signal_attr['strongest_bearish_signal']}")
                     report_lines.append("")
 
+                _append_debate_block(report_lines, dashboard, labels)
+
                 # ========== 多策略综合 ==========
                 strategy_synthesis = normalize_strategy_synthesis_payload(
                     dashboard.get('strategy_synthesis') if dashboard else None
@@ -1574,13 +1615,14 @@ class NotificationService(
         # 底部（去除免责声明）
         report_lines.extend([
             "",
-            f"*{labels['generated_at_label']}：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*",
+            f"*{labels['generated_at_label']}{'：' if report_language == 'zh' else ': '}{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*",
         ])
         models = self._collect_models_used(results)
         if models:
-            report_lines.append(f"*{labels['analysis_model_label']}：{', '.join(models)}*")
+            report_lines.append(f"*{labels['analysis_model_label']}{'：' if report_language == 'zh' else ': '}{', '.join(models)}*")
 
-        return "\n".join(report_lines)
+        rendered = "\n".join(report_lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     def generate_wechat_dashboard(self, results: List[AnalysisResult]) -> str:
         """
@@ -1899,7 +1941,8 @@ class NotificationService(
         models = self._collect_models_used(results)
         if models:
             lines.append(f"*{labels['analysis_model_label']}: {', '.join(models)}*")
-        return "\n".join(lines)
+        rendered = "\n".join(lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     def generate_single_stock_report(self, result: AnalysisResult) -> str:
         """
@@ -2034,6 +2077,8 @@ class NotificationService(
                 lines.append(f"**🐻 {labels.get('strongest_bearish_signal_label', '最强看空信号')}**: {bearish}")
             lines.append("")
 
+        _append_debate_block(lines, dashboard, labels)
+
         # 持仓建议
         pos_advice = core.get('position_advice', {}) if core else {}
         if pos_advice:
@@ -2055,7 +2100,8 @@ class NotificationService(
                 lines.append(f"*{labels['analysis_model_label']}: {model_used}*")
         lines.append(f"*{labels['not_investment_advice']}*")
 
-        return "\n".join(lines)
+        rendered = "\n".join(lines)
+        return sanitize_turkish_report_text(rendered) if report_language == "tr" else rendered
 
     # Display name mapping for realtime data sources
     _SOURCE_DISPLAY_NAMES = {
@@ -2076,7 +2122,8 @@ class NotificationService(
         mapping = self._SOURCE_DISPLAY_NAMES.get(raw_source)
         if not mapping:
             return raw_source
-        return mapping[normalize_report_language(language)]
+        # Only zh/en names are curated; other report languages (ko/tr) use English.
+        return mapping.get(normalize_report_language(language)) or mapping.get("en") or raw_source
 
     def _append_market_snapshot(self, lines: List[str], result: AnalysisResult) -> None:
         snapshot = getattr(result, 'market_snapshot', None)
@@ -2104,8 +2151,8 @@ class NotificationService(
                 "",
                 f"| {labels['current_price_label']} | {labels['volume_ratio_label']} | {labels['turnover_rate_label']} | {labels['source_label']} |",
                 "|-------|------|--------|----------|",
-                f"| {snapshot.get('price', 'N/A')} | {snapshot.get('volume_ratio', 'N/A')} | "
-                f"{snapshot.get('turnover_rate', 'N/A')} | {display_source} |",
+                f"| {display_value(snapshot.get('price'))} | {display_value(snapshot.get('volume_ratio'))} | "
+                f"{display_value(snapshot.get('turnover_rate'))} | {display_source} |",
             ])
 
         lines.append("")
@@ -2117,14 +2164,39 @@ class NotificationService(
         "RMB": "元",
         "CNH": "元",
         "TWD": "新台币",  # 台股 (TWSE/TPEx) 以新台币计价，避免与 A 股「元」(人民币) 混淆
+        "TRY": "土耳其里拉",  # 土耳其股 (Borsa Istanbul) 以里拉计价，避免落入默认「元」
+        "EUR": "欧元",
+        "GBP": "英镑",
+        "GBX": "英便士",
+        "CHF": "瑞士法郎",
+        "DKK": "丹麦克朗",
+    }
+
+    _CURRENCY_CODE_TR = {
+        "USD": "USD",
+        "HKD": "HKD",
+        "CNY": "CNY",
+        "RMB": "CNY",
+        "CNH": "CNY",
+        "TWD": "TWD",
+        "TRY": "TL",
+        "EUR": "EUR",
+        "GBP": "GBP",
+        "GBX": "GBX",
+        "CHF": "CHF",
+        "DKK": "DKK",
     }
 
     @classmethod
-    def _format_amount_cn(cls, value: Any, currency: Optional[str] = None) -> str:
-        """Format absolute amounts in 亿/万 + currency suffix; returns N/A on non-numeric.
-
-        ``currency`` accepts ``USD``/``HKD``/``CNY``; unknown values fall back to 元.
-        """
+    def _format_amount_cn(
+        cls,
+        value: Any,
+        currency: Optional[str] = None,
+        language: str = "zh",
+    ) -> str:
+        """Format absolute amounts localized by report language; returns N/A on non-numeric."""
+        if value is None or isinstance(value, bool):
+            return "N/A"
         try:
             amount = float(value)
         except (TypeError, ValueError):
@@ -2133,7 +2205,27 @@ class NotificationService(
             return "N/A"
         sign = "-" if amount < 0 else ""
         abs_amount = abs(amount)
-        suffix = cls._CURRENCY_SUFFIX.get((currency or "").upper(), "元")
+        norm_lang = normalize_report_language(language)
+        cur_upper = (currency or "").upper()
+        if norm_lang == "tr":
+            unit = cls._CURRENCY_CODE_TR.get(cur_upper, cur_upper or "TL")
+            if abs_amount >= 1e9:
+                return f"{sign}{abs_amount / 1e9:.2f} mr {unit}"
+            if abs_amount >= 1e6:
+                return f"{sign}{abs_amount / 1e6:.2f} mn {unit}"
+            if abs_amount >= 1e3:
+                return f"{sign}{abs_amount / 1e3:.2f} bin {unit}"
+            return f"{sign}{abs_amount:.0f} {unit}"
+        if norm_lang == "en":
+            unit = cur_upper or "USD"
+            if abs_amount >= 1e9:
+                return f"{sign}{abs_amount / 1e9:.2f} B {unit}"
+            if abs_amount >= 1e6:
+                return f"{sign}{abs_amount / 1e6:.2f} M {unit}"
+            if abs_amount >= 1e3:
+                return f"{sign}{abs_amount / 1e3:.2f} K {unit}"
+            return f"{sign}{abs_amount:.0f} {unit}"
+        suffix = cls._CURRENCY_SUFFIX.get(cur_upper, "元")
         if abs_amount >= 1e8:
             return f"{sign}{abs_amount / 1e8:.2f} 亿{suffix}"
         if abs_amount >= 1e4:
@@ -2148,14 +2240,29 @@ class NotificationService(
             return "N/A"
 
     @classmethod
-    def _format_per_share(cls, value: Any, currency: Optional[str] = None) -> str:
+    def _format_per_share(
+        cls,
+        value: Any,
+        currency: Optional[str] = None,
+        language: str = "zh",
+    ) -> str:
+        if value is None or isinstance(value, bool):
+            return "N/A"
         try:
             amount = float(value)
         except (TypeError, ValueError):
             return "N/A"
         if amount != amount:  # NaN
             return "N/A"
-        suffix = cls._CURRENCY_SUFFIX.get((currency or "").upper(), "元")
+        norm_lang = normalize_report_language(language)
+        cur_upper = (currency or "").upper()
+        if norm_lang == "tr":
+            unit = cls._CURRENCY_CODE_TR.get(cur_upper, cur_upper or "TL")
+            return f"{amount:.4f} {unit}"
+        if norm_lang == "en":
+            unit = cur_upper or "USD"
+            return f"{amount:.4f} {unit}"
+        suffix = cls._CURRENCY_SUFFIX.get(cur_upper, "元")
         return f"{amount:.4f} {suffix}"
 
     @staticmethod
@@ -2240,8 +2347,8 @@ class NotificationService(
         report_language = self._get_report_language(result)
         labels = get_report_labels(report_language)
 
-        self._append_financial_summary(lines, blocks, labels)
-        self._append_shareholder_return(lines, blocks, labels)
+        self._append_financial_summary(lines, blocks, labels, report_language)
+        self._append_shareholder_return(lines, blocks, labels, report_language)
         self._append_institutional_flow(lines, blocks, labels)
         self._append_related_boards(lines, blocks, labels)
 
@@ -2250,15 +2357,16 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        report_language: str = "zh",
     ) -> None:
         report = blocks.get("financial_report") or {}
         growth = blocks.get("growth") or {}
         currency = report.get("currency") if isinstance(report.get("currency"), str) else None
         cells = {
             "report_date": self._format_text(report.get("report_date")),
-            "revenue": self._format_amount_cn(report.get("revenue"), currency),
-            "net_profit": self._format_amount_cn(report.get("net_profit_parent"), currency),
-            "operating_cash_flow": self._format_amount_cn(report.get("operating_cash_flow"), currency),
+            "revenue": self._format_amount_cn(report.get("revenue"), currency, report_language),
+            "net_profit": self._format_amount_cn(report.get("net_profit_parent"), currency, report_language),
+            "operating_cash_flow": self._format_amount_cn(report.get("operating_cash_flow"), currency, report_language),
             "roe": self._format_percent(report.get("roe") if report.get("roe") is not None else growth.get("roe")),
             "revenue_yoy": self._format_percent(growth.get("revenue_yoy")),
             "net_profit_yoy": self._format_percent(growth.get("net_profit_yoy")),
@@ -2291,6 +2399,7 @@ class NotificationService(
         lines: List[str],
         blocks: Dict[str, Any],
         labels: Dict[str, str],
+        report_language: str = "zh",
     ) -> None:
         dividend = blocks.get("dividend") or {}
         report = blocks.get("financial_report") or {}
@@ -2307,7 +2416,7 @@ class NotificationService(
 
         ttm_event_count = dividend.get("ttm_event_count")
         cells = {
-            "ttm_cash": self._format_per_share(dividend.get("ttm_cash_dividend_per_share"), dividend_currency),
+            "ttm_cash": self._format_per_share(dividend.get("ttm_cash_dividend_per_share"), dividend_currency, report_language),
             "ttm_count": str(ttm_event_count) if isinstance(ttm_event_count, int) else "N/A",
             "ttm_yield": self._format_percent(dividend.get("ttm_dividend_yield_pct")),
             "latest_ex": self._format_text(latest_event.get("ex_dividend_date") or latest_event.get("event_date")),

@@ -22,6 +22,16 @@ const categoryTitleMap: Record<UiLanguage, Record<SystemConfigCategory, string>>
     backtest: 'Backtest',
     uncategorized: 'Other',
   },
+  tr: {
+    base: 'Temel Ayarlar',
+    data_source: 'Veri Kaynakları',
+    ai_model: 'AI Modelleri',
+    notification: 'Bildirimler',
+    system: 'Sistem',
+    agent: 'Ajan Ayarları',
+    backtest: 'Geriye Dönük Test',
+    uncategorized: 'Diğer',
+  },
 };
 
 const categoryDescriptionMap: Record<UiLanguage, Partial<Record<SystemConfigCategory, string>>> = {
@@ -44,6 +54,16 @@ const categoryDescriptionMap: Record<UiLanguage, Partial<Record<SystemConfigCate
     agent: 'Manage Agent mode, strategies, and multi-agent orchestration.',
     backtest: 'Manage backtest switches, evaluation windows, and engine parameters.',
     uncategorized: 'Other uncategorized settings.',
+  },
+  tr: {
+    base: 'İzleme listesini ve temel çalışma parametrelerini yönetin.',
+    data_source: 'Piyasa veri kaynaklarını ve öncelik stratejilerini yönetin.',
+    ai_model: 'Model servislerini, model adlarını ve çıkarım parametrelerini yönetin.',
+    notification: 'Bot, webhook ve bildirim gönderim ayarlarını yönetin.',
+    system: 'Zamanlama, günlükleme, port ve sistem parametrelerini yönetin.',
+    agent: 'Ajan modunu, stratejileri ve çoklu ajan orkestrasyonunu yönetin.',
+    backtest: 'Geriye dönük test anahtarlarını, değerlendirme penceresini ve motor parametrelerini yönetin.',
+    uncategorized: 'Diğer kategorize edilmemiş ayarlar.',
   },
 };
 
@@ -212,6 +232,8 @@ const fieldTitleMap: Record<string, string> = {
   BACKTEST_ENABLED: '启用回测',
   BACKTEST_EVAL_WINDOW_DAYS: '回测评估窗口（交易日）',
   BACKTEST_MIN_AGE_DAYS: '回测最小历史天数',
+  PAPER_TRADING_ENABLED: '启用模拟交易',
+  PAPER_TRADING_POSITION_SIZE: '模拟建仓金额',
   BACKTEST_ENGINE_VERSION: '回测引擎版本',
   BACKTEST_NEUTRAL_BAND_PCT: '回测中性区间阈值（%）',
 };
@@ -309,7 +331,7 @@ const fieldDescriptionMap: Record<string, string> = {
   WEBHOOK_VERIFY_SSL: '发送 HTTPS Webhook 时是否校验证书，公网环境建议保持开启。',
   SINGLE_STOCK_NOTIFY: '启用后按个股分别推送通知；关闭则合并为单条消息。',
   REPORT_TYPE: '通知报告展示粒度（如 simple/full/brief）。',
-  REPORT_LANGUAGE: '报告与 Agent Chat 默认输出语言（zh/en/ko）；仅在问股未显式传入 context.report_language 时生效。',
+  REPORT_LANGUAGE: '报告与 Agent Chat 默认输出语言（zh/en/ko/tr）；仅在问股未显式传入 context.report_language 时生效。',
   REPORT_TEMPLATES_DIR: '自定义报告模板目录路径。',
   REPORT_INTEGRITY_ENABLED: '启用报告完整性检查，避免发送缺字段或异常内容。',
   REPORT_RENDERER_ENABLED: '启用报告渲染器，将结构化数据渲染为最终通知内容。',
@@ -343,7 +365,7 @@ const fieldDescriptionMap: Record<string, string> = {
   RUN_IMMEDIATELY: '程序启动后立即执行一次分析任务。',
   MARKET_REVIEW_ENABLED: '是否启用大盘复盘流程。',
   DAILY_MARKET_CONTEXT_ENABLED: '默认开启。开启后会把当日大盘摘要注入个股分析，并在高风险或退潮环境下软化激进买入建议；关闭后仍可运行大盘复盘。',
-  MARKET_REVIEW_REGION: '大盘复盘默认市场区域（如 cn/hk/us/jp/kr/both），支持逗号分隔子集，如 `cn,us,jp`。',
+  MARKET_REVIEW_REGION: '大盘复盘默认市场区域（如 cn/hk/us/jp/kr/tr/both），支持逗号分隔子集，如 `cn,us,jp` 或 `us,tr`；both 不含 tr。',
   MARKET_REVIEW_COLOR_SCHEME: '控制大盘复盘指数涨跌幅图标颜色：green_up 为绿涨红跌，red_up 为红涨绿跌。',
   ANALYSIS_DELAY: '启动任务前的延迟秒数，可用于等待依赖服务就绪。',
   SAVE_CONTEXT_SNAPSHOT: '控制是否持久化整份分析历史 context_snapshot；关闭后不会保存低敏输入概览、市场阶段摘要和增强上下文，但不影响当次分析的 pack 构建或 Prompt 摘要。',
@@ -362,7 +384,7 @@ const fieldDescriptionMap: Record<string, string> = {
   AGENT_SKILLS: '逗号分隔的交易策略列表。留空时使用 metadata 里声明的主默认策略 skill（内置默认是 bull_trend）；也可填写 all 启用全部策略。',
   AGENT_SKILL_DIR: '存放 Agent 策略定义文件的目录路径，支持 YAML 与 SKILL.md bundle。',
   AGENT_ARCH: "选择 Agent 执行架构。single 为经典单 Agent；multi 为多 Agent 编排（实验性）。",
-  AGENT_ORCHESTRATOR_MODE: "Multi-Agent 编排深度。quick（技术→决策）、standard（技术→情报→决策）、full（含风控）、specialist（含策略专家评估）。",
+  AGENT_ORCHESTRATOR_MODE: "Multi-Agent 编排深度。quick（技术→决策）、standard（技术→情报→决策）、full（含风控）、specialist（含策略专家评估）、debate（技术→情报→多头研究员→空头研究员→风控→决策）。",
   AGENT_ORCHESTRATOR_TIMEOUT_S: "Agent 执行总超时预算（秒）。single-agent 用作整体 ReAct 循环预算，multi-agent 用作协作编排预算；0 表示不限制。",
   AGENT_RISK_OVERRIDE: "允许风控 Agent 在发现关键风险时否决买入信号。",
   AGENT_SKILL_AUTOWEIGHT: "基于样本充足的真实 Skill Outcome 保守调整策略权重。",
@@ -381,6 +403,8 @@ const fieldDescriptionMap: Record<string, string> = {
   BACKTEST_ENABLED: '是否启用回测功能（true/false）。',
   BACKTEST_EVAL_WINDOW_DAYS: '回测评估窗口长度，单位为交易日。',
   BACKTEST_MIN_AGE_DAYS: '仅回测早于该天数的分析记录。',
+  PAPER_TRADING_ENABLED: '将个股分析新生成的买卖信号记入独立模拟交易账本（不写入持仓、不下单）。',
+  PAPER_TRADING_POSITION_SIZE: '每次模拟建仓金额，按股票自身报价币种计。',
   BACKTEST_ENGINE_VERSION: '回测引擎版本标识，用于区分结果版本。',
   BACKTEST_NEUTRAL_BAND_PCT: '中性区间阈值百分比，例如 2 表示 -2%~+2%。',
 };
@@ -401,6 +425,7 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
     zh: '中文',
     en: '英文',
     ko: '韩文',
+    tr: '土耳其语',
     chinese: '中文',
     english: '英文',
   },
@@ -423,6 +448,7 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
     codex_cli: 'Codex CLI（实验）',
     claude_code_cli: 'Claude Code CLI（实验）',
     opencode_cli: 'OpenCode CLI（实验）',
+    gemini_cli: 'Gemini CLI（实验）',
   },
   GENERATION_FALLBACK_BACKEND: {
     '': '禁用',
@@ -460,6 +486,7 @@ const fieldOptionLabelMap: Record<string, Record<string, string>> = {
     standard: '标准',
     full: '完整',
     specialist: '专家',
+    debate: '多空辩论',
   },
   AGENT_SKILL_ROUTING: {
     auto: '自动（按市场状态）',
@@ -485,6 +512,7 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
     zh: 'Chinese',
     en: 'English',
     ko: 'Korean',
+    tr: 'Turkish',
     chinese: 'Chinese',
     english: 'English',
   },
@@ -507,6 +535,7 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
     codex_cli: 'Codex CLI (experimental)',
     claude_code_cli: 'Claude Code CLI (experimental)',
     opencode_cli: 'OpenCode CLI (experimental)',
+    gemini_cli: 'Gemini CLI (experimental)',
   },
   GENERATION_FALLBACK_BACKEND: {
     '': 'Disabled',
@@ -544,12 +573,100 @@ const fieldOptionLabelMapEn: Record<string, Record<string, string>> = {
     standard: 'Standard',
     full: 'Full',
     specialist: 'Specialist',
+    debate: 'Debate',
   },
   AGENT_SKILL_ROUTING: {
     auto: 'Auto (regime-based)',
     manual: 'Manual (use AGENT_SKILLS)',
     'auto (regime-based)': 'Auto (regime-based)',
     'manual (use agent_skills)': 'Manual (use AGENT_SKILLS)',
+  },
+};
+
+const fieldOptionLabelMapTr: Record<string, Record<string, string>> = {
+  NEWS_STRATEGY_PROFILE: {
+    ultra_short: 'Çok kısa (1 gün)',
+    short: 'Kısa (3 gün)',
+    medium: 'Orta (7 gün)',
+    long: 'Uzun (30 gün)',
+  },
+  REPORT_TYPE: {
+    simple: 'Basit',
+    full: 'Tam',
+    brief: 'Özet',
+  },
+  REPORT_LANGUAGE: {
+    zh: 'Çince',
+    en: 'İngilizce',
+    ko: 'Korece',
+    tr: 'Türkçe',
+    chinese: 'Çince',
+    english: 'İngilizce',
+  },
+  NOTIFICATION_MIN_SEVERITY: {
+    '': 'Ayarlı değil',
+    'not set': 'Ayarlı değil',
+    info: 'Bilgi',
+    warning: 'Uyarı',
+    error: 'Hata',
+    critical: 'Kritik',
+  },
+  MARKET_REVIEW_COLOR_SCHEME: {
+    green_up: 'Yeşil yükseliş / Kırmızı düşüş',
+    red_up: 'Kırmızı yükseliş / Yeşil düşüş',
+    'green up / red down': 'Yeşil yükseliş / Kırmızı düşüş',
+    'red up / green down': 'Kırmızı yükseliş / Yeşil düşüş',
+  },
+  GENERATION_BACKEND: {
+    litellm: 'Varsayılan model ayarları',
+    codex_cli: 'Codex CLI (yerel)',
+    claude_code_cli: 'Claude Code CLI (yerel)',
+    opencode_cli: 'OpenCode CLI (yerel)',
+    gemini_cli: 'Gemini CLI (yerel)',
+  },
+  GENERATION_FALLBACK_BACKEND: {
+    '': 'Devre dışı',
+    litellm: 'Varsayılan model ayarları',
+  },
+  AGENT_GENERATION_BACKEND: {
+    auto: 'Otomatik',
+    litellm: 'Varsayılan model ayarları',
+  },
+  AGENT_BACKEND: {
+    auto: 'Otomatik (önerilen)',
+    litellm: 'Varsayılan model ayarları',
+    codex_app_server: 'Codex yerel Ajan',
+  },
+  LOG_LEVEL: {
+    debug: 'Hata Ayıklama (Debug)',
+    info: 'Bilgi (Info)',
+    warning: 'Uyarı (Warning)',
+    error: 'Hata (Error)',
+    critical: 'Kritik (Critical)',
+  },
+  LLM_PROMPT_CACHE_DIAGNOSTICS_LEVEL: {
+    off: 'Kapalı',
+    basic: 'Temel',
+    debug: 'Detaylı (Debug)',
+  },
+  AGENT_ARCH: {
+    single: 'Tek Ajan',
+    multi: 'Çoklu Ajan (Orkestratör)',
+    'single agent': 'Tek Ajan',
+    'multi agent (orchestrator)': 'Çoklu Ajan (Orkestratör)',
+  },
+  AGENT_ORCHESTRATOR_MODE: {
+    quick: 'Hızlı',
+    standard: 'Standart',
+    full: 'Tam',
+    specialist: 'Uzman',
+    debate: 'Boğa/Ayı Tartışma',
+  },
+  AGENT_SKILL_ROUTING: {
+    auto: 'Otomatik (piyasa rejimine göre)',
+    manual: 'Manuel (AGENT_SKILLS kullan)',
+    'auto (regime-based)': 'Otomatik (piyasa rejimine göre)',
+    'manual (use agent_skills)': 'Manuel (AGENT_SKILLS kullan)',
   },
 };
 
@@ -565,11 +682,11 @@ export function getCategoryDescriptionZh(category: SystemConfigCategory, fallbac
   return getCategoryDescription(category, fallback, 'zh');
 }
 
-export function getCategoryTitle(category: SystemConfigCategory, fallback?: string, locale: UiLanguage = 'zh'): string {
+export function getCategoryTitle(category: SystemConfigCategory, fallback?: string, locale: UiLanguage = 'tr'): string {
   return categoryTitleMap[locale][category] || fallback || category;
 }
 
-export function getCategoryDescription(category: SystemConfigCategory, fallback?: string, locale: UiLanguage = 'zh'): string {
+export function getCategoryDescription(category: SystemConfigCategory, fallback?: string, locale: UiLanguage = 'tr'): string {
   return categoryDescriptionMap[locale][category] || fallback || '';
 }
 
@@ -589,9 +706,14 @@ export function getFieldOptionLabel(
   key: string,
   value: string,
   fallbackLabel?: string,
-  locale: UiLanguage = 'zh',
+  locale: UiLanguage = 'tr',
 ): string {
-  const map = locale === 'en' ? fieldOptionLabelMapEn[key] : fieldOptionLabelMap[key];
+  const map =
+    locale === 'zh'
+      ? fieldOptionLabelMap[key]
+      : locale === 'tr'
+        ? fieldOptionLabelMapTr[key] ?? fieldOptionLabelMapEn[key]
+        : fieldOptionLabelMapEn[key];
   if (!map) {
     return fallbackLabel ?? value;
   }

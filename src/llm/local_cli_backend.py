@@ -29,6 +29,7 @@ from urllib.parse import parse_qsl, urlsplit
 from src.llm.backend_registry import (
     CLAUDE_CODE_CLI_BACKEND_ID,
     CODEX_CLI_BACKEND_ID,
+    GEMINI_CLI_BACKEND_ID,
     OPENCODE_CLI_BACKEND_ID,
 )
 from src.llm.generation_backend import (
@@ -427,6 +428,14 @@ _CLAUDE_CODE_STATIC_INSTRUCTION = (
     "use MCP, or ask for interactive approval."
 )
 _PROMPT_FILE_PLACEHOLDER = "{prompt_file}"
+_GEMINI_CLI_STATIC_INSTRUCTION = (
+    "Generate the requested DSA analysis output from the input above. "
+    "Follow the output format required by that input. Return only the final response "
+    "content. Do not call tools, read files, browse the web, use MCP, or ask for approval."
+)
+# Gemini CLI loads only the MCP servers named here; this name is intentionally
+# never configured, so no user MCP server is started for DSA generation.
+_GEMINI_CLI_NO_MCP_SERVER = "dsa-no-mcp"
 _OPENCODE_STATIC_INSTRUCTION = (
     "Generate the requested DSA output from the attached prompt file. "
     "Follow the output format required by that prompt. Return only the final response "
@@ -590,10 +599,45 @@ OPENCODE_CLI_PRESET = LocalCliPreset(
     prompt_transport="file",
 )
 
+GEMINI_CLI_PRESET = LocalCliPreset(
+    preset_id=GEMINI_CLI_BACKEND_ID,
+    executable="gemini",
+    argv=(
+        # The per-call temporary cwd is untrusted by default, which would make
+        # Gemini CLI silently downgrade --approval-mode; trust it explicitly so
+        # read-only "plan" mode actually applies.
+        "--skip-trust",
+        "--approval-mode",
+        "plan",
+        "--extensions",
+        "none",
+        "--allowed-mcp-server-names",
+        _GEMINI_CLI_NO_MCP_SERVER,
+        "--output-format",
+        "json",
+        "-p",
+        _GEMINI_CLI_STATIC_INSTRUCTION,
+    ),
+    display_name="Gemini CLI",
+    extractor=lambda result: _extract_gemini_cli_json(result),
+    contract_args=(
+        "--skip-trust",
+        "--approval-mode",
+        "plan",
+        "--extensions",
+        "none",
+        "--allowed-mcp-server-names",
+        "--output-format",
+        "json",
+        "-p",
+    ),
+)
+
 SAFE_LOCAL_CLI_PRESETS = {
     CODEX_CLI_BACKEND_ID: CODEX_CLI_PRESET,
     CLAUDE_CODE_CLI_BACKEND_ID: CLAUDE_CODE_CLI_PRESET,
     OPENCODE_CLI_BACKEND_ID: OPENCODE_CLI_PRESET,
+    GEMINI_CLI_BACKEND_ID: GEMINI_CLI_PRESET,
 }
 
 
@@ -1854,6 +1898,54 @@ def _extract_claude_code_json(result: LocalCliExecutionResult, *, schema_mode: b
     return text
 
 
+def _extract_gemini_cli_json(result: LocalCliExecutionResult) -> str:
+    """Extract ``response`` from Gemini CLI ``--output-format json`` output.
+
+    Success: ``{"session_id": ..., "response": "...", "stats": {...}}``.
+    Failure: ``{"session_id": ..., "error": {"type", "message", "code"}}``.
+    """
+    raw = (result.stdout or "").strip()
+    if not raw:
+        raise LocalCliExtractionError(
+            GenerationErrorCode.EMPTY_OUTPUT,
+            "empty_output",
+        )
+    try:
+        envelope = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise LocalCliExtractionError(
+            GenerationErrorCode.INVALID_JSON,
+            "invalid_json",
+            details={"error": redact_diagnostic_text(str(exc), limit=200)},
+        ) from exc
+    if not isinstance(envelope, dict):
+        raise LocalCliExtractionError(
+            GenerationErrorCode.SCHEMA_VALIDATION_FAILED,
+            "schema_validation_failed",
+            details={"expected": "object_envelope"},
+        )
+    error = envelope.get("error")
+    if error:
+        message = str(error.get("message") if isinstance(error, dict) else error).lower()
+        if "auth" in message or "login" in message:
+            code, reason = GenerationErrorCode.LOGIN_REQUIRED, "login_required"
+        else:
+            code, reason = GenerationErrorCode.UNKNOWN_BACKEND_ERROR, "cli_result_error"
+        raise LocalCliExtractionError(
+            code,
+            reason,
+            retryable=False,
+            details={"error_type": str(error.get("type") if isinstance(error, dict) else "unknown")},
+        )
+    text = str(envelope.get("response") or "").strip()
+    if not text:
+        raise LocalCliExtractionError(
+            GenerationErrorCode.EMPTY_OUTPUT,
+            "empty_result",
+        )
+    return text
+
+
 def _extract_opencode_json_events(result: LocalCliExecutionResult) -> str:
     raw = (result.stdout or "").strip()
     if not raw:
@@ -2144,7 +2236,7 @@ class LocalCliGenerationBackend(GenerationBackend):
         with _local_cli_concurrency_slot(concurrency_limit):
             self._emit_progress(stream_progress_callback, 0)
             try:
-                with tempfile.TemporaryDirectory(prefix="dsa-local-cli-") as cwd:
+                with tempfile.TemporaryDirectory(prefix="dsa-local-cli-", ignore_cleanup_errors=True) as cwd:
                     cwd_path = Path(cwd)
                     try:
                         cwd_path.chmod(0o700)
@@ -2152,6 +2244,9 @@ class LocalCliGenerationBackend(GenerationBackend):
                         pass
                     diagnostics["cwd_kind"] = "temporary"
                     child_env = build_local_cli_env()
+                    if os.name == "nt":
+                        child_env.setdefault("PYTHONIOENCODING", "utf-8")
+                        child_env.setdefault("PYTHONUTF8", "1")
                     child_env.update(self._build_preset_child_env(cwd_path, diagnostics))
                     diagnostics["env_allowlist_names"] = sorted(child_env)
                     diagnostics["runtime_argv_contract_checked"] = True
@@ -2711,7 +2806,12 @@ class LocalCliGenerationBackend(GenerationBackend):
         ):
             code = GenerationErrorCode.UNKNOWN_BACKEND_ERROR
             reason = "cli_result_error"
-        elif "login" in combined or "authentication" in combined or "not authenticated" in combined:
+        elif (
+            "login" in combined
+            or "authentication" in combined
+            or "not authenticated" in combined
+            or "auth method" in combined
+        ):
             code = GenerationErrorCode.LOGIN_REQUIRED
             reason = "login_required"
         elif "approval" in combined or "approve" in combined or "permission" in combined:
@@ -2780,6 +2880,15 @@ class LocalCliGenerationBackend(GenerationBackend):
         if process.poll() is not None:
             return
         if os.name == "nt":
+            try:
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                    capture_output=True,
+                    timeout=5,
+                    check=False,
+                )
+            except Exception:
+                pass
             ctrl_break = getattr(signal, "CTRL_BREAK_EVENT", None)
             if ctrl_break is not None:
                 try:
@@ -2957,10 +3066,10 @@ def _read_text_file(path: Path, *, limit_bytes: Optional[int] = None) -> str:
             raw = handle.read() if limit_bytes is None else handle.read(limit_bytes)
     except OSError:
         return ""
-    return raw.decode("utf-8", errors="replace")
+    return raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
 
 def _read_text_file_required(path: Path) -> str:
     with path.open("rb") as handle:
         raw = handle.read()
-    return raw.decode("utf-8", errors="replace")
+    return raw.decode("utf-8", errors="replace").replace("\r\n", "\n")

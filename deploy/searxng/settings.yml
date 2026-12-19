@@ -1,0 +1,40 @@
+use_default_settings: true
+
+general:
+  instance_name: "DSA Local Search"
+  enable_metrics: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "auto"
+  formats:
+    - html
+    - json
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "__CHANGE_ME_WITH_SETUP_SCRIPT__"
+  limiter: false
+  image_proxy: false
+  method: "GET"
+
+ui:
+  static_use_hash: true
+
+engines:
+  - name: bing
+    disabled: false
+  - name: bing news
+    disabled: false
+  - name: google news
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: yahoo news
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: wikipedia
+    disabled: false

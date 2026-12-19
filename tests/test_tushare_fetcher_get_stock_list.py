@@ -42,12 +42,9 @@ if "fake_useragent" not in sys.modules:
 from data_provider.base import DataFetchError, RateLimitError
 from data_provider.tushare_fetcher import TushareFetcher
 
-try:
-    from dotenv import load_dotenv
+from src.config import setup_env
 
-    load_dotenv(os.path.join(_PROJECT_ROOT, ".env"))
-except ImportError:
-    pass
+setup_env()  # honors ENV_FILE, unlike loading <root>/.env directly
 
 
 class TestTushareFetcherGetStockList(unittest.TestCase):

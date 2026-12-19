@@ -25,6 +25,7 @@ This is the entry point for project documentation. The README covers the project
 | [README (EN)](README_EN.md) | Project overview, key features, quick start, sample output |
 | [Full Guide (EN)](full-guide_EN.md) | Environment setup, run modes, configuration, deployment paths, and common issues |
 | [FAQ (EN)](FAQ_EN.md) | Common configuration, model, notification, deployment, and runtime issues |
+| [Turkey personal setup guide](turkey-personal-setup.md) (Turkish-only) | Run BIST analysis locally with Claude / Gemini / Codex CLI subscriptions, Turkish reports, privacy boundaries, first-run checklist |
 | [Data-source stability diagrams](data-source-stability.md) <sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub> (Chinese-only) | Existing-source routing, fallback chains, and recommended configuration profiles |
 | [Changelog](CHANGELOG.md) | Release notes, capability changes, and migration notes |
 
@@ -49,6 +50,9 @@ This is the entry point for project documentation. The README covers the project
 | [Analysis Context Pack Contract, Runtime Consumption, And Visibility](analysis-context-pack.md) <sub><sub>![P6 Badge](https://img.shields.io/badge/P6-orange?style=flat)</sub></sub> (Chinese-only) | AnalysisContextPack first-scope boundaries, field quality states, P1/P2 internal contracts, P3 prompt-summary consumption, P4 history/API/Web low-sensitivity visibility, P5 data-quality scoring, and P6 migration/rollback notes, plus source anchors; the full guide adds #1386 market-phase analysis, migration, and rollback entry points |
 | [Image Extraction Prompt](image-extract-prompt.md) <sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub> (Chinese-only) | Prompt and boundaries for extracting stock information from images |
 | [OpenClaw Skill Integration](openclaw-skill-integration.md) <sub><sub>![P2 Badge](https://img.shields.io/badge/P2-yellow?style=flat)</sub></sub> (Chinese-only) | OpenClaw / Skill external integration notes |
+| [CLI-Native Copilot & DSA MCP Bridge](cli-native-mcp-bridge.md) | Built-in DSA MCP server, local Claude Code CLI & Gemini CLI chat backends, global WebUI Copilot drawer (`Ctrl+J`), and `dsa.cmd` terminal launcher |
+| [Empirical Multi-Universe Strategy Tournament Report](STRATEGY_TOURNAMENT_REPORT.md) | 25-strategy zero-lookahead empirical benchmark across US ETF, US Sectors, Crypto, and BIST (PAA Crash-Shield, Meta-Portfolios A/B, OOS Sharpe/MaxDD/DSR) |
+| [Standalone Browser Web App & PWA Guide](standalone-web-app.md) | Zero-Electron browser-native PWA install, `dsa-web.cmd` standalone window launcher, LAN/mobile access, Docker, and Vercel/Netlify deployment |
 
 ## Deployment And Packaging
 
@@ -87,3 +91,11 @@ This is the entry point for project documentation. The README covers the project
 | **WeChat Work** | Tencent enterprise messaging platform with webhook notifications |
 | **Feishu** | ByteDance enterprise collaboration platform with webhook notifications |
 | **PushPlus / ServerChan** | Chinese mobile push notification services |
+
+
+---
+
+## 🚀 v1.0.0 Beginner Investor Guide, Broker Bridges & Handover
+- [Beginner Investor & User Guide (TR) (KULLANICI_REHBERI.md)](./KULLANICI_REHBERI.md) — `/simple` ("What Should I Do Today?"), `/guide` ("Learn & Glossary"), TRY budget calculator, and TEFAS fund equivalents.
+- [Turkey & Global Data / Broker Bridges (BROKER_AND_DATA_BRIDGES.md)](./BROKER_AND_DATA_BRIDGES.md) — Binance Spot Testnet, TEFAS mutual funds, TCMB EVDS2 macro/CPI, Midas CSV/XLSX import, and `BrokerAdapter` architecture.
+- [Claude & Engineering Handover (CLAUDE_HANDOVER.md)](./CLAUDE_HANDOVER.md) — `v1.0.0` release verification summary, frozen forward-validation fingerprints, test suite results, and paper/read-only safety locks.
