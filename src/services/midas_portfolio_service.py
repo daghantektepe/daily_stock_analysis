@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from data_provider.base import normalize_stock_code
 from src.config import get_config
 from src.repositories.portfolio_repo import PortfolioRepository
+from src.services.crypto_signal_service import UNPROVEN_SIGNAL_NOTE
 from src.services.portfolio_import_service import PortfolioImportService
 from src.services.portfolio_service import PortfolioConflictError, PortfolioService
 from src.services.telegram_report_service import (
@@ -982,6 +983,7 @@ class MidasPortfolioService:
             lines.append("")
 
         lines.append("Güncelleme: 📸 Ekran görüntüsü / 📄 PDF atın veya /portfoy ayarla SEMBOL ADET MALİYET")
+        lines.append(UNPROVEN_SIGNAL_NOTE)
         return "\n".join(lines).strip()
 
     def format_tut_report(self) -> str:
@@ -999,4 +1001,6 @@ class MidasPortfolioService:
                 f"• {p.symbol} ({MARKET_LABELS.get(p.market, p.market)}) | {sc} | K/Z: {p.unrealized_pnl_pct:+.1f}% | İz Süren Stop: {stop_str}"
             )
             lines.append(f"  ↳ {d.reason}")
+        lines.append("")
+        lines.append(UNPROVEN_SIGNAL_NOTE)
         return "\n".join(lines)

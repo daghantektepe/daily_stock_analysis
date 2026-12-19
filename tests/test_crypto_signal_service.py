@@ -22,6 +22,7 @@ from data_provider.crypto_intelligence_fetcher import (
 )
 from src.config import Config
 from src.services.crypto_signal_service import (
+    UNPROVEN_SIGNAL_NOTE,
     CryptoSignalService,
     _classify_oi_regime,
     score_crypto_asset,
@@ -417,20 +418,24 @@ class TestCryptoScanPersistenceAndTelegramFlow(unittest.TestCase):
         self.assertIn("105 Coin Tarandı", out_kripto)
         self.assertIn("Çekirdek Majörler", out_kripto)
         self.assertIn("Sıra Dışı Hareketler", out_kripto)
+        self.assertIn(UNPROVEN_SIGNAL_NOTE, out_kripto)
         self.assertIsNotNone(kb)
 
         out_sig, _ = rep_svc.handle_command("/kripto sinyaller")
         self.assertIn("AL / EKLE Sinyalleri", out_sig)
+        self.assertIn(UNPROVEN_SIGNAL_NOTE, out_sig)
 
         with patch("src.services.crypto_signal_service.CryptoIntelligenceFetcher", return_value=mock_fetcher):
             out_btc, _ = rep_svc.handle_command("/kripto BTC")
             self.assertIn("5-Sütun Puan Dağılımı", out_btc)
             self.assertIn("Türev & Akıllı Para (3-Borsa)", out_btc)
+            self.assertIn(UNPROVEN_SIGNAL_NOTE, out_btc)
 
         # Portfolio & /portfoy picks up live crypto price from crypto_analysis_history!
         out_pf, _ = rep_svc.handle_command("/portfoy")
         self.assertIn("BTC-USD", out_pf)
         self.assertIn("Kripto Portföy", out_pf)
+        self.assertIn(UNPROVEN_SIGNAL_NOTE, out_pf)
 
 
 if __name__ == "__main__":

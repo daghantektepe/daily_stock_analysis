@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] Telegram 加密货币 5 支柱扫描（`/kripto`、`/kripto sinyaller`、单币报告、23:15 自动推送）与 Midas 持仓 `/portfoy`、`/tut` 报告末尾新增"isabeti geçmiş testle kanıtlanmadı"（命中率未经回测验证）提示：这些 AL/SAT/TUT 决策为人工设定权重，尚未通过预注册回测关卡（`src/services/crypto_signal_service.py`、`src/services/midas_portfolio_service.py`）
 - [修复] TR 报告模式下，LLM 返回的中文枚举值（`operation_advice` / `trend_prediction` / `confidence_level`）先本地化为土耳其语再执行 CJK 清洗，避免被清空；土耳其语/韩语操作建议（如 `Tut`、`Sat`、`보유`）现可映射到 `action` / `action_label`（`src/analyzer.py`、`src/schemas/decision_action.py`）
 - [修复] 状态页与初始化向导推断的主模型与运行时一致：仅配置 Key 时 DeepSeek 优先并使用 `deepseek/deepseek-flash`（`src/services/generation_backend_status_service.py`、`src/services/system_config_service.py`、`src/services/screening/config.py`）
 - [修复] SEC Form 4 User-Agent 回读及 `scripts/pead_screener.py` / `kap_contract_screener.py` / `sec_form4_screener.py` / `sec_form4_study.py` 模块级加载 `.env` 改用 `setup_env()`，遵循 `ENV_FILE`；此前 API `/alpha` 与 MCP 工具导入这些脚本时会绕过 `ENV_FILE` 读取仓库根 `.env`（`data_provider/sec_form4_fetcher.py`、`scripts/*.py`）

@@ -17,6 +17,7 @@ import pandas as pd
 
 from scripts.telegram_bot import TelegramBotRunner
 from src.config import Config
+from src.services.crypto_signal_service import UNPROVEN_SIGNAL_NOTE
 from src.services.midas_portfolio_service import (
     HeldPosition,
     MidasPortfolioService,
@@ -193,11 +194,13 @@ class TestMidasDbQvmAndTelegramFlow(unittest.TestCase):
         self.assertIn("NVDA", out2)
         self.assertIn("Midas BIST (TRY)", out2)
         self.assertIn("Midas ABD (USD)", out2)
+        self.assertIn(UNPROVEN_SIGNAL_NOTE, out2)
 
         # THYAO is 58p -> should appear in /tut (HOLD)!
         tut_out, _ = rep_svc.handle_command("/tut")
         self.assertIn("THYAO.IS", tut_out)
         self.assertIn("İz Süren Stop", tut_out)
+        self.assertIn(UNPROVEN_SIGNAL_NOTE, tut_out)
 
         # portfolio_context builder works automatically for pipeline
         pctx = midas_svc.build_portfolio_context_for_stock("THYAO.IS")

@@ -39,6 +39,12 @@ from data_provider.crypto_intelligence_fetcher import (
 
 logger = logging.getLogger(__name__)
 
+# Shown under every AL/SAT/TUT report built from hand-weighted scores that never
+# passed the pre-registered backtest gates (crypto 5-pillar engine, Midas decisions).
+UNPROVEN_SIGNAL_NOTE = (
+    "⚠️ Bu AL/SAT/TUT kararlarının isabeti geçmiş testle kanıtlanmadı; yatırım tavsiyesi değildir."
+)
+
 DEFAULT_CRYPTO_UNIVERSE_SIZE = 100
 DEFAULT_DEEP_ENRICH_COUNT = 25
 SMA5_WINDOWS = (50, 100, 150, 200, 250)
@@ -1222,6 +1228,7 @@ class CryptoSignalService:
             lines.append(f"\n📡 Evren Dışı Hareket Radarı (Puanlanmaz): {rad_txt}")
 
         lines.append("\n💡 Detay: /kripto BTC | Sinyaller: /kripto sinyaller | Canlı Tarama: /kripto tara")
+        lines.append(UNPROVEN_SIGNAL_NOTE)
         return "\n".join(lines)
 
     def format_signals_report(self, report: CryptoScanReport) -> str:
@@ -1260,6 +1267,7 @@ class CryptoSignalService:
                 lines.append(
                     f"• {a.symbol} ({a.total_score}p, {a.decision_label}) — {', '.join(a.anomaly_tags[:2])} | 24s:{_fmt_pct(a.change_24h_pct)}"
                 )
+        lines.append("\n" + UNPROVEN_SIGNAL_NOTE)
         return "\n".join(lines)
 
     @staticmethod
@@ -1300,4 +1308,5 @@ class CryptoSignalService:
         if a.veto_reasons:
             lines.append(f"🛡️ Aktif Veto: {'; '.join(a.veto_reasons)}")
         lines.append(f"🎯 Karar Gerekçesi: {a.rationale}")
+        lines.append(UNPROVEN_SIGNAL_NOTE)
         return "\n".join(lines)
