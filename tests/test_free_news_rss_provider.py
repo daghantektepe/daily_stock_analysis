@@ -74,7 +74,9 @@ class TestFreeNewsRssSearchProvider(unittest.TestCase):
         def _fake_get(url, **kwargs):
             if "bing.com" in url:
                 return _rss_response(bing_xml)
-            return _rss_response(gnews_xml)
+            if "news.google.com" in url:
+                return _rss_response(gnews_xml)
+            return _rss_response("", status_code=404)  # Yahoo / TR feeds are out of scope here
 
         provider = FreeNewsRssSearchProvider(enabled=True)
         with patch("src.search_service.requests.get", side_effect=_fake_get):
@@ -132,10 +134,14 @@ class TestFreeNewsRssSearchProvider(unittest.TestCase):
         def _fake_get(url, **kwargs):
             if "bing.com" in url:
                 raise RuntimeError("bing timeout")
-            return _rss_response(gnews_xml)
+            if "news.google.com" in url:
+                return _rss_response(gnews_xml)
+            return _rss_response("", status_code=404)  # Yahoo / TR feeds are out of scope here
 
         provider = FreeNewsRssSearchProvider(enabled=True)
-        with patch("src.search_service.requests.get", side_effect=_fake_get):
+        with patch("src.search_service.requests.get", side_effect=_fake_get), patch.object(
+            FreeNewsRssSearchProvider, "_get_tr_finance_feed_items", return_value=[]
+        ):
             resp = provider.search("THYAO.IS haber", max_results=3, days=3)
 
         self.assertTrue(resp.success)

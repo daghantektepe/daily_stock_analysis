@@ -809,6 +809,14 @@ class GenerationBackendStatusService:
 
     @classmethod
     def _infer_legacy_litellm_model(cls, effective_map: Dict[str, str]) -> str:
+        deepseek_keys = cls._split_csv(
+            effective_map.get("DEEPSEEK_API_KEYS")
+            or effective_map.get("DEEPSEEK_API_KEY")
+            or ""
+        )
+        if deepseek_keys:
+            return "deepseek/deepseek-flash"
+
         gemini_keys = cls._split_csv(effective_map.get("GEMINI_API_KEYS") or effective_map.get("GEMINI_API_KEY") or "")
         if gemini_keys:
             model = (effective_map.get("GEMINI_MODEL") or "gemini-3.1-pro-preview").strip()
@@ -822,14 +830,6 @@ class GenerationBackendStatusService:
         if anthropic_keys:
             model = (effective_map.get("ANTHROPIC_MODEL") or "claude-sonnet-4-6").strip()
             return model if "/" in model else f"anthropic/{model}"
-
-        deepseek_keys = cls._split_csv(
-            effective_map.get("DEEPSEEK_API_KEYS")
-            or effective_map.get("DEEPSEEK_API_KEY")
-            or ""
-        )
-        if deepseek_keys:
-            return "deepseek/deepseek-chat"
 
         if cls._openai_keys_from_map(effective_map):
             model = (effective_map.get("OPENAI_MODEL") or "gpt-5.5").strip()

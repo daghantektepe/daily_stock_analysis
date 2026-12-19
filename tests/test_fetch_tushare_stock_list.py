@@ -26,7 +26,10 @@ if "tushare" not in sys.modules:
     tushare_stub.pro_api = lambda *args, **kwargs: MagicMock()
     sys.modules["tushare"] = tushare_stub
 
-fetch_tushare_stock_list = importlib.import_module("fetch_tushare_stock_list")
+# The script calls load_dotenv() at import; keep a developer's real .env out of the test process
+# even when python-dotenv was already imported (so the stub above was skipped).
+with patch("dotenv.load_dotenv", lambda *args, **kwargs: None):
+    fetch_tushare_stock_list = importlib.import_module("fetch_tushare_stock_list")
 
 
 def test_should_fix_a_stock_name_matches_status_prefixes():

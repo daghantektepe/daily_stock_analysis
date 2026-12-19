@@ -30,8 +30,6 @@ from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 import pytest
-from dotenv import load_dotenv
-load_dotenv()
 
 # 添加项目根目录到 Python 路径，解决模块导入问题
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +43,7 @@ if "newspaper" not in sys.modules:
     mock_np.Config = MagicMock()
     sys.modules["newspaper"] = mock_np
 
-from src.config import Config, get_config
+from src.config import Config, get_config, setup_env
 from src.search_service import (
     AnspireSearchProvider,
     SearchService,
@@ -53,6 +51,8 @@ from src.search_service import (
     get_search_service,
     reset_search_service,
 )
+
+setup_env()  # live tests read ANSPIRE_API_KEYS from .env; honors ENV_FILE unlike load_dotenv()
 
 
 class _FakeResponse:

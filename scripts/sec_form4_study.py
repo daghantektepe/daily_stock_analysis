@@ -23,14 +23,14 @@ import logging
 import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 # Load local environment (e.g. SEC_EDGAR_USER_AGENT)
-load_dotenv(REPO_ROOT / ".env")
+from src.config import setup_env  # noqa: E402
+setup_env()  # honors ENV_FILE, falls back to <repo>/.env
 
 from data_provider.sec_form4_fetcher import SecForm4Fetcher, quarter_range
 from src.services.sec_form4_study import format_sec_form4_study_report, run_sec_form4_event_study

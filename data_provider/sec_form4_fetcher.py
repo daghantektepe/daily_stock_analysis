@@ -90,8 +90,8 @@ def resolve_sec_user_agent(explicit: Optional[str] = None) -> str:
     value = (explicit or os.getenv(SEC_USER_AGENT_ENV) or "").strip()
     if not value or "@" not in value:
         try:
-            from dotenv import load_dotenv
-            load_dotenv()
+            from src.config import setup_env  # honors ENV_FILE, unlike a bare load_dotenv()
+            setup_env()
             value = (os.getenv(SEC_USER_AGENT_ENV) or "").strip()
         except Exception:  # noqa: BLE001
             pass

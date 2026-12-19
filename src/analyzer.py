@@ -4829,6 +4829,14 @@ class GeminiAnalyzer:
                 return self._parse_text_response(response_text, code, name)
 
             if report_language == "tr":
+                # Translate known Chinese enum values first; the CJK scrub would otherwise erase them.
+                for _key, _localize in (
+                    ("operation_advice", localize_operation_advice),
+                    ("trend_prediction", localize_trend_prediction),
+                    ("confidence_level", localize_confidence_level),
+                ):
+                    if isinstance(data.get(_key), str):
+                        data[_key] = _localize(data[_key], "tr")
                 data = sanitize_turkish_payload(data)
 
             # 提取 dashboard 数据

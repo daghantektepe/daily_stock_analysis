@@ -431,3 +431,16 @@ def test_display_helpers_preserve_neutral_action_when_guardrail_was_applied() ->
     assert display_action_fields_for_result(result) == {"action": "hold", "action_label": "Hold"}
     assert display_operation_advice_for_result(result) == "Hold"
     assert display_decision_type_for_result(result) == "hold"
+
+
+@pytest.mark.parametrize(
+    ("advice", "language", "expected"),
+    [
+        ("Tut", "tr", {"action": "hold", "action_label": "Tut"}),
+        ("Sat", "tr", {"action": "sell", "action_label": "Sat"}),
+        ("İzle", "tr", {"action": "watch", "action_label": "İzle"}),
+        ("보유", "ko", {"action": "hold", "action_label": "보유"}),
+    ],
+)
+def test_build_action_fields_maps_localized_enum_advice(advice: str, language: str, expected: dict) -> None:
+    assert build_action_fields(operation_advice=advice, report_language=language) == expected

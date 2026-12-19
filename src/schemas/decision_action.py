@@ -385,6 +385,9 @@ def build_action_fields(
         advice_text = str(operation_advice or "").strip()
         if advice_text:
             action = normalize_decision_action(advice_text)
+            if action is None:
+                # Localized advice (e.g. tr "Tut", ko "보유") only matches via its canonical English form.
+                action = normalize_decision_action(localize_operation_advice(advice_text, "en"))
 
     if align_with_score and score_action_conflicts_without_guardrail(
         score=sentiment_score,

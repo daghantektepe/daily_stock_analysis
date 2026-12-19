@@ -26,6 +26,9 @@ T = TypeVar("T")
 
 # Apps built in tests must not start the automation supervisor (it launches real job processes).
 os.environ.setdefault("DSA_AUTOMATION_SUPERVISOR", "0")
+# litellm calls load_dotenv() on import in its default DEV mode, which leaks a developer's
+# local .env (e.g. REPORT_LANGUAGE=tr) into tests and bypasses ENV_FILE isolation.
+os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
 
 _original_call_soon_threadsafe = asyncio.BaseEventLoop.call_soon_threadsafe
 

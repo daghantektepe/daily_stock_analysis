@@ -699,7 +699,8 @@ class TestValidateStructuredNotification:
         )
 
     def test_no_search_engine_is_info(self):
-        cfg = _make_config(searxng_public_instances_enabled=False)
+        # Zero-key free RSS is on by default and counts as search capability.
+        cfg = _make_config(searxng_public_instances_enabled=False, free_rss_enabled=False)
         issues = cfg.validate_structured()
         info = [i for i in issues if i.severity == "info"]
         assert any("搜索引擎" in i.message for i in info)
