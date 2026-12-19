@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 from api.app import create_app
+from src.quant import tearsheet
 from src.quant.tearsheet import (
     build_quant_tearsheet,
     build_underwater_series,
@@ -37,7 +38,13 @@ def test_monthly_matrix_and_underwater_math() -> None:
     assert min(pt["drawdown_pct"] for pt in uw) < 0.0
 
 
-def test_tearsheet_paper_mode_and_endpoint(tmp_path: Path) -> None:
+def test_tearsheet_paper_mode_and_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Backtest mode reads data/quant_cache CSVs that only exist after a research run; CI has none.
+    dates = pd.date_range("2016-01-01", periods=2400, freq="B")  # one matrix row per year
+    demo_eq = pd.Series(100.0 * np.cumprod(np.where(np.arange(2400) % 20 == 0, 0.97, 1.002)), index=dates)
+    monkeypatch.setattr(tearsheet, "_TEARSHEET_CACHE", {})
+    monkeypatch.setattr(tearsheet, "_build_backtest_equity", lambda key: (key, demo_eq, demo_eq * 0.95, {}))
+
     book = {
         "name": "quant_meta_a",
         "label": "Meta-A Demo",

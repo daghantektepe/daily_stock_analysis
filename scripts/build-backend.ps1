@@ -218,7 +218,9 @@ $packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' '_internal\ak
 if (-not (Test-Path $packagedAkshareCalendar)) {
   $packagedAkshareCalendar = Join-Path 'dist\backend\stock_analysis' 'akshare\file_fold\calendar.json'
 }
-if (-not (Test-Path $packagedAkshareCalendar)) {
+# Newer AkShare releases (1.20.x) no longer ship file_fold/; only require it when the installed AkShare has it.
+$sourceHasCalendar = Test-PythonCode -Python $pythonBin -Code "import akshare, os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(akshare.__file__), 'file_fold', 'calendar.json')) else 1)"
+if ($sourceHasCalendar -and -not (Test-Path $packagedAkshareCalendar)) {
   throw 'Packaged AkShare calendar data not found under dist\backend\stock_analysis.'
 }
 

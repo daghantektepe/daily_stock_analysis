@@ -162,7 +162,8 @@ packaged_akshare_calendar="${packaged_root}/_internal/akshare/file_fold/calendar
 if [[ ! -f "${packaged_akshare_calendar}" ]]; then
   packaged_akshare_calendar="${packaged_root}/akshare/file_fold/calendar.json"
 fi
-if [[ ! -f "${packaged_akshare_calendar}" ]]; then
+# Newer AkShare releases (1.20.x) no longer ship file_fold/; only require it when the installed AkShare has it.
+if [[ ! -f "${packaged_akshare_calendar}" ]] && "${PYTHON_BIN}" -c "import akshare, os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(akshare.__file__), 'file_fold', 'calendar.json')) else 1)"; then
   echo "ERROR: packaged AkShare calendar data not found under ${packaged_root}."
   exit 1
 fi
