@@ -838,9 +838,10 @@ def _resolve_bist_screener_codes(config: Config, args: argparse.Namespace) -> Op
     try:
         from src.services.bist_screener import format_bist_screener_report, screen_bist_stocks
 
-        top_n = int(getattr(config, "bist_screener_top_n", 8) or 8)
-        max_sym_raw = int(getattr(config, "bist_screener_max_symbols", 0) or 0)
-        max_symbols = max_sym_raw if max_sym_raw > 0 else None
+        top_n_raw = getattr(config, "bist_screener_top_n", 8)
+        top_n = int(top_n_raw) if isinstance(top_n_raw, int) and not isinstance(top_n_raw, bool) and top_n_raw > 0 else 8
+        max_sym_raw = getattr(config, "bist_screener_max_symbols", 0)
+        max_symbols = max_sym_raw if isinstance(max_sym_raw, int) and not isinstance(max_sym_raw, bool) and max_sym_raw > 0 else None
         result = screen_bist_stocks(top_n=top_n, max_symbols=max_symbols)
         _LAST_SCREENER_SUMMARIES["BIST"] = {
             "universe_count": result.get("universe_count", 0),
@@ -901,7 +902,9 @@ def _resolve_us_screener_codes(config: Config, args: argparse.Namespace) -> Opti
 
 def _resolve_eu_screener_codes(config: Config, args: argparse.Namespace) -> Optional[List[str]]:
     """Return screened European stock codes when enabled, or ``None`` to keep STOCK_LIST."""
-    if not (getattr(config, "eu_screener_enabled", False) or getattr(args, "screen_eu", False)):
+    cfg_enabled = getattr(config, "eu_screener_enabled", False)
+    arg_enabled = getattr(args, "screen_eu", False)
+    if not ((isinstance(cfg_enabled, bool) and cfg_enabled) or (isinstance(arg_enabled, bool) and arg_enabled)):
         return None
     try:
         from src.services.eu_screener import format_eu_screener_report, screen_eu_stocks
