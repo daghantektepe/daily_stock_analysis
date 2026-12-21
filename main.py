@@ -879,10 +879,10 @@ def _resolve_us_screener_codes(config: Config, args: argparse.Namespace) -> Opti
             "candidates": [
                 {
                     "stock_code": c.symbol,
-                    "score": c.score,
-                    "close": c.last_close,
-                    "reasons": list(c.reasons[:4]),
-                    "is_recent_ipo": any("Yeni Halka Arz" in r for r in c.reasons),
+                    "score": getattr(c, "score", None),
+                    "close": getattr(c, "last_close", None),
+                    "reasons": list(getattr(c, "reasons", ())[:4]),
+                    "is_recent_ipo": any("Yeni Halka Arz" in r for r in getattr(c, "reasons", ())),
                 }
                 for c in candidates
             ],
