@@ -256,10 +256,12 @@ class TelegramReportService:
         db_path: str = "./data/stock_analysis.db",
         *,
         tavily_budget_file: str = "./data/tavily_budget.json",
+        equity_radar_file: str = "./data/equity_radar_latest.json",
         api_base_url: str = "http://127.0.0.1:8000",
     ):
         self.db_path = Path(db_path)
         self.tavily_budget_file = Path(tavily_budget_file)
+        self.equity_radar_file = Path(equity_radar_file)
         self.api_base_url = api_base_url.rstrip("/")
 
     @contextmanager
@@ -469,7 +471,8 @@ class TelegramReportService:
                 "• /kripto tara — Canlı 100+ coin taraması başlat",
                 "• /kripto al|ayarla|sat|sil BTC 0.05 62000 — Kripto portföy kaydı",
                 "",
-                "🏆 Faktör Sıralaması, Detay & Sunucu:",
+                "🏆 Faktör Sıralaması, Radar, Detay & Sunucu:",
+                "• /radar [bist|abd|eu|ipo] — 1. Aşama BIST + ABD + Avrupa fırsat taraması",
                 "• /qvm [bist|abd|eu|hepsi] — Kalite + Değer + Momentum sıralaması",
                 "• /hisse THYAO [tarih] — Detaylı rapor + son 5 gün puanı",
                 "• /tarihler — Rapor bulunan son 15 gün",
@@ -949,6 +952,8 @@ class TelegramReportService:
                     for i in range(0, len(top_dates), 2)
                 ]
             return msg, kb
+        if cmd in ("radar", "tarama", "firsatlar", "fırsatlar"):
+            return self.format_equity_radar(args)
         if cmd in ("durum", "status", "ozet", "özet"):
             return self.format_system_status(), self.main_menu_keyboard()
 
@@ -971,6 +976,79 @@ class TelegramReportService:
             f"❓ Bilinmeyen komut: /{cmd}\nKomut listesi için /yardim yazın veya aşağıdaki butonları kullanın.",
             self.main_menu_keyboard(),
         )
+
+    def format_equity_radar(
+        self,
+        args: Sequence[str] = (),
+    ) -> Tuple[str, Optional[List[List[Dict[str, str]]]]]:
+        """Format latest Stage-1 BIST/ABD/EU equity radar summary for Telegram."""
+        if not self.equity_radar_file.exists():
+            return (
+                "📡 1. Aşama Hisse Radarı henüz çalışmadı.\n"
+                "Gece 23:15 analizinde BIST + ABD + Avrupa evreni taranıp öne çıkanlar buraya kaydedilir."
+            ), self.main_menu_keyboard()
+
+        try:
+            data = json.loads(self.equity_radar_file.read_text(encoding="utf-8"))
+        except Exception as exc:
+            return f"⚠️ Radar verisi okunamadı: {exc}", self.main_menu_keyboard()
+
+        markets = data.get("markets") or {}
+        if not markets:
+            return "📡 Radar dosyası boş; bir sonraki taramayı bekleyin.", self.main_menu_keyboard()
+
+        raw_filter = (args[0].strip().lower() if args else "")
+        ipo_only = raw_filter in ("ipo", "yeni", "halkaarz")
+        mkt_filter = MARKET_ALIASES.get(raw_filter, "ALL") if raw_filter and not ipo_only else "ALL"
+
+        updated_at = str(data.get("updated_at") or "-")
+        promoted = list(data.get("promoted_new_codes") or [])
+        base_cnt = int(data.get("base_count") or 0)
+        merged_total = int(data.get("merged_total") or 0)
+
+        lines = [
+            f"📡 Çok-Pazarlı 1. Aşama Hisse Radarı ({updated_at})",
+            f"Çekirdek: {base_cnt} · Toplam Analiz Havuzu: {merged_total} (+{len(promoted)} yeni aday)",
+        ]
+        if promoted:
+            lines.append("🚀 AI Analize Terfi Edenler: " + ", ".join(promoted[:16]))
+        lines.append("")
+
+        top_buttons: List[Dict[str, str]] = []
+        seen_btns: set[str] = set()
+        order = ("BIST", "ABD", "EU")
+        for key in order:
+            if mkt_filter != "ALL" and key != mkt_filter:
+                continue
+            block = markets.get(key)
+            if not block:
+                continue
+            label = MARKET_LABELS.get(key, key)
+            u_cnt = int(block.get("universe_count") or 0)
+            e_cnt = int(block.get("evaluated_count") or 0)
+            cands = list(block.get("candidates") or [])
+            if ipo_only:
+                cands = [c for c in cands if c.get("is_recent_ipo")]
+            lines.append(f"{label} (evren: {u_cnt}, veri: {e_cnt}, seçilen: {len(cands)})")
+            if not cands:
+                lines.append("• Kriterlere uyan aday yok.")
+            else:
+                for c in cands[:6]:
+                    code = str(c.get("stock_code") or "").upper()
+                    score = c.get("score")
+                    sc_txt = f"{float(score):.0f}p" if score is not None else "-p"
+                    close_val = c.get("close")
+                    px_txt = f" | {close_val}" if close_val is not None else ""
+                    reasons = ", ".join(list(c.get("reasons") or [])[:3])
+                    reason_txt = f" — {reasons}" if reasons else ""
+                    lines.append(f"• {code} ({sc_txt}{px_txt}){reason_txt}")
+                    if code and code not in seen_btns and len(top_buttons) < 6:
+                        seen_btns.add(code)
+                        top_buttons.append({"text": f"🔎 {code}", "callback_data": f"/hisse {code}"})
+            lines.append("")
+
+        kb = [top_buttons[i : i + 3] for i in range(0, len(top_buttons), 3)] if top_buttons else self.main_menu_keyboard()
+        return "\n".join(lines).strip(), kb
 
     def _handle_qvm_command(self, args: Sequence[str]) -> str:
         from src.services.qvm_ranker import QvmRanker
@@ -1161,6 +1239,7 @@ class TelegramReportService:
             ],
             [
                 {"text": "🏆 QVM", "callback_data": "/qvm"},
-                {"text": "🖥️ Sunucu & Durum", "callback_data": "/durum"},
+                {"text": "📡 Hisse Radarı", "callback_data": "/radar"},
+                {"text": "🖥️ Durum", "callback_data": "/durum"},
             ],
         ]

@@ -171,3 +171,35 @@ def test_screen_us_alpha_candidates_applies_pead_bonus(monkeypatch) -> None:
     assert any("PEAD=80 (EPS +25.0%)" in r for r in by_sym["WIN"].reasons)
     assert "NEWCO" in by_sym and by_sym["NEWCO"].pead_score == 19.0
 
+
+def test_short_history_recent_ai_ipos_are_scored_without_dropping() -> None:
+    from src.services.us_quant_screener import DEFAULT_US_QUANT_UNIVERSE
+
+    for ticker in ("ANT", "CBRS", "CRWV", "PLTR", "TSM", "ASML", "MU"):
+        assert ticker in DEFAULT_US_QUANT_UNIVERSE
+
+    idx_full = pd.date_range("2026-06-01", periods=160, freq="B")
+    spy_df = pd.DataFrame({
+        "Close": np.linspace(500.0, 520.0, 160),
+        "High": np.linspace(502.0, 522.0, 160),
+        "Volume": np.full(160, 50_000_000.0),
+    }, index=idx_full)
+
+    # 22-bar recent IPO (like ANT) breaking higher vs SPY with strong volume
+    idx_ipo = idx_full[-22:]
+    closes = np.linspace(83.0, 148.5, 22)
+    vols = np.full(22, 8_000_000.0)
+    vols[-1] = 16_000_000.0
+    ant_df = pd.DataFrame({
+        "Close": closes,
+        "High": closes * 1.01,
+        "Volume": vols,
+    }, index=idx_ipo)
+
+    cand = score_us_quant_candidate("ANT", ant_df, spy_df)
+    assert cand is not None
+    assert cand.symbol == "ANT"
+    assert cand.score >= 30.0
+    assert any("Yeni Halka Arz (22g)" in r for r in cand.reasons)
+
+

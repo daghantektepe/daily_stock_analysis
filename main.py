@@ -319,6 +319,12 @@ def parse_arguments() -> argparse.Namespace:
     )
 
     parser.add_argument(
+        '--screen-eu',
+        action='store_true',
+        help='Avrupa likit hisse taramasını (Euro Stoxx / DAX / CAC / UK / Nordic) çalıştırıp en iyi adayları seçer'
+    )
+
+    parser.add_argument(
         '--portfolio',
         type=str.lower,
         choices=('futu',),
@@ -822,6 +828,9 @@ def _refresh_strategy_snapshots_fail_open() -> None:
         logger.warning("Strateji verisi yenilenemedi (yoksayıldı): %s", exc)
 
 
+_LAST_SCREENER_SUMMARIES: Dict[str, Dict[str, Any]] = {}
+
+
 def _resolve_bist_screener_codes(config: Config, args: argparse.Namespace) -> Optional[List[str]]:
     """Return screened BIST stock codes when enabled, or ``None`` to keep STOCK_LIST."""
     if not (getattr(config, "bist_screener_enabled", False) or getattr(args, "screen_bist", False)):
@@ -830,7 +839,16 @@ def _resolve_bist_screener_codes(config: Config, args: argparse.Namespace) -> Op
         from src.services.bist_screener import format_bist_screener_report, screen_bist_stocks
 
         top_n = int(getattr(config, "bist_screener_top_n", 8) or 8)
-        result = screen_bist_stocks(top_n=top_n)
+        max_sym_raw = int(getattr(config, "bist_screener_max_symbols", 0) or 0)
+        max_symbols = max_sym_raw if max_sym_raw > 0 else None
+        result = screen_bist_stocks(top_n=top_n, max_symbols=max_symbols)
+        _LAST_SCREENER_SUMMARIES["BIST"] = {
+            "universe_count": result.get("universe_count", 0),
+            "evaluated_count": result.get("evaluated_count", 0),
+            "qualified_count": result.get("qualified_count", 0),
+            "selected_codes": list(result.get("selected_codes") or []),
+            "candidates": list(result.get("candidates") or []),
+        }
         selected = result.get("selected_codes") or []
         if selected:
             logger.info("\n%s", format_bist_screener_report(result))
@@ -846,10 +864,29 @@ def _resolve_us_screener_codes(config: Config, args: argparse.Namespace) -> Opti
     if not (getattr(config, "us_screener_enabled", False) or getattr(args, "screen_us", False)):
         return None
     try:
-        from src.services.us_quant_screener import screen_us_alpha_candidates
+        from src.services.us_quant_screener import (
+            DEFAULT_US_QUANT_UNIVERSE,
+            screen_us_alpha_candidates,
+        )
 
         top_n = int(getattr(config, "us_screener_top_n", 8) or 8)
         candidates = screen_us_alpha_candidates(top_n=top_n)
+        _LAST_SCREENER_SUMMARIES["ABD"] = {
+            "universe_count": len(DEFAULT_US_QUANT_UNIVERSE),
+            "evaluated_count": len(DEFAULT_US_QUANT_UNIVERSE),
+            "qualified_count": len(candidates),
+            "selected_codes": [c.symbol for c in candidates],
+            "candidates": [
+                {
+                    "stock_code": c.symbol,
+                    "score": c.score,
+                    "close": c.last_close,
+                    "reasons": list(c.reasons[:4]),
+                    "is_recent_ipo": any("Yeni Halka Arz" in r for r in c.reasons),
+                }
+                for c in candidates
+            ],
+        }
         if candidates:
             lines = ["[us-screener] Seçilen ABD Yüksek Alfa Adayları:"]
             for c in candidates:
@@ -862,19 +899,80 @@ def _resolve_us_screener_codes(config: Config, args: argparse.Namespace) -> Opti
     return None
 
 
+def _resolve_eu_screener_codes(config: Config, args: argparse.Namespace) -> Optional[List[str]]:
+    """Return screened European stock codes when enabled, or ``None`` to keep STOCK_LIST."""
+    if not (getattr(config, "eu_screener_enabled", False) or getattr(args, "screen_eu", False)):
+        return None
+    try:
+        from src.services.eu_screener import format_eu_screener_report, screen_eu_stocks
+
+        top_n = int(getattr(config, "eu_screener_top_n", 5) or 5)
+        result = screen_eu_stocks(top_n=top_n)
+        _LAST_SCREENER_SUMMARIES["EU"] = {
+            "universe_count": result.get("universe_count", 0),
+            "evaluated_count": result.get("evaluated_count", 0),
+            "qualified_count": result.get("qualified_count", 0),
+            "selected_codes": list(result.get("selected_codes") or []),
+            "candidates": list(result.get("candidates") or []),
+        }
+        selected = result.get("selected_codes") or []
+        if selected:
+            logger.info("\n%s", format_eu_screener_report(result))
+            return list(selected)
+        logger.warning("[eu-screener] Eşiği geçen Avrupa hissesi bulunamadı; STOCK_LIST kullanılacak.")
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.warning("[eu-screener] Tarama hatası, STOCK_LIST kullanılacak: %s", exc)
+    return None
+
+
+def save_equity_radar_snapshot(
+    markets_data: Dict[str, Dict[str, Any]],
+    *,
+    promoted_new_codes: Sequence[str],
+    base_count: int,
+    merged_total: int,
+    output_path: str = "./data/equity_radar_latest.json",
+) -> None:
+    """Atomically persist Stage-1 BIST/US/EU screener summary for Telegram /radar."""
+    import tempfile
+
+    target = Path(output_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "base_count": int(base_count),
+        "merged_total": int(merged_total),
+        "promoted_new_codes": list(promoted_new_codes),
+        "markets": markets_data,
+    }
+    fd, tmp_name = tempfile.mkstemp(prefix=".equity_radar_", suffix=".json", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _merge_screener_stock_codes(
     config: Config,
     args: argparse.Namespace,
 ) -> Optional[List[str]]:
-    """Resolve enabled BIST/US screener candidates and merge with STOCK_LIST by default.
+    """Resolve enabled BIST/US/EU screener candidates and merge with STOCK_LIST by default.
 
     Preserves ``STOCK_LIST`` when ``screener_merge_with_stock_list`` is True so
-    enabling ``US_SCREENER_ENABLED=true`` or ``BIST_SCREENER_ENABLED=true`` augments
-    the user's watchlist instead of silently replacing it.
+    enabling multi-market screeners augments the user's watchlist instead of
+    silently replacing it.
     """
+    _LAST_SCREENER_SUMMARIES.clear()
     bist_codes = _resolve_bist_screener_codes(config, args) or []
     us_codes = _resolve_us_screener_codes(config, args) or []
-    screener_codes = list(dict.fromkeys([*us_codes, *bist_codes]))
+    eu_codes = _resolve_eu_screener_codes(config, args) or []
+    screener_codes = list(dict.fromkeys([*us_codes, *bist_codes, *eu_codes]))
     if not screener_codes:
         return None
 
@@ -896,17 +994,40 @@ def _merge_screener_stock_codes(
             seen_upper.add(key)
             merged.append(code)
 
+    base_keys = {str(c or "").strip().upper() for c in base_codes if str(c or "").strip()}
+    promoted_new = [c for c in merged if c.upper() not in base_keys]
     if base_codes:
-        base_keys = {str(c or "").strip().upper() for c in base_codes if str(c or "").strip()}
-        added_count = sum(
-            1 for c in merged if c.upper() not in base_keys
-        )
         logger.info(
             "[screener] STOCK_LIST korundu (%d sembol) ve tarama adaylari ile birlestirildi (+%d yeni, toplam %d).",
             len(base_codes),
-            added_count,
+            len(promoted_new),
             len(merged),
         )
+
+    markets_snapshot: Dict[str, Dict[str, Any]] = {}
+    for mkt_key, codes_list in (("ABD", us_codes), ("BIST", bist_codes), ("EU", eu_codes)):
+        if mkt_key in _LAST_SCREENER_SUMMARIES:
+            markets_snapshot[mkt_key] = _LAST_SCREENER_SUMMARIES[mkt_key]
+        elif codes_list:
+            markets_snapshot[mkt_key] = {
+                "universe_count": len(codes_list),
+                "evaluated_count": len(codes_list),
+                "qualified_count": len(codes_list),
+                "selected_codes": list(codes_list),
+                "candidates": [{"stock_code": c, "reasons": []} for c in codes_list],
+            }
+
+    try:
+        if markets_snapshot:
+            save_equity_radar_snapshot(
+                markets_snapshot,
+                promoted_new_codes=promoted_new,
+                base_count=len(base_codes),
+                merged_total=len(merged),
+            )
+    except Exception as exc:  # noqa: BLE001 - fail-open
+        logger.debug("Equity radar snapshot kaydedilemedi: %s", exc)
+
     return merged
 
 

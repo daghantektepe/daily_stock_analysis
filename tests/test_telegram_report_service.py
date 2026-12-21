@@ -209,6 +209,52 @@ class TestTelegramReportService(unittest.TestCase):
         self.assertGreaterEqual(len(iq_results), 1)
         self.assertIn("THYAO.IS", iq_results[0]["title"])
 
+    def test_equity_radar_command_formats_markets_and_filter(self) -> None:
+        import json
+
+        radar_path = Path(self._tmp.name) / "equity_radar.json"
+        radar_path.write_text(
+            json.dumps({
+                "updated_at": "2026-12-22 01:30:00",
+                "base_count": 49,
+                "merged_total": 52,
+                "promoted_new_codes": ["RHM.DE", "CON.IS", "NBIS"],
+                "markets": {
+                    "BIST": {
+                        "universe_count": 200,
+                        "evaluated_count": 195,
+                        "qualified_count": 6,
+                        "candidates": [{"stock_code": "CON.IS", "score": 72, "close": 45.2, "reasons": ["hacim 2.3x"]}],
+                    },
+                    "ABD": {
+                        "universe_count": 103,
+                        "evaluated_count": 100,
+                        "qualified_count": 6,
+                        "candidates": [{"stock_code": "NBIS", "score": 68, "close": 39.5, "is_recent_ipo": True, "reasons": ["🆕 Yeni Halka Arz (85g)"]}],
+                    },
+                    "EU": {
+                        "universe_count": 60,
+                        "evaluated_count": 60,
+                        "qualified_count": 4,
+                        "candidates": [{"stock_code": "RHM.DE", "score": 75, "close": 612.0, "reasons": ["MA5>MA20 trend"]}],
+                    },
+                },
+            }),
+            encoding="utf-8",
+        )
+        svc = TelegramReportService(db_path=str(self.db_path), equity_radar_file=str(radar_path))
+        txt, kb = svc.handle_command("/radar")
+        self.assertIn("Çok-Pazarlı 1. Aşama Hisse Radarı", txt)
+        self.assertIn("CON.IS", txt)
+        self.assertIn("NBIS", txt)
+        self.assertIn("RHM.DE", txt)
+        self.assertIsNotNone(kb)
+        self.assertTrue(any(btn["callback_data"] == "/hisse RHM.DE" for row in kb for btn in row))
+
+        eu_txt, _ = svc.handle_command("/radar eu")
+        self.assertIn("RHM.DE", eu_txt)
+        self.assertNotIn("CON.IS (72p", eu_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

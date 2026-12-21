@@ -179,7 +179,7 @@ def yfinance_batch_bars(
     symbols: Sequence[str],
     *,
     period: str = "3mo",
-    chunk_size: int = 100,
+    chunk_size: int = 60,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Download daily OHLCV bars in batches from Yahoo Finance (fail-open per batch, skips known delisted)."""
     skip_set = _load_delisted_skip_set()

@@ -43,6 +43,10 @@ DEFAULT_US_QUANT_UNIVERSE: List[str] = [
     "CEG", "NRG", "SMCI", "APP", "PLTR", "HOOD", "SOFI", "AFRM",
     "DKNG", "RKLB", "ASTS", "NTRA", "EXAS", "INSM", "HALO", "PCVX",
     "CROX", "WSM", "TSCO", "ORLY", "AZO", "ULTA", "LULU", "NKE",
+    # Recent AI IPOs & AI/defense/industrials leaders (2025-2026 universe expansion)
+    "ANT", "CBRS", "CRWV", "TSM", "ASML", "MU", "ARM", "MRVL",
+    "NBIS", "IONQ", "TEM", "KLAC", "LRCX", "SNPS", "CDNS", "NOW",
+    "UBER", "TSLA", "GS", "CAT", "GE", "RTX", "LMT",
 ]
 
 
@@ -392,6 +396,90 @@ def load_sec_cik_map(
         return {}
 
 
+def _score_recent_ipo_candidate(
+    symbol: str,
+    close_s: pd.Series,
+    high_s: Optional[pd.Series],
+    vol_s: Optional[pd.Series],
+    mkt_close: pd.Series,
+    *,
+    last_close: float,
+    avg_dollar_vol: Optional[float],
+    cash_op_profitability: Optional[float],
+    accruals_ratio: Optional[float],
+    target_vol_ann: float,
+) -> Optional[UsQuantCandidate]:
+    """Score recent IPOs (15 <= bars < 150) on relative strength, trend, and post-IPO high."""
+    aligned = pd.concat(
+        [close_s.rename("s"), mkt_close.rename("m")],
+        axis=1,
+        join="inner",
+    ).dropna()
+    if len(aligned) < 10:
+        return None
+
+    stock_ret = float(aligned["s"].iloc[-1] / aligned["s"].iloc[0] - 1.0) * 100.0
+    mkt_ret = float(aligned["m"].iloc[-1] / aligned["m"].iloc[0] - 1.0) * 100.0
+    excess_pct = stock_ret - mkt_ret
+
+    post_ipo_high = float(high_s.max()) if high_s is not None and not high_s.empty else float(close_s.max())
+    prox = (last_close / post_ipo_high) if post_ipo_high > 0 else 0.0
+
+    score = 0.0
+    reasons: List[str] = [f"🆕 Yeni Halka Arz ({len(close_s)}g)"]
+
+    score += max(-15.0, min(30.0, excess_pct * 1.2))
+    if excess_pct >= 5.0:
+        reasons.append(f"RelStr {excess_pct:+.1f}% vs SPY")
+
+    if prox >= 0.90:
+        score += min(20.0, (prox - 0.80) * 100.0)
+        reasons.append(f"IPO-High={prox * 100:.1f}%")
+    elif prox < 0.65:
+        score -= 8.0
+
+    ma5 = float(close_s.tail(5).mean())
+    slow_win = 20 if len(close_s) >= 20 else 10
+    ma_slow = float(close_s.tail(slow_win).mean())
+    if last_close > ma5 > ma_slow:
+        score += 15.0
+        reasons.append(f"MA5>MA{slow_win}")
+        if ma5 > 0 and 0.0 <= (last_close - ma5) / ma5 <= 0.06:
+            score += 5.0
+
+    if vol_s is not None and len(vol_s) >= 6:
+        last_vol = float(vol_s.iloc[-1])
+        prior_vol = float(vol_s.iloc[-min(len(vol_s), 21):-1].mean())
+        day_up = len(close_s) >= 2 and float(close_s.iloc[-1]) >= float(close_s.iloc[-2])
+        if prior_vol > 0 and day_up and (last_vol / prior_vol) >= 1.3:
+            vol_ratio = last_vol / prior_vol
+            score += min(15.0, (vol_ratio - 1.0) * 15.0)
+            reasons.append(f"Hacim {vol_ratio:.1f}x")
+
+    if cash_op_profitability is not None:
+        score += max(-10.0, min(15.0, cash_op_profitability * 60.0))
+    if accruals_ratio is not None and accruals_ratio < -0.02:
+        score += min(5.0, abs(accruals_ratio) * 50.0)
+
+    realized_vol, vol_weight = compute_vol_scale_weight(close_s, target_vol_ann=target_vol_ann)
+    if realized_vol is not None and realized_vol > 0.65:
+        score *= max(0.70, 0.65 / realized_vol)
+
+    return UsQuantCandidate(
+        symbol=symbol.upper(),
+        score=round(score, 2),
+        raw_12_1m_return_pct=round(stock_ret, 2),
+        near_52w_high=round(prox, 4),
+        cash_op_profitability=round(cash_op_profitability, 4) if cash_op_profitability is not None else None,
+        accruals_ratio=round(accruals_ratio, 4) if accruals_ratio is not None else None,
+        realized_vol_ann=round(realized_vol, 4) if realized_vol is not None else None,
+        vol_scale_weight=round(vol_weight, 3) if vol_weight is not None else None,
+        avg_dollar_volume=round(avg_dollar_vol, 0) if avg_dollar_vol is not None else None,
+        last_close=round(last_close, 2),
+        reasons=reasons,
+    )
+
+
 def score_us_quant_candidate(
     symbol: str,
     stock_df: pd.DataFrame,
@@ -407,7 +495,7 @@ def score_us_quant_candidate(
     high_s = _extract_high_series(stock_df)
     vol_s = _extract_volume_series(stock_df)
     mkt_close = _extract_close_series(market_df)
-    if close_s is None or mkt_close is None or len(close_s) < 150:
+    if close_s is None or mkt_close is None or len(close_s) < 15:
         return None
 
     last_close = float(close_s.iloc[-1])
@@ -415,12 +503,27 @@ def score_us_quant_candidate(
         return None
 
     avg_dollar_vol: Optional[float] = None
-    if vol_s is not None and len(vol_s) >= 20:
-        aligned_cv = pd.concat([close_s.tail(20), vol_s.tail(20)], axis=1).dropna()
+    vol_window = min(20, len(close_s), len(vol_s) if vol_s is not None else 0)
+    if vol_s is not None and vol_window >= 10:
+        aligned_cv = pd.concat([close_s.tail(vol_window), vol_s.tail(vol_window)], axis=1).dropna()
         if not aligned_cv.empty:
             avg_dollar_vol = float((aligned_cv.iloc[:, 0] * aligned_cv.iloc[:, 1]).mean())
             if avg_dollar_vol < min_dollar_volume:
                 return None
+
+    if len(close_s) < 150:
+        return _score_recent_ipo_candidate(
+            symbol,
+            close_s,
+            high_s,
+            vol_s,
+            mkt_close,
+            last_close=last_close,
+            avg_dollar_vol=avg_dollar_vol,
+            cash_op_profitability=cash_op_profitability,
+            accruals_ratio=accruals_ratio,
+            target_vol_ann=target_vol_ann,
+        )
 
     resid_z, raw_12_1m = compute_residual_momentum(close_s, mkt_close)
     near_52w = compute_52w_high_proximity(close_s, high_s)
@@ -506,40 +609,47 @@ def _batch_download_us_histories(
     symbols: Sequence[str],
     *,
     period: str = "18mo",
+    chunk_size: int = 40,
 ) -> Dict[str, pd.DataFrame]:
-    """Download OHLCV daily history for all requested US symbols in one parallel yfinance batch."""
+    """Download OHLCV daily history for all requested US symbols in bounded yfinance chunks."""
     unique = list(dict.fromkeys(str(s).strip().upper() for s in symbols if str(s or "").strip()))
     if not unique:
         return {}
     try:
         import yfinance as yf
-
-        raw = yf.download(
-            tickers=unique,
-            period=period,
-            interval="1d",
-            group_by="ticker",
-            auto_adjust=True,
-            progress=False,
-            threads=True,
-        )
-    except Exception as exc:
-        logger.debug("US quant batch download failed: %s", exc)
-        return {}
-    if raw is None or getattr(raw, "empty", True):
+    except ImportError:
         return {}
 
     out: Dict[str, pd.DataFrame] = {}
-    is_multi = isinstance(raw.columns, pd.MultiIndex)
-    for sym in unique:
+    step = max(1, int(chunk_size))
+    for offset in range(0, len(unique), step):
+        chunk = unique[offset : offset + step]
         try:
-            sub = raw[sym] if is_multi else raw
-            if sub is not None and not sub.empty:
-                cleaned = sub.dropna(how="all")
-                if len(cleaned) >= 40:
-                    out[sym] = cleaned
-        except (KeyError, TypeError):
+            raw = yf.download(
+                tickers=chunk,
+                period=period,
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=True,
+                progress=False,
+                threads=True,
+            )
+        except Exception as exc:
+            logger.debug("US quant batch download failed offset=%d: %s", offset, exc)
             continue
+        if raw is None or getattr(raw, "empty", True):
+            continue
+
+        is_multi = isinstance(raw.columns, pd.MultiIndex)
+        for sym in chunk:
+            try:
+                sub = raw[sym] if is_multi else raw
+                if sub is not None and not sub.empty:
+                    cleaned = sub.dropna(how="all")
+                    if len(cleaned) >= 15:
+                        out[sym] = cleaned
+            except (KeyError, TypeError):
+                continue
     return out
 
 

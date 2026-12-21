@@ -1259,9 +1259,13 @@ class Config:
     # BIST screener (scripts/bist_screener.py): scan ~800 BIST stocks to pick top N candidates
     bist_screener_enabled: bool = False
     bist_screener_top_n: int = 8
+    bist_screener_max_symbols: int = 0
     # US high-alpha screener (Quant + PEAD 2.0 + Live SEC Form 4)
     us_screener_enabled: bool = False
     us_screener_top_n: int = 8
+    # Europe Stage-1 screener (Euro Stoxx / DAX / CAC / Nordic / UK leaders)
+    eu_screener_enabled: bool = False
+    eu_screener_top_n: int = 5
     # Merge screener candidates onto STOCK_LIST instead of replacing STOCK_LIST
     screener_merge_with_stock_list: bool = True
     
@@ -2433,6 +2437,13 @@ class Config:
                 minimum=1,
                 maximum=25,
             ),
+            bist_screener_max_symbols=parse_env_int(
+                os.getenv('BIST_SCREENER_MAX_SYMBOLS'),
+                0,
+                field_name='BIST_SCREENER_MAX_SYMBOLS',
+                minimum=0,
+                maximum=1000,
+            ),
             us_screener_enabled=parse_env_bool(os.getenv('US_SCREENER_ENABLED'), default=False),
             us_screener_top_n=parse_env_int(
                 os.getenv('US_SCREENER_TOP_N'),
@@ -2440,6 +2451,14 @@ class Config:
                 field_name='US_SCREENER_TOP_N',
                 minimum=1,
                 maximum=25,
+            ),
+            eu_screener_enabled=parse_env_bool(os.getenv('EU_SCREENER_ENABLED'), default=False),
+            eu_screener_top_n=parse_env_int(
+                os.getenv('EU_SCREENER_TOP_N'),
+                5,
+                field_name='EU_SCREENER_TOP_N',
+                minimum=1,
+                maximum=20,
             ),
             screener_merge_with_stock_list=parse_env_bool(
                 os.getenv('SCREENER_MERGE_WITH_STOCK_LIST'),
