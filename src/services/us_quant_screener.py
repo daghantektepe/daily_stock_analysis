@@ -775,19 +775,25 @@ def screen_us_alpha_candidates(
 ) -> List[UsQuantCandidate]:
     """Composite US high-alpha screener combining Quant + PEAD 2.0 + Live SEC Form 4.
 
-    Fail-open design: if PEAD or Form 4 encounters network/API issues, Quant results
-    still return cleanly, and vice versa.
+    PEAD and Form 4 only add a bonus: a name found by them alone must also pass the
+    quant price/liquidity check, so stocks without price data are never returned.
+    Fail-open: if PEAD or Form 4 has network/API issues, Quant results still return.
     """
     merged: Dict[str, UsQuantCandidate] = {}
+    # (symbol, bonus field, bonus, reason)
+    bonuses: List[Tuple[str, str, float, str]] = []
+    price_check = dict(
+        min_score=10.0,
+        history_fetcher=history_fetcher,
+        quality_fetcher=quality_fetcher,
+        use_sec_xbrl=use_sec_xbrl,
+    )
 
     # 1. Core Quant Multi-Factor
     quant_hits = screen_us_quant(
         symbols=symbols,
         top_n=max(top_n * 2, 16),
-        min_score=10.0,
-        history_fetcher=history_fetcher,
-        quality_fetcher=quality_fetcher,
-        use_sec_xbrl=use_sec_xbrl,
+        **price_check,
     )
     for c in quant_hits:
         merged[c.symbol] = c
@@ -803,22 +809,13 @@ def screen_us_alpha_candidates(
                 min_score=30,
             )
             for p in pead_hits:
-                sym = p.symbol.upper()
                 surp_str = f"{p.eps_surprise_pct:+.1f}%" if p.eps_surprise_pct is not None else "n/a"
-                pead_bonus = round(min(25.0, p.score * 0.25), 2)
-                if sym in merged:
-                    merged[sym].pead_score = pead_bonus
-                    merged[sym].score = round(merged[sym].score + pead_bonus, 2)
-                    merged[sym].reasons.append(f"PEAD={p.score:.0f} (EPS {surp_str})")
-                else:
-                    merged[sym] = UsQuantCandidate(
-                        symbol=sym,
-                        score=round(p.score * 0.65, 2),
-                        near_52w_high=p.near_52w_high,
-                        avg_dollar_volume=p.avg_dollar_volume,
-                        pead_score=pead_bonus,
-                        reasons=[f"PEAD={p.score:.0f} (EPS {surp_str})"],
-                    )
+                bonuses.append((
+                    p.symbol.upper(),
+                    "pead_score",
+                    round(min(25.0, p.score * 0.25), 2),
+                    f"PEAD={p.score:.0f} (EPS {surp_str})",
+                ))
         except Exception as exc:
             logger.warning("PEAD integration failed in composite US screener: %s", exc)
 
@@ -835,24 +832,27 @@ def screen_us_alpha_candidates(
                 if not sym:
                     continue
                 ev_score, _ = score_insider_event(cl)
-                insider_bonus = round(min(25.0, ev_score * 0.25), 2)
-                if sym in merged:
-                    merged[sym].insider_score = insider_bonus
-                    merged[sym].score = round(merged[sym].score + insider_bonus, 2)
-                    merged[sym].reasons.append(
-                        f"Form4 Cluster ({cl.insider_count} insiders, ${cl.total_value:,.0f})"
-                    )
-                else:
-                    merged[sym] = UsQuantCandidate(
-                        symbol=sym,
-                        score=round(ev_score * 0.65, 2),
-                        insider_score=insider_bonus,
-                        reasons=[
-                            f"Form4 Cluster ({cl.insider_count} insiders, ${cl.total_value:,.0f})"
-                        ],
-                    )
+                bonuses.append((
+                    sym,
+                    "insider_score",
+                    round(min(25.0, ev_score * 0.25), 2),
+                    f"Form4 Cluster ({cl.insider_count} insiders, ${cl.total_value:,.0f})",
+                ))
         except Exception as exc:
             logger.warning("Live SEC Form 4 integration failed in composite US screener: %s", exc)
+
+    # 4. Price-check the event-only names, then add the bonuses
+    event_only = list(dict.fromkeys(sym for sym, *_ in bonuses if sym not in merged))
+    if event_only:
+        for c in screen_us_quant(symbols=event_only, top_n=len(event_only), **price_check):
+            merged[c.symbol] = c
+    for sym, bonus_field, bonus, reason in bonuses:
+        cand = merged.get(sym)
+        if cand is None:
+            continue
+        setattr(cand, bonus_field, bonus)
+        cand.score = round(cand.score + bonus, 2)
+        cand.reasons.append(reason)
 
     ranked = sorted(merged.values(), key=lambda c: c.score, reverse=True)
     return ranked[:top_n]

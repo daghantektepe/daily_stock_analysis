@@ -2,6 +2,9 @@
 """Offline unit tests for US High-Alpha Quantitative Multi-Factor Screener."""
 
 import math
+from dataclasses import replace
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 
@@ -111,6 +114,8 @@ def test_screen_us_alpha_candidates_applies_pead_bonus(monkeypatch) -> None:
     frames = {
         "SPY": _make_price_df(mkt_rets, volume=50_000_000.0),
         "WIN": _make_price_df(winner_rets, volume=1_500_000.0),
+        "NEWCO": _make_price_df(winner_rets, volume=1_500_000.0),
+        "FALLING": _make_price_df(mkt_rets - 0.0040, volume=1_500_000.0),
     }
 
     fake_pead = [
@@ -151,6 +156,8 @@ def test_screen_us_alpha_candidates_applies_pead_bonus(monkeypatch) -> None:
             avg_dollar_volume=90_000_000.0,
         ),
     ]
+    # Big earnings beats, but one stock is in a downtrend and the other has no price data.
+    fake_pead += [replace(fake_pead[1], symbol=sym, score=100) for sym in ("FALLING", "NODATA")]
 
     monkeypatch.setattr(
         "src.services.pead_screener.screen_pead_candidates",
@@ -163,13 +170,47 @@ def test_screen_us_alpha_candidates_applies_pead_bonus(monkeypatch) -> None:
         include_pead=True,
         include_form4=False,
         history_fetcher=lambda sym: frames[sym],
-        quality_fetcher=lambda sym: (0.20, -0.03),
+        quality_fetcher=lambda sym: (None, None) if sym == "FALLING" else (0.20, -0.03),
         use_sec_xbrl=False,
     )
     by_sym = {c.symbol: c for c in candidates}
     assert "WIN" in by_sym and by_sym["WIN"].pead_score == 20.0
     assert any("PEAD=80 (EPS +25.0%)" in r for r in by_sym["WIN"].reasons)
     assert "NEWCO" in by_sym and by_sym["NEWCO"].pead_score == 19.0
+    assert set(by_sym) == {"WIN", "NEWCO"}
+    assert all(c.last_close and c.residual_momentum_z is not None for c in candidates)
+    # The bonus is added to the price score, exactly as for names the quant scan found itself.
+    price_only = {c.symbol: c.score for c in screen_us_quant(
+        symbols=["NEWCO"], min_score=10.0, history_fetcher=lambda sym: frames[sym],
+        quality_fetcher=lambda sym: (0.20, -0.03), use_sec_xbrl=False,
+    )}
+    assert by_sym["NEWCO"].score == round(price_only["NEWCO"] + 19.0, 2)
+
+
+def test_form4_only_names_need_the_price_check_too(monkeypatch) -> None:
+    from src.services.us_quant_screener import screen_us_alpha_candidates
+
+    rng = np.random.default_rng(11)
+    mkt_rets = rng.normal(0.0002, 0.008, size=280)
+    frames = {
+        "SPY": _make_price_df(mkt_rets, volume=50_000_000.0),
+        "UP": _make_price_df(mkt_rets + 0.0020, volume=1_500_000.0),
+        "FALLING": _make_price_df(mkt_rets - 0.0040, volume=1_500_000.0),
+    }
+    clusters = [SimpleNamespace(symbol=s, insider_count=3, total_value=2_000_000.0) for s in ("UP", "FALLING", "NODATA")]
+    monkeypatch.setattr(
+        "data_provider.sec_form4_fetcher.SecForm4Fetcher",
+        lambda: SimpleNamespace(fetch_live_purchases=lambda **_kwargs: clusters),
+    )
+    monkeypatch.setattr("src.services.sec_form4_screener.score_insider_event", lambda _event: (80.0, []))
+
+    candidates = screen_us_alpha_candidates(
+        symbols=["SPY"], top_n=5, include_pead=False, include_form4=True,
+        history_fetcher=lambda sym: frames[sym], quality_fetcher=lambda sym: (None, None) if sym == "FALLING" else (0.20, -0.03), use_sec_xbrl=False,
+    )
+    by_sym = {c.symbol: c for c in candidates}
+    assert "UP" in by_sym and by_sym["UP"].insider_score == 20.0 and by_sym["UP"].last_close
+    assert "FALLING" not in by_sym and "NODATA" not in by_sym
 
 
 def test_short_history_recent_ai_ipos_are_scored_without_dropping() -> None:

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [修复] 美股复合筛选（`src/services/us_quant_screener.py` `screen_us_alpha_candidates`）：仅由财报惊喜（PEAD）或 Form 4 内部人买入发现的股票，现须先通过与量化候选相同的价格/流动性评分才可入选，事件只作为加分；此前无价格数据的股票会仅凭财报得分入选
+- [修复] BIST 筛选移除 30 天"疑似退市"跳过名单（`src/services/bist_screener.py`）：Yahoo 偶发一次无数据的在市股票（如 `AKHAN.IS`）此前会被跳过 30 天，现每次扫描都会重新请求；遗留的 `data/cache/bist_delisted_skip.json` 不再使用，可删除
 - [改进] AI 个股分析与 Agent 分析的提示词不再要求输出 11 个未在任何报告中展示的文本字段（`trend_analysis`、`short_term_outlook`、`medium_term_outlook`、`ma_analysis`、顶层 `volume_analysis`、`pattern_analysis`、`sector_position`、`company_highlights`、`market_sentiment`、`hot_topics`、`data_sources`），减少输出 token；结果结构与历史记录读取保持兼容，仪表盘内的 `volume_analysis` 不受影响
 - [修复] DeepSeek 流式分析的缓存命中写入用量记录（`src/llm/usage.py`）：LiteLLM 汇总流式响应时不带 `prompt_cache_hit_tokens`/`prompt_cache_miss_tokens`，此前缓存状态一直记为 `unknown`，现回退读取 `prompt_tokens_details.cached_tokens`
 - [修复] 修正分析上下文中“昨日”错位一天（`src/core/pipeline.py` `_enhance_context`）：盘中或当日日线尚未入库时，实时行情只覆盖 `today`，`yesterday` 仍取库内倒数第二根日线，导致 Prompt 的“价格/成交量较昨日变化”和报告的昨收、涨跌额、振幅按两个交易日前计算；现在报价所属交易日比最新入库日线更新时，以该最新日线作为昨日，开盘前与非交易日保持上一已完成交易日口径

@@ -23,11 +23,9 @@ Fail-open: network errors return an empty selection so callers can fall back to
 from __future__ import annotations
 
 import csv
-import json
 import logging
 import math
 import re
-import time
 from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
@@ -38,8 +36,6 @@ from src.services.market_symbol_utils import is_tr_suffix_symbol
 logger = logging.getLogger(__name__)
 
 DEFAULT_SEED_CSV = Path(__file__).resolve().parents[2] / "scripts" / "stock_index_seeds" / "stock_list_tr.csv"
-DEFAULT_DELISTED_CACHE_PATH = Path("data") / "cache" / "bist_delisted_skip.json"
-_DELISTED_TTL_SECONDS = 30 * 86400
 DEFAULT_TOP_N = 8
 DEFAULT_MIN_SCORE = 25.0
 DEFAULT_MIN_TURNOVER_TRY = 5_000_000.0
@@ -89,36 +85,6 @@ def is_non_equity_kap_issuer(symbol: str, name: str = "") -> bool:
         return True
     return False
 
-
-def _load_delisted_skip_set(path: Path = DEFAULT_DELISTED_CACHE_PATH) -> set[str]:
-    if not path.is_file():
-        return set()
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            return set()
-        now = time.time()
-        return {k.upper() for k, ts in raw.items() if isinstance(ts, (int, float)) and (now - ts) < _DELISTED_TTL_SECONDS}
-    except (OSError, ValueError):
-        return set()
-
-
-def _record_delisted_skip(missing: Sequence[str], path: Path = DEFAULT_DELISTED_CACHE_PATH) -> None:
-    if not missing:
-        return
-    try:
-        existing: Dict[str, float] = {}
-        if path.is_file():
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                existing = {str(k).upper(): float(v) for k, v in loaded.items() if isinstance(v, (int, float))}
-        now = time.time()
-        for sym in missing:
-            existing[str(sym).upper()] = now
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
-    except (OSError, ValueError):
-        pass
 
 CATALYST_KAP_TAGS = frozenset({"contract", "buyback", "bonus_issue", "dividend", "earnings"})
 SECONDARY_KAP_TAGS = frozenset({"ownership", "rating"})
@@ -181,9 +147,8 @@ def yfinance_batch_bars(
     period: str = "3mo",
     chunk_size: int = 60,
 ) -> Dict[str, List[Dict[str, Any]]]:
-    """Download daily OHLCV bars in batches from Yahoo Finance (fail-open per batch, skips known delisted)."""
-    skip_set = _load_delisted_skip_set()
-    clean_symbols = [str(s).strip().upper() for s in symbols if str(s or "").strip() and str(s).strip().upper() not in skip_set]
+    """Download daily OHLCV bars in batches from Yahoo Finance (fail-open per batch)."""
+    clean_symbols = [str(s).strip().upper() for s in symbols if str(s or "").strip()]
     if not clean_symbols:
         return {}
     try:
@@ -192,7 +157,6 @@ def yfinance_batch_bars(
         return {}
 
     out: Dict[str, List[Dict[str, Any]]] = {}
-    missing_from_yf: List[str] = []
     step = max(1, int(chunk_size))
     for offset in range(0, len(clean_symbols), step):
         chunk = clean_symbols[offset : offset + step]
@@ -211,12 +175,10 @@ def yfinance_batch_bars(
             continue
         if frame is None or getattr(frame, "empty", True):
             continue
-        found_in_chunk = 0
         for symbol in chunk:
             try:
                 sub = frame[symbol] if len(chunk) > 1 or symbol in getattr(frame, "columns", []) else frame
             except KeyError:
-                missing_from_yf.append(symbol)
                 continue
             bars: List[Dict[str, Any]] = []
             for idx, row in sub.iterrows():
@@ -235,14 +197,6 @@ def yfinance_batch_bars(
                 })
             if bars:
                 out[symbol] = bars
-                found_in_chunk += 1
-            else:
-                missing_from_yf.append(symbol)
-        # Only persist missing symbols if chunk mostly succeeded (avoids recording transient rate-limit failures)
-        if found_in_chunk < max(1, len(chunk) // 3):
-            missing_from_yf = [s for s in missing_from_yf if s not in chunk]
-    if missing_from_yf:
-        _record_delisted_skip(missing_from_yf)
     return out
 
 

@@ -1,14 +1,18 @@
 # -*- coding: utf-8 -*-
 """Offline tests for the daily BIST (~800 stocks) screener."""
 
+import sys
 from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
+
+import pandas as pd
 
 from src.services.bist_screener import (
     format_bist_screener_report,
     load_bist_universe,
     screen_bist_stocks,
+    yfinance_batch_bars,
 )
 
 
@@ -92,6 +96,33 @@ def test_screener_ranks_catalyst_and_technical_breakout_while_penalizing_ceiling
     assert "🔍 BIST Günlük Tarama Özeti" in report
     assert "1. ASELS.IS (Aselsan)" in report
     assert "KAP: Yeni İhracat Sözleşmesi" in report
+
+
+def test_symbol_missed_once_by_yahoo_is_requested_again(monkeypatch, tmp_path) -> None:
+    """Yahoo sometimes returns nothing for live stocks; one miss must not hide them from later scans."""
+    monkeypatch.chdir(tmp_path)
+    symbols = ["THYAO.IS", "GARAN.IS", "AKHAN.IS"]
+    index = pd.date_range("2026-12-01", periods=3, freq="B")
+    requested = []
+
+    def fake_download(tickers, **_kwargs):
+        requested.append(list(tickers))
+        miss = "AKHAN.IS" if len(requested) == 1 else None
+        return pd.concat(
+            {
+                s: pd.DataFrame(
+                    {k: [float("nan") if s == miss else 10.0] * 3 for k in ("High", "Low", "Close", "Volume")},
+                    index=index,
+                )
+                for s in tickers
+            },
+            axis=1,
+        )
+
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(download=fake_download))
+    assert set(yfinance_batch_bars(symbols)) == {"THYAO.IS", "GARAN.IS"}
+    assert set(yfinance_batch_bars(symbols)) == set(symbols)
+    assert requested == [symbols, symbols]
 
 
 def test_load_bist_universe_reads_seed_csv() -> None:
