@@ -298,6 +298,7 @@ Kullanıcı short ve opsiyon gibi araçları değerli buluyor. Short fikri, kred
 - Sunucuda Node yok: frontend E:\'de `npm run build` ile `static/`'e derlenir ve sunucuya kopyalanır (`static/` git'te izlenmez).
 - E:\'deki `DailyStockAnalysis-DailyPaperStep` zamanlanmış görevi kapalı tutulmalı; günlük adım sunucuda koşuyor. İki yerde birden koşarsa sanal defterler çift ilerler.
 - Sunucu `.env`'inde `QUANT_PAPER_STRATEGIES` açıkça yazılı; yeni bir sanal defter eklenince bu satır da güncellenmeli.
+- Sunucu `.env`'inde `SCHEDULE_RUN_IMMEDIATELY=false` (22 Aralık 2026): varsayılan `true` iken `dsa-web`'in hafta içi her yeniden başlatılması tüm listeyi yeniden analiz ediyordu. Dağıtımdan sonra elle analiz gerekiyorsa web'de Ayarlar → zamanlanmış görev kartındaki "Run once now" düğmesini kullanın.
 
 **Avrupa borsaları ve Araştırma v6:**
 - Avrupa sembolleri (`.DE`, `.AS`, `.PA`, `.L`, `.SW`, `.MI`, `.MC`, `.CO`; pazar etiketi `eu`, takvim `XETR`) yfinance üzerinden analiz edilebiliyor. `AZN.L` gibi `.L` sembolleri artık ABD hisse sınıfı (`BRK.B`) sanılmıyor.

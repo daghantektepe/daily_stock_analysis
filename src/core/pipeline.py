@@ -1052,13 +1052,25 @@ class StockAnalysisPipeline:
         if realtime_quote and trend_result and trend_result.ma5 > 0:
             price = getattr(realtime_quote, 'price', None)
             if price is not None and price > 0:
-                yesterday_close = None
-                if enhanced.get('yesterday') and isinstance(enhanced['yesterday'], dict):
-                    yesterday_close = enhanced['yesterday'].get('close')
                 orig_today = enhanced.get('today') or {}
                 market_today = get_market_now(
                     get_market_for_stock(normalize_stock_code(enhanced.get('code', '')))
                 ).date().isoformat()
+                # today/yesterday 来自库内最新两根日线。报价所属交易日比最新日线更新时
+                # （盘中，或当日日线尚未入库），“昨日”就是这根最新日线，否则会错位一天。
+                # 开盘前与非交易日的报价仍属于上一个已完成交易日。
+                phase_context = market_phase_context if isinstance(market_phase_context, dict) else {}
+                quote_session = market_today
+                if phase_context.get('phase') in ('premarket', 'non_trading'):
+                    quote_session = str(phase_context.get('effective_daily_bar_date') or market_today)
+                saved_date = str(orig_today.get('date') or '')[:10]
+                if saved_date and orig_today.get('close') and saved_date < quote_session:
+                    enhanced['yesterday'] = dict(orig_today)
+                    enhanced.pop('price_change_ratio', None)
+                    enhanced.pop('volume_change_ratio', None)
+                yesterday_close = None
+                if enhanced.get('yesterday') and isinstance(enhanced['yesterday'], dict):
+                    yesterday_close = enhanced['yesterday'].get('close')
                 source = getattr(realtime_quote, 'source', None)
                 source_name = getattr(source, 'value', source)
                 source_name = str(source_name) if source_name is not None else 'unknown'

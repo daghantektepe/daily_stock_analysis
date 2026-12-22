@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch, MagicMock, PropertyMock
 
 from data_provider.yfinance_fetcher import YfinanceFetcher
@@ -55,6 +56,23 @@ class TestStooqFallback(unittest.TestCase):
         self.assertAlmostEqual(quote.change_amount, 5.45, places=2)
         self.assertAlmostEqual(quote.change_pct, 3.04, places=2)
         self.assertAlmostEqual(quote.amplitude, 3.02, places=2)
+
+    @unittest.skipUnless(HAS_YFINANCE, "yfinance is required for this test")
+    @patch('yfinance.Ticker')
+    def test_change_pct_uses_official_previous_close(self, mock_ticker_class):
+        """fast_info.previous_close 含盘前盘后小时线，涨跌幅必须用常规时段官方昨收。"""
+        info = SimpleNamespace(
+            last_price=459.39, previous_close=453.49, regular_market_previous_close=452.15,
+            open=460.44, day_high=465.74, day_low=458.32, last_volume=17981787, market_cap=None,
+        )
+        mock_ticker_class.return_value = SimpleNamespace(fast_info=info, info={})
+
+        quote = self.fetcher.get_realtime_quote("MSFT")
+        self.assertEqual(quote.pre_close, 452.15)
+        self.assertEqual(quote.change_pct, 1.6)
+
+        info.regular_market_previous_close = float("nan")
+        self.assertEqual(self.fetcher.get_realtime_quote("MSFT").pre_close, 453.49)
 
     @unittest.skipUnless(HAS_YFINANCE, "yfinance is required for this test")
     @patch('yfinance.Ticker')

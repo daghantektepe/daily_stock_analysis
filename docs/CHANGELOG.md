@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [修复] 修正分析上下文中“昨日”错位一天（`src/core/pipeline.py` `_enhance_context`）：盘中或当日日线尚未入库时，实时行情只覆盖 `today`，`yesterday` 仍取库内倒数第二根日线，导致 Prompt 的“价格/成交量较昨日变化”和报告的昨收、涨跌额、振幅按两个交易日前计算；现在报价所属交易日比最新入库日线更新时，以该最新日线作为昨日，开盘前与非交易日保持上一已完成交易日口径
+- [修复] yfinance 实时行情的昨收改用常规时段官方昨收 `regular_market_previous_close`（`data_provider/yfinance_fetcher.py`），不再使用由盘前盘后小时线推算的 `previous_close`，避免美股、BIST 等市场涨跌幅与真实收盘不一致；官方值缺失时仍回退旧字段
+- [文档] 交接文档补充服务器 `SCHEDULE_RUN_IMMEDIATELY=false`：避免每次重启 `dsa-web` 都触发一次全量 AI 分析
 - [改进] 加密 AL/EKLE/TUT/AZALT/SAT/İZLE 决策改由已验证的 5-SMA 趋势规则生成，仅覆盖 BTC/ETH（与纸面账本共用 `current_targets`，新增 `action_code`）；其余 100+ 币种降级为雷达，仅显示 5 支柱评分并标记 📡 RADAR，不再输出买卖信号；Midas 加密持仓同步（BTC/ETH 按规则，其他币为 RADAR）；`/kripto`、`/kripto sinyaller`、单币报告与 Telegram 帮助文本同步更新（`src/services/crypto_signal_service.py`、`src/services/midas_portfolio_service.py`、`src/services/crypto_trend_strategy.py`；依据 `docs/STRATEGY_RESEARCH_V7_REPORT.md`）
 - [新功能] 新增策略研究 v7（`src/quant/crypto_research_v7.py`、`scripts/run_crypto_research_v7.py`、报告 `docs/STRATEGY_RESEARCH_V7_REPORT.md`，累计试验数 47）：基于含已下架交易对的 721 个 Binance USDT 交易对，预注册检验 Donchian-9 + 波动率目标、SMA200 缓冲带、RSI(2)、Top-10/Top-20 时点币池与现行 5 支柱引擎的历史回放，以及 TUT（不交易区）的必要性；无新规则通过全部 5 道关卡，现行 5-SMA（BTC+ETH）仍为最优；5 支柱引擎 AL 标签证据仅为弱（t = 2.82）；附文献可信度评估表
 - [修复] 加密货币 5 支柱扫描的日线 K 线丢弃尚未收盘的当日 K 线（`data_provider/crypto_intelligence_fetcher.py` `fetch_daily_ohlcv`）：此前 23:15（UTC 20:15）扫描使用约 84% 进度的未收盘日线计算指标，AL/SAT 可能在收盘前反转；15 分钟 K 线缓存跨 UTC 日切换时失效，避免长驻进程（Telegram 机器人）在收盘后仍沿用旧日线；实时价格仍只用于止损与日内提醒

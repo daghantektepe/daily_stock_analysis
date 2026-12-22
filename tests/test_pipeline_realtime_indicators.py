@@ -385,6 +385,47 @@ class TestEnhanceContextRealtimeOverride(unittest.TestCase):
         self.assertEqual(enhanced["today"]["data_source"], "realtime:tencent")
         self.assertEqual(enhanced["today"]["code"], "600519")
 
+    @patch("src.core.pipeline.get_market_now")
+    @patch("src.core.pipeline.get_market_for_stock", return_value="us")
+    def test_previous_day_is_the_session_before_the_quote(
+        self, _mock_market, mock_now
+    ) -> None:
+        """The two newest saved bars are only (today, yesterday) once today's bar is saved."""
+        thu = {"date": date(2026, 12, 17), "close": 439.20, "volume": 35646300}
+        fri = {"date": date(2026, 12, 18), "close": 452.15, "volume": 62650500}
+        mon = {"date": date(2026, 12, 21), "close": 458.76, "volume": 27406760}
+        trend = TrendAnalysisResult(
+            code="MSFT", trend_status=TrendStatus.BULL, ma5=439.0, ma10=444.0, ma20=461.0
+        )
+        cases = [
+            # (name, market date, phase context, saved newest, saved previous, expected previous)
+            ("intraday, today not saved", 21, {"phase": "intraday"}, fri, thu, 452.15),
+            ("after close, today not saved", 21, {"phase": "postmarket"}, fri, thu, 452.15),
+            ("after close, today saved", 21, {"phase": "postmarket"}, mon, fri, 452.15),
+            (
+                "before open, quote is still Monday's",
+                22,
+                {"phase": "premarket", "effective_daily_bar_date": "2026-12-21"},
+                mon,
+                fri,
+                452.15,
+            ),
+        ]
+        for name, day, phase, newest, previous, expected in cases:
+            with self.subTest(name):
+                mock_now.return_value = datetime(2026, 12, day, 15, 20, tzinfo=timezone.utc)
+                enhanced = self.pipeline._enhance_context(
+                    {"code": "MSFT", "today": dict(newest), "yesterday": dict(previous)},
+                    _make_realtime_quote(price=459.39, volume=17981787),
+                    None,
+                    trend,
+                    "Microsoft",
+                    market_phase_context=phase,
+                )
+                self.assertEqual(enhanced["yesterday"]["close"], expected)
+                self.assertEqual(enhanced["price_change_ratio"], 1.6)
+                self.assertEqual(enhanced["volume_change_ratio"], 0.29)
+
     def test_enhance_context_injects_runtime_news_window_days(self) -> None:
         context = {"code": "600519", "today": {"close": 15.0}}
         enhanced = self.pipeline._enhance_context(

@@ -55,6 +55,13 @@ import os
 logger = logging.getLogger(__name__)
 
 
+def _fast_info_previous_close(info: Any) -> Optional[float]:
+    """常规时段官方昨收；``previous_close`` 由含盘前盘后的小时线推算，会使涨跌幅失真。"""
+    return _safe_float(getattr(info, 'regular_market_previous_close', None)) or getattr(
+        info, 'previous_close', None
+    )
+
+
 class YfinanceFetcher(BaseFetcher):
     """
     Yahoo Finance 数据源实现
@@ -756,7 +763,7 @@ class YfinanceFetcher(BaseFetcher):
                 if info is None:
                     raise ValueError("fast_info is None")
                 price = getattr(info, 'lastPrice', None) or getattr(info, 'last_price', None)
-                prev_close = getattr(info, 'previousClose', None) or getattr(info, 'previous_close', None)
+                prev_close = _fast_info_previous_close(info)
                 open_price = getattr(info, 'open', None)
                 high = getattr(info, 'dayHigh', None) or getattr(info, 'day_high', None)
                 low = getattr(info, 'dayLow', None) or getattr(info, 'day_low', None)
@@ -884,7 +891,7 @@ class YfinanceFetcher(BaseFetcher):
                     raise ValueError("fast_info is None")
 
                 price = getattr(info, 'lastPrice', None) or getattr(info, 'last_price', None)
-                prev_close = getattr(info, 'previousClose', None) or getattr(info, 'previous_close', None)
+                prev_close = _fast_info_previous_close(info)
                 open_price = getattr(info, 'open', None)
                 high = getattr(info, 'dayHigh', None) or getattr(info, 'day_high', None)
                 low = getattr(info, 'dayLow', None) or getattr(info, 'day_low', None)
