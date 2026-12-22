@@ -2047,22 +2047,11 @@ class GeminiAnalyzer:
     "risk_warning": "风险提示",
     "buy_reason": "操作理由，引用交易理念",
 
-    "trend_analysis": "走势形态分析",
-    "short_term_outlook": "短期1-3日展望",
-    "medium_term_outlook": "中期1-2周展望",
     "technical_analysis": "技术面综合分析",
-    "ma_analysis": "均线系统分析",
-    "volume_analysis": "量能分析",
-    "pattern_analysis": "K线形态分析",
     "fundamental_analysis": "基本面分析",
-    "sector_position": "板块行业分析",
-    "company_highlights": "公司亮点/风险",
     "news_summary": "新闻摘要",
-    "market_sentiment": "市场情绪",
-    "hot_topics": "相关热点",
 
-    "search_performed": true/false,
-    "data_sources": "数据来源说明"
+    "search_performed": true/false
 }
 ```
 
@@ -2235,22 +2224,11 @@ class GeminiAnalyzer:
     "risk_warning": "风险提示",
     "buy_reason": "操作理由，引用激活技能或风险框架",
 
-    "trend_analysis": "走势形态分析",
-    "short_term_outlook": "短期1-3日展望",
-    "medium_term_outlook": "中期1-2周展望",
     "technical_analysis": "技术面综合分析",
-    "ma_analysis": "均线系统分析",
-    "volume_analysis": "量能分析",
-    "pattern_analysis": "K线形态分析",
     "fundamental_analysis": "基本面分析",
-    "sector_position": "板块行业分析",
-    "company_highlights": "公司亮点/风险",
     "news_summary": "新闻摘要",
-    "market_sentiment": "市场情绪",
-    "hot_topics": "相关热点",
 
-    "search_performed": true/false,
-    "data_sources": "数据来源说明"
+    "search_performed": true/false
 }
 ```
 

@@ -695,6 +695,23 @@ class TestLLMUsageNormalizer(unittest.TestCase):
         self.assertEqual(usage["provider_reported_prompt_tokens"], 50)
         self.assertEqual(usage["provider_reported_cached_tokens"], 40)
 
+    def test_deepseek_streamed_usage_reads_cached_tokens_from_details(self):
+        """LiteLLM drops the hit/miss fields when it assembles a streamed answer."""
+        usage = normalize_litellm_usage(
+            {
+                "prompt_tokens": 14009,
+                "completion_tokens": 4000,
+                "total_tokens": 18009,
+                "prompt_tokens_details": {"cached_tokens": 9600},
+            },
+            model="deepseek/deepseek-flash",
+        )
+
+        self.assertEqual(usage["normalized_cache_read_tokens"], 9600)
+        self.assertEqual(usage["normalized_cache_miss_tokens"], 4409)
+        self.assertEqual(usage["normalized_uncached_input_tokens"], 4409)
+        self.assertEqual(usage["cache_observation"], "partial_hit")
+
     def test_stepfun_top_level_cached_tokens(self):
         usage = normalize_litellm_usage(
             {

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] AI 个股分析与 Agent 分析的提示词不再要求输出 11 个未在任何报告中展示的文本字段（`trend_analysis`、`short_term_outlook`、`medium_term_outlook`、`ma_analysis`、顶层 `volume_analysis`、`pattern_analysis`、`sector_position`、`company_highlights`、`market_sentiment`、`hot_topics`、`data_sources`），减少输出 token；结果结构与历史记录读取保持兼容，仪表盘内的 `volume_analysis` 不受影响
+- [修复] DeepSeek 流式分析的缓存命中写入用量记录（`src/llm/usage.py`）：LiteLLM 汇总流式响应时不带 `prompt_cache_hit_tokens`/`prompt_cache_miss_tokens`，此前缓存状态一直记为 `unknown`，现回退读取 `prompt_tokens_details.cached_tokens`
 - [修复] 修正分析上下文中“昨日”错位一天（`src/core/pipeline.py` `_enhance_context`）：盘中或当日日线尚未入库时，实时行情只覆盖 `today`，`yesterday` 仍取库内倒数第二根日线，导致 Prompt 的“价格/成交量较昨日变化”和报告的昨收、涨跌额、振幅按两个交易日前计算；现在报价所属交易日比最新入库日线更新时，以该最新日线作为昨日，开盘前与非交易日保持上一已完成交易日口径
 - [修复] yfinance 实时行情的昨收改用常规时段官方昨收 `regular_market_previous_close`（`data_provider/yfinance_fetcher.py`），不再使用由盘前盘后小时线推算的 `previous_close`，避免美股、BIST 等市场涨跌幅与真实收盘不一致；官方值缺失时仍回退旧字段
 - [文档] 交接文档补充服务器 `SCHEDULE_RUN_IMMEDIATELY=false`：避免每次重启 `dsa-web` 都触发一次全量 AI 分析

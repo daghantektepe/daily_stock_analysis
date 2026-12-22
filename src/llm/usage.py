@@ -346,6 +346,11 @@ def normalize_litellm_usage(
     if has_deepseek_hit_miss_shape or provider_name == "deepseek":
         hit_tokens = _first_int(usage, "prompt_cache_hit_tokens")
         miss_tokens = _first_int(usage, "prompt_cache_miss_tokens")
+        if hit_tokens is None and miss_tokens is None and prompt_tokens is not None:
+            # LiteLLM 汇总流式响应时只保留 prompt_tokens_details.cached_tokens。
+            hit_tokens = _nested_int(usage, ("prompt_tokens_details", "cached_tokens"))
+            if hit_tokens is not None:
+                miss_tokens = prompt_tokens - hit_tokens
         if hit_tokens is not None or miss_tokens is not None:
             cache_read = hit_tokens or 0
             cache_miss = miss_tokens or 0

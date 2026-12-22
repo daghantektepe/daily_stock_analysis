@@ -7,6 +7,7 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
+from src.agent.executor import AGENT_SYSTEM_PROMPT, LEGACY_DEFAULT_AGENT_SYSTEM_PROMPT
 from src.agent.llm_adapter import get_thinking_extra_body
 from src.analyzer import GeminiAnalyzer
 from src.config import Config
@@ -29,6 +30,28 @@ class TestDeepSeekFlashAndCaching(unittest.TestCase):
         self.assertNotIn("THYAO", p_bist)
         self.assertNotIn("NVDA", p_bist)
         self.assertNotIn("600519", p_bist)
+
+    def test_prompts_do_not_request_text_fields_no_report_shows(self) -> None:
+        """Output tokens are most of the bill; every requested text field must be shown somewhere."""
+        unused = (
+            "trend_analysis", "short_term_outlook", "medium_term_outlook", "ma_analysis",
+            "volume_analysis", "pattern_analysis", "sector_position", "company_highlights",
+            "market_sentiment", "hot_topics", "data_sources",
+        )
+        shown = (
+            "analysis_summary", "key_points", "risk_warning", "buy_reason",
+            "technical_analysis", "fundamental_analysis", "news_summary",
+        )
+        for prompt in (
+            GeminiAnalyzer.LEGACY_DEFAULT_SYSTEM_PROMPT,
+            GeminiAnalyzer.SYSTEM_PROMPT,
+            LEGACY_DEFAULT_AGENT_SYSTEM_PROMPT,
+            AGENT_SYSTEM_PROMPT,
+        ):
+            self.assertEqual([name for name in unused if f'"{name}": "' in prompt], [])
+            self.assertEqual([name for name in shown if f'"{name}": "' not in prompt], [])
+            # The dashboard's own volume block is shown in reports and stays.
+            self.assertIn('"volume_analysis": {', prompt)
 
     def test_user_prompt_places_shared_context_before_stock_specifics(self) -> None:
         with patch.object(GeminiAnalyzer, "_init_litellm", return_value=None):
