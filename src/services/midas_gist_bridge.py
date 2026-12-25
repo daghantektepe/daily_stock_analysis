@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import tempfile
 from dataclasses import dataclass, field
@@ -82,6 +83,15 @@ def _save_watch_state(state: Dict[str, Any], path: Path = DEFAULT_WATCH_STATE_PA
         raise
 
 
+def _parse_json_number(val: Any) -> Optional[float]:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        num = float(val)
+        return num if math.isfinite(num) else None
+    return _parse_tr_or_us_number(str(val))
+
+
 def parse_midas_gist_payload(raw_text: str) -> ParsedGistPortfolio:
     """Parse and defensively validate Midas portfolio JSON read from GitHub Gist."""
     data = json.loads(raw_text)
@@ -106,7 +116,7 @@ def parse_midas_gist_payload(raw_text: str) -> ParsedGistPortfolio:
     if isinstance(raw_cash, dict):
         for curr, val in raw_cash.items():
             c_key = str(curr or "").strip().upper()
-            num = _parse_tr_or_us_number(val)
+            num = _parse_json_number(val)
             if c_key and num is not None and num >= 0:
                 parsed.cash[c_key] = float(num)
 
@@ -119,7 +129,7 @@ def parse_midas_gist_payload(raw_text: str) -> ParsedGistPortfolio:
             parsed.warnings.append(f"Satır {idx + 1}: sembol boş, atlandı.")
             continue
 
-        qty = _parse_tr_or_us_number(row.get("quantity") if row.get("quantity") is not None else row.get("adet"))
+        qty = _parse_json_number(row.get("quantity") if row.get("quantity") is not None else row.get("adet"))
         if qty is None or qty < 0:
             parsed.warnings.append(f"{raw_sym}: geçersiz adet, atlandı.")
             continue
@@ -129,7 +139,7 @@ def parse_midas_gist_payload(raw_text: str) -> ParsedGistPortfolio:
             if row.get("avg_cost") is not None
             else (row.get("cost") if row.get("cost") is not None else row.get("maliyet"))
         )
-        avg = _parse_tr_or_us_number(raw_avg)
+        avg = _parse_json_number(raw_avg)
         if qty > 0 and (avg is None or avg <= 0):
             parsed.warnings.append(f"{raw_sym}: geçersiz ortalama maliyet, atlandı.")
             continue
