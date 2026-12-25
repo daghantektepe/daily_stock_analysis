@@ -4,27 +4,52 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
 
+from src.config import Config
 from src.services.midas_gist_bridge import (
     format_hourly_portfolio_update,
     parse_midas_gist_payload,
     sync_midas_from_gist,
 )
 from src.services.midas_portfolio_service import MidasPortfolioService
+from src.storage import DatabaseManager
 
 
 class TestMidasGistBridge(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "midas_gist_test.db"
+        self.env_path = Path(self._tmp.name) / ".env"
+        self.env_path.write_text(
+            f"STOCK_LIST=THYAO.IS,NVDA\nDATABASE_PATH={self.db_path}\n",
+            encoding="utf-8",
+        )
+        self._old_env_file = os.environ.get("ENV_FILE")
+        self._old_db_path = os.environ.get("DATABASE_PATH")
+        os.environ["ENV_FILE"] = str(self.env_path)
+        os.environ["DATABASE_PATH"] = str(self.db_path)
+        Config.reset_instance()
+        DatabaseManager.reset_instance()
+        DatabaseManager.get_instance()
         self.state_path = Path(self._tmp.name) / "midas_watch_state.json"
         self.svc = MidasPortfolioService(db_path=str(self.db_path))
 
     def tearDown(self) -> None:
+        DatabaseManager.reset_instance()
+        Config.reset_instance()
+        if self._old_env_file is None:
+            os.environ.pop("ENV_FILE", None)
+        else:
+            os.environ["ENV_FILE"] = self._old_env_file
+        if self._old_db_path is None:
+            os.environ.pop("DATABASE_PATH", None)
+        else:
+            os.environ["DATABASE_PATH"] = self._old_db_path
         self._tmp.cleanup()
 
     def test_parse_payload_handles_tr_numbers_and_skips_bad_rows(self) -> None:
