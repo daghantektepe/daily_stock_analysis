@@ -457,13 +457,15 @@ class TelegramReportService:
                 "• /izle [tarih] [borsa] — Portföy dışı İZLE listesi",
                 "• /sinyaller [al|sat|izle|hepsi] [tarih] [borsa]",
                 "",
-                "💼 Midas Portföy & Pozisyon-Duyarlı TUT:",
+                "💼 Midas Portföy & Doğal Değişiklik Bildirimi:",
                 "• /portfoy — BIST, ABD & Kripto varlıkları, K/Z ve net aksiyonlar",
-                "• /portfoy ayarla THYAO 100 295.50 — Pozisyonu eşitle",
-                "• /portfoy al THYAO 50 310  |  /portfoy sat NVDA 5 140  |  /portfoy sil THYAO",
-                "• /portfoy gist — Grok Bot'un güncellediği özel GitHub Gist'ten portföyü çek",
+                "• /portfoy canli — Anlık K/Z, günlük değişim & iz süren stoplar",
+                "• /portfoy toplu — Tek mesajda çok satırlı veya JSON toplu portföy yükleme",
+                "• /portfoy nakit 15000 TL — TRY/USD nakit bakiyesini güncelle",
+                "• /portfoy al|sat|ayarla|sil THYAO 50 310 — Hızlı pozisyon komutu",
                 "• /portfoy saatler — Bugünkü rastgele saatlik bildirim dakikasını gör",
                 "• /tut — Portföyde TUT (HOLD) + iz süren stop çizgileri",
+                "• 💬 Slashsız doğal mesaj (onay butonlu): 'THYAO 50 adet 312,50 aldım', 'NVDA 3 sattım', 'ASELS tamamen sattım'",
                 "• 📸 Midas/Borsa ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
                 "",
                 "🪙 Kripto: BTC/ETH Kararı (5-SMA) & 100+ Coin Radarı:",
@@ -938,7 +940,7 @@ class TelegramReportService:
         if cmd in ("tut", "hold"):
             return self._handle_tut_command(), self.main_menu_keyboard()
         if cmd in ("portfoy", "portföy", "portfolio", "midas"):
-            return self._handle_portfolio_command(args), self.main_menu_keyboard()
+            return self._handle_portfolio_command(args, raw_text=text), self.portfolio_menu_keyboard()
         if cmd in ("qvm", "rank", "faktör", "faktor"):
             return self._handle_qvm_command(args), None
         if cmd in ("kripto", "crypto", "coin"):
@@ -1116,12 +1118,14 @@ class TelegramReportService:
                     return "⚠️ Adet 0'dan büyük olmalıdır.", kb
                 side = "buy" if sub in ("al", "buy") else "sell"
                 res = m_svc.record_quick_trade(side=side, raw_symbol=rest[0], quantity=qty, price=px or 0.0, market_hint="CRYPTO")
+                self._record_portfolio_touch(source="telegram_crypto_cmd")
                 icon = "🟢 Alış" if side == "buy" else "🔴 Satış"
                 return (
                     f"✅ {icon} kaydedildi: {res['symbol']} · {qty:g} adet @ ${px:g}\n\n"
                     + m_svc.format_portfolio_report()
                 ), kb
             res = m_svc.sync_position(raw_symbol=rest[0], quantity=qty, avg_cost=px or 0.0, market_hint="CRYPTO")
+            self._record_portfolio_touch(source="telegram_crypto_cmd")
             return (
                 f"✅ Kripto pozisyonu eşitlendi: {res['symbol']} → {res['quantity']:g} adet @ ${res['avg_cost']:g}\n\n"
                 + m_svc.format_portfolio_report()
@@ -1167,13 +1171,35 @@ class TelegramReportService:
             ), kb
         return c_svc.format_single_coin_report(analysis, macro, btc_regime), kb
 
+    def _watch_state_path(self) -> Path:
+        return self.db_path.parent / "midas_watch_state.json"
+
+    def _record_portfolio_touch(
+        self,
+        *,
+        cash: Optional[Dict[str, float]] = None,
+        source: str = "telegram",
+    ) -> Optional[Dict[str, Any]]:
+        try:
+            from src.services.midas_gist_bridge import record_manual_portfolio_update
+
+            return record_manual_portfolio_update(
+                cash=cash,
+                source=source,
+                state_path=self._watch_state_path(),
+            )
+        except Exception:
+            return None
+
     def _handle_tut_command(self) -> str:
         from src.services.midas_portfolio_service import MidasPortfolioService
 
         return MidasPortfolioService(db_path=str(self.db_path), report_service=self).format_tut_report()
 
-    def _handle_portfolio_command(self, args: Sequence[str]) -> str:
+    def _handle_portfolio_command(self, args: Sequence[str], *, raw_text: str = "") -> str:
+        from src.services.midas_gist_bridge import format_hourly_portfolio_update, sync_midas_from_gist
         from src.services.midas_portfolio_service import MidasPortfolioService, _parse_tr_or_us_number
+        from src.services.midas_telegram_parser import _extract_cash_line, parse_bulk_portfolio_text
 
         svc = MidasPortfolioService(db_path=str(self.db_path), report_service=self)
         if not args:
@@ -1191,6 +1217,7 @@ class TelegramReportService:
             side = "buy" if sub in ("al", "buy") else "sell"
             try:
                 res = svc.record_quick_trade(side=side, raw_symbol=rest[0], quantity=qty, price=px)
+                self._record_portfolio_touch(source="telegram_cmd")
                 icon = "🟢 Alış" if side == "buy" else "🔴 Satış"
                 return (
                     f"✅ {icon} kaydedildi: {res['symbol']} · {qty:g} adet @ {px:g} {res['currency']}\n\n"
@@ -1207,6 +1234,7 @@ class TelegramReportService:
             if qty is None or qty < 0 or (qty > 0 and (avg is None or avg <= 0)):
                 return "⚠️ Geçerli adet ve ortalama maliyet girin."
             res = svc.sync_position(raw_symbol=rest[0], quantity=qty, avg_cost=avg or 0.0)
+            self._record_portfolio_touch(source="telegram_cmd")
             return (
                 f"✅ Midas pozisyonu eşitlendi: {res['symbol']} → {res['quantity']:g} adet @ {res['avg_cost']:g} {res['currency']}\n\n"
                 + svc.format_portfolio_report()
@@ -1216,21 +1244,158 @@ class TelegramReportService:
             if not rest:
                 return "Kullanım: /portfoy sil SEMBOL"
             res = svc.sync_position(raw_symbol=rest[0], quantity=0.0, avg_cost=0.0)
+            self._record_portfolio_touch(source="telegram_cmd")
             return f"🗑️ {res['symbol']} Midas portföyünden çıkarıldı.\n\n" + svc.format_portfolio_report()
 
-        if sub in ("gist", "senkron", "sync_gist", "atlas"):
-            from src.services.midas_gist_bridge import sync_midas_from_gist
+        if sub in ("toplu", "bulk", "yukle", "yükle"):
+            body = re.sub(
+                r"^\s*/?(?:portfoy|portföy|portfolio|midas)(?:@\S+)?\s+(?:toplu|bulk|yukle|yükle)\b",
+                "",
+                raw_text or "",
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            first_line, sep, rest_lines = body.partition("\n")
+            first_tokens = first_line.strip().split()
+            replace_flag = False
+            if first_tokens and first_tokens[0].lower() in ("sifirla", "sıfırla", "replace", "temizle"):
+                replace_flag = True
+                first_line = " ".join(first_tokens[1:])
+            clean_body = f"{first_line}{sep}{rest_lines}".strip()
+            if not clean_body:
+                return (
+                    "📋 Toplu Portföy Yükleme Şablonu\n\n"
+                    "Aşağıdaki formatta tek mesajla tüm Midas portföyünüzü yükleyebilirsiniz:\n\n"
+                    "/portfoy toplu\n"
+                    "THYAO 100 295,50\n"
+                    "ASELS 200 68,20\n"
+                    "NVDA 5 135.20\n"
+                    "BTC 0.05 62000\n"
+                    "nakit 15000 TL\n"
+                    "nakit 450 USD\n\n"
+                    "💡 Eski pozisyonları silip yalnızca bu listeyi bırakmak için ilk satırı `/portfoy toplu sifirla` yazın.\n"
+                    "💡 JSON veya Midas ekran görüntüsü / PDF de gönderebilirsiniz."
+                )
 
             try:
-                res = sync_midas_from_gist(db_path=str(self.db_path), force=True)
+                parsed = parse_bulk_portfolio_text(clean_body, replace_all=replace_flag)
+            except Exception as exc:
+                return f"⚠️ Toplu portföy metni ayrıştırılamadı: {exc}"
+
+            if not parsed.snapshots and not parsed.cash:
+                warn_txt = ("\n⚠️ " + "; ".join(parsed.warnings[:4])) if parsed.warnings else ""
+                return (
+                    "❌ Geçerli pozisyon veya nakit satırı bulunamadı."
+                    + warn_txt
+                    + "\nÖrnek:\n/portfoy toplu\nTHYAO 100 295,50\nNVDA 5 135.20"
+                )
+
+            existing_before = svc.get_held_positions()
+            updated = 0
+            synced_symbols: set[str] = set()
+            synced_markets: set[str] = set()
+            for snap in parsed.snapshots:
+                res = svc.sync_position(
+                    raw_symbol=snap.symbol,
+                    quantity=snap.quantity,
+                    avg_cost=snap.avg_cost,
+                    market_hint=snap.market,
+                )
+                updated += 1
+                synced_markets.add(res["market"])
+                if snap.quantity > 0:
+                    synced_symbols.add(res["symbol"].upper())
+
+            removed = 0
+            if parsed.replace_all and parsed.snapshots:
+                for existing in existing_before:
+                    if not replace_flag and existing.market not in synced_markets:
+                        continue
+                    if existing.symbol.upper() not in synced_symbols:
+                        svc.sync_position(
+                            raw_symbol=existing.symbol,
+                            quantity=0.0,
+                            avg_cost=0.0,
+                            market_hint=existing.market,
+                        )
+                        removed += 1
+
+            self._record_portfolio_touch(cash=parsed.cash or None, source="telegram_bulk")
+            summary_parts = [f"{updated} pozisyon işlendi"]
+            if removed:
+                summary_parts.append(f"{removed} eski pozisyon kapatıldı")
+            if parsed.cash:
+                cash_str = ", ".join(f"{amt:,.2f} {curr}" for curr, amt in sorted(parsed.cash.items()))
+                summary_parts.append(f"nakit: {cash_str}")
+            header = "✅ Toplu portföy güncellendi (" + ", ".join(summary_parts) + ")."
+            if parsed.warnings:
+                header += "\n⚠️ Atlanan satırlar: " + "; ".join(parsed.warnings[:4])
+            return f"{header}\n\n{svc.format_portfolio_report()}"
+
+        if sub in ("nakit", "cash", "bakiye"):
+            if not rest:
+                return (
+                    "💵 Kullanım: /portfoy nakit [TRY|USD|EUR] TUTAR\n"
+                    "Örnekler:\n• /portfoy nakit 15000 TL\n• /portfoy nakit USD 450"
+                )
+            hit = _extract_cash_line("nakit " + " ".join(rest))
+            if hit is None:
+                return "⚠️ Geçerli bir nakit tutarı girin. Örnek: `/portfoy nakit 15000 TL` veya `/portfoy nakit USD 450`"
+            curr, amt = hit
+            state = self._record_portfolio_touch(cash={curr: amt}, source="telegram_cash") or {}
+            cash_map = state.get("last_cash") if isinstance(state.get("last_cash"), dict) else {curr: amt}
+            balances = " · ".join(f"{float(v):,.2f} {k}" for k, v in sorted(cash_map.items()))
+            return f"💵 Nakit bakiyesi güncellendi: {amt:,.2f} {curr}\nKayıtlı Nakit: {balances}"
+
+        if sub in ("canli", "canlı", "anlik", "anlık", "live", "ozet", "özet"):
+            digest = format_hourly_portfolio_update(svc, state_path=self._watch_state_path())
+            if not digest:
+                return (
+                    "💼 Portföyünüzde henüz kayıtlı pozisyon yok.\n"
+                    "Başlamak için `/portfoy yardim` yazabilir veya Midas ekran görüntüsü gönderebilirsiniz."
+                )
+            return digest
+
+        if sub in ("yardim", "yardım", "nasil", "nasıl", "help"):
+            return "\n".join(
+                [
+                    "💼 Midas Portföy Yönetimi — Hızlı Rehber (Köprüsüz)",
+                    "",
+                    "1️⃣ İlk Yükleme (Tek Seferlik):",
+                    "• 📸 Midas Portföy ekran görüntüsünü fotoğraf olarak gönderin",
+                    "• 📄 Midas PDF / CSV hesap ekstresi gönderin",
+                    "• 📋 Tek mesajla yapıştırın (`/portfoy toplu` şablonu için yazın)",
+                    "",
+                    "2️⃣ Günlük Değişiklik Bildirimi (Slashsız, Onay Butonlu):",
+                    "• `THYAO 50 adet 312,50 aldım`",
+                    "• `NVDA 3 adet 142 sattım`",
+                    "• `ASELS tamamen sattım`",
+                    "• `elimde 100 THYAO 295 maliyet`",
+                    "• `nakit 15000 TL`  |  `nakit 450 USD`",
+                    "",
+                    "3️⃣ Anlık Takip Komutları:",
+                    "• `/portfoy` — Özet tablo & aksiyonlar",
+                    "• `/portfoy canli` — Canlı fiyatlarla anlık K/Z & stoplar",
+                    "• `/portfoy saatler` — Hafta içi 09:00–23:00 rastgele bildirim dakikaları",
+                    "• `/tut` — TUT (HOLD) & iz süren stop seviyeleri",
+                ]
+            )
+
+        if sub in ("gist", "senkron", "sync_gist", "atlas"):
+            try:
+                res = sync_midas_from_gist(
+                    db_path=str(self.db_path),
+                    state_path=self._watch_state_path(),
+                    force=True,
+                )
             except Exception as exc:
                 return f"⚠️ GitHub Gist senkronizasyonu başarısız: {exc}"
             st = res.get("status")
             if st == "unconfigured":
                 return (
                     "⚠️ Özel GitHub Gist köprüsü henüz yapılandırılmadı.\n"
-                    "Azure `.env` dosyasına `MIDAS_GIST_ID` ve `MIDAS_GIST_TOKEN` ekleyip servisi yeniden başlatın.\n"
-                    "(Kurulum rehberi: docs/GROK_BOT_MIDAS_GIST_GUIDE.md)"
+                    "Köprü kurmadan devam etmek için `/portfoy toplu`, Midas ekran görüntüsü veya "
+                    "`THYAO 50 adet 312,50 aldım` gibi doğrudan Telegram mesajlarını kullanabilirsiniz."
                 )
             if st == "skipped_empty_payload":
                 return "⚠️ Gist içindeki pozisyon listesi boş olduğu için mevcut portföy korundu."
@@ -1254,7 +1419,24 @@ class TelegramReportService:
                 + f"\n\nDurum: {st_line}"
             )
 
-        return "Kullanım: /portfoy [al|sat|ayarla|sil|gist|saatler]"
+        return "Kullanım: /portfoy [al|sat|ayarla|sil|toplu|nakit|canli|saatler|yardim]"
+
+    @staticmethod
+    def portfolio_menu_keyboard() -> List[List[Dict[str, str]]]:
+        return [
+            [
+                {"text": "🔄 Canlı K/Z", "callback_data": "/portfoy canli"},
+                {"text": "🔵 TUT & Stoplar", "callback_data": "/tut"},
+            ],
+            [
+                {"text": "🕒 Bildirim Saatleri", "callback_data": "/portfoy saatler"},
+                {"text": "➕ Değişiklik Bildir", "callback_data": "/portfoy yardim"},
+            ],
+            [
+                {"text": "📊 Son Rapor", "callback_data": "/rapor"},
+                {"text": "🪙 Kripto (100+)", "callback_data": "/kripto"},
+            ],
+        ]
 
     @staticmethod
     def main_menu_keyboard() -> List[List[Dict[str, str]]]:

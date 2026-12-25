@@ -242,6 +242,7 @@ class TelegramBotRunner:
         items = entry.get("items")
         if kind == "snapshots":
             res = midas_svc.commit_parsed_snapshots(items)
+            self.report_service._record_portfolio_touch(source="telegram_upload")
             msg = (
                 f"✅ Midas portföyü ekran görüntüsünden güncellendi "
                 f"({res['updated']} hisse işlendi"
@@ -249,9 +250,10 @@ class TelegramBotRunner:
                 + ").\n\n"
                 + midas_svc.format_portfolio_report()
             )
-            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.main_menu_keyboard())
+            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.portfolio_menu_keyboard())
         elif kind == "trades":
             res = midas_svc.commit_parsed_trades(items)
+            self.report_service._record_portfolio_touch(source="telegram_upload")
             msg = (
                 f"✅ Midas PDF ekstresi işlendi "
                 f"(eklenen: {res['inserted']}, zaten kayıtlı: {res['skipped']}"
@@ -259,7 +261,100 @@ class TelegramBotRunner:
                 + ").\n\n"
                 + midas_svc.format_portfolio_report()
             )
-            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.main_menu_keyboard())
+            self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.portfolio_menu_keyboard())
+        elif kind == "natural_action":
+            act = items
+            try:
+                if act.kind in ("buy", "sell"):
+                    res = midas_svc.record_quick_trade(
+                        side=act.kind,
+                        raw_symbol=act.symbol,
+                        quantity=act.quantity,
+                        price=act.price,
+                        market_hint=act.market or None,
+                    )
+                    self.report_service._record_portfolio_touch(source="telegram_natural")
+                    icon = "🟢 Alış" if act.kind == "buy" else "🔴 Satış"
+                    head = f"✅ {icon} kaydedildi: {res['symbol']} · {act.quantity:g} adet @ {act.price:g} {res['currency']}"
+                elif act.kind == "sell_all":
+                    res = midas_svc.sync_position(
+                        raw_symbol=act.symbol,
+                        quantity=0.0,
+                        avg_cost=0.0,
+                        market_hint=act.market or None,
+                    )
+                    self.report_service._record_portfolio_touch(source="telegram_natural")
+                    head = f"🗑️ {res['symbol']} pozisyonu tamamen kapatıldı."
+                elif act.kind == "set":
+                    res = midas_svc.sync_position(
+                        raw_symbol=act.symbol,
+                        quantity=act.quantity,
+                        avg_cost=act.price,
+                        market_hint=act.market or None,
+                    )
+                    self.report_service._record_portfolio_touch(source="telegram_natural")
+                    head = f"✅ Pozisyon eşitlendi: {res['symbol']} → {res['quantity']:g} adet @ {res['avg_cost']:g} {res['currency']}"
+                elif act.kind == "cash":
+                    state = self.report_service._record_portfolio_touch(
+                        cash={act.currency: act.price},
+                        source="telegram_natural",
+                    ) or {}
+                    cash_map = state.get("last_cash") if isinstance(state.get("last_cash"), dict) else {act.currency: act.price}
+                    balances = " · ".join(f"{float(v):,.2f} {k}" for k, v in sorted(cash_map.items()))
+                    head = f"💵 Nakit bakiyesi güncellendi: {act.price:,.2f} {act.currency}\nKayıtlı Nakit: {balances}"
+                else:
+                    head = "✅ Güncelleme işlendi."
+            except Exception as exc:
+                self.send_text(str(chat_id), f"⚠️ İşlem kaydedilemedi: {exc}")
+                return True
+            self.send_text(
+                str(chat_id),
+                f"{head}\n\n{midas_svc.format_portfolio_report()}",
+                inline_keyboard=self.report_service.portfolio_menu_keyboard(),
+            )
+        elif kind == "bulk_portfolio":
+            parsed = items
+            existing_before = midas_svc.get_held_positions()
+            updated = 0
+            synced_symbols: set[str] = set()
+            synced_markets: set[str] = set()
+            for snap in parsed.snapshots:
+                res = midas_svc.sync_position(
+                    raw_symbol=snap.symbol,
+                    quantity=snap.quantity,
+                    avg_cost=snap.avg_cost,
+                    market_hint=snap.market,
+                )
+                updated += 1
+                synced_markets.add(res["market"])
+                if snap.quantity > 0:
+                    synced_symbols.add(res["symbol"].upper())
+            removed = 0
+            if parsed.replace_all and parsed.snapshots:
+                for existing in existing_before:
+                    if existing.market in synced_markets and existing.symbol.upper() not in synced_symbols:
+                        midas_svc.sync_position(
+                            raw_symbol=existing.symbol,
+                            quantity=0.0,
+                            avg_cost=0.0,
+                            market_hint=existing.market,
+                        )
+                        removed += 1
+            self.report_service._record_portfolio_touch(cash=parsed.cash or None, source="telegram_bulk")
+            parts = [f"{updated} pozisyon işlendi"]
+            if removed:
+                parts.append(f"{removed} eski pozisyon kapatıldı")
+            if parsed.cash:
+                cash_str = ", ".join(f"{amt:,.2f} {curr}" for curr, amt in sorted(parsed.cash.items()))
+                parts.append(f"nakit: {cash_str}")
+            head = "✅ Toplu portföy güncellendi (" + ", ".join(parts) + ")."
+            if parsed.warnings:
+                head += "\n⚠️ Atlanan satır: " + "; ".join(parsed.warnings[:4])
+            self.send_text(
+                str(chat_id),
+                f"{head}\n\n{midas_svc.format_portfolio_report()}",
+                inline_keyboard=self.report_service.portfolio_menu_keyboard(),
+            )
         return True
 
     def _handle_photo_upload(self, chat_id: str, msg: Dict[str, Any]) -> None:
@@ -355,12 +450,13 @@ class TelegramBotRunner:
             try:
                 csv_bytes = self._download_telegram_file(str(file_id))
                 res = self._get_midas_service().import_csv_bytes(csv_bytes)
+                self.report_service._record_portfolio_touch(source="telegram_csv")
                 msg_text = (
                     f"✅ Midas CSV içe aktarıldı (eklenen: {res.get('inserted_count', 0)}, "
                     f"atlanan: {res.get('skipped_count', 0)}, hatalı: {res.get('failed_count', 0)}).\n\n"
                     + self._get_midas_service().format_portfolio_report()
                 )
-                self.send_text(str(chat_id), msg_text, inline_keyboard=self.report_service.main_menu_keyboard())
+                self.send_text(str(chat_id), msg_text, inline_keyboard=self.report_service.portfolio_menu_keyboard())
             except Exception as exc:
                 self.send_text(str(chat_id), f"⚠️ CSV aktarılamadı: {exc}")
             return
@@ -425,6 +521,48 @@ class TelegramBotRunner:
         text = (msg.get("text") or "").strip()
         if not text:
             return
+
+        if not text.startswith("/"):
+            from src.services.midas_telegram_parser import (
+                format_bulk_preview,
+                format_natural_action_preview,
+                parse_bulk_portfolio_text,
+                parse_natural_portfolio_message,
+            )
+
+            nat_action = parse_natural_portfolio_message(text)
+            if nat_action is not None:
+                logger.info("Doğal portföy bildirimi algılandı (chat=%s): %s", chat_id, nat_action.kind)
+                self._stage_pending_import(
+                    str(chat_id),
+                    "natural_action",
+                    nat_action,
+                    format_natural_action_preview(nat_action),
+                )
+                return
+
+            if "\n" in text or text.startswith("{"):
+                try:
+                    bulk_parsed = parse_bulk_portfolio_text(text)
+                except Exception:
+                    bulk_parsed = None
+                if bulk_parsed is not None and (
+                    (text.startswith("{") and (bulk_parsed.snapshots or bulk_parsed.cash))
+                    or (len(bulk_parsed.snapshots) >= 2 and bulk_parsed.ignored_lines == 0)
+                    or (len(bulk_parsed.snapshots) >= 1 and bool(bulk_parsed.cash) and bulk_parsed.ignored_lines == 0)
+                ):
+                    logger.info(
+                        "Toplu portföy listesi algılandı (chat=%s): %s varlık",
+                        chat_id,
+                        len(bulk_parsed.snapshots),
+                    )
+                    self._stage_pending_import(
+                        str(chat_id),
+                        "bulk_portfolio",
+                        bulk_parsed,
+                        format_bulk_preview(bulk_parsed),
+                    )
+                    return
 
         logger.info("Komut alındı (chat=%s): %s", chat_id, text[:80])
         reply_text, kb = self.report_service.handle_command(text)

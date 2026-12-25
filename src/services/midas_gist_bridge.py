@@ -418,6 +418,45 @@ def apply_live_prices_to_positions(
     return day_changes
 
 
+def record_manual_portfolio_update(
+    *,
+    cash: Optional[Dict[str, float]] = None,
+    source: str = "telegram",
+    state_path: Path = DEFAULT_WATCH_STATE_PATH,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Record timestamp and optional cash balances from a direct Telegram portfolio update."""
+    state = _load_watch_state(state_path)
+    now_iso = (now or datetime.now()).isoformat(timespec="seconds")
+    state["last_manual_update_at"] = now_iso
+    state["last_source"] = source
+    if cash:
+        existing_cash = state.get("last_cash")
+        merged_cash: Dict[str, float] = (
+            {str(k).upper(): float(v) for k, v in existing_cash.items() if v is not None}
+            if isinstance(existing_cash, dict)
+            else {}
+        )
+        for curr_key, val in cash.items():
+            if val is not None and float(val) >= 0:
+                merged_cash[str(curr_key).upper()] = float(val)
+        state["last_cash"] = merged_cash
+    _save_watch_state(state, state_path)
+    return state
+
+
+def _parse_iso_dt(val: Optional[str]) -> Optional[datetime]:
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+    except ValueError:
+        return None
+
+
 def _sync_age_hours(sync_at_str: Optional[str], now: datetime) -> Optional[float]:
     if not sync_at_str:
         return None
@@ -540,17 +579,23 @@ def format_hourly_portfolio_update(
         lines.extend(alerts[:6])
         lines.append("")
 
-    sync_ts = state.get("last_gist_updated_at") or state.get("last_sync_at")
-    if sync_ts:
-        age_h = _sync_age_hours(sync_ts, ref_now)
+    manual_ts = state.get("last_manual_update_at")
+    gist_ts = state.get("last_gist_updated_at") or state.get("last_sync_at")
+    manual_dt = _parse_iso_dt(manual_ts)
+    gist_dt = _parse_iso_dt(gist_ts)
+
+    if manual_ts and (not gist_ts or (manual_dt is not None and gist_dt is not None and manual_dt >= gist_dt)):
+        lines.append(f"🔄 Portföy kaynağı: Telegram kaydı (son güncelleme: {str(manual_ts)[:16]})")
+    elif gist_ts:
+        age_h = _sync_age_hours(gist_ts, ref_now)
         stale_warn = (
             f" ⚠️ ({age_h:.0f} saattir güncellenmedi — Grok Bot oturumunu kontrol et)"
             if (age_h is not None and age_h > STALE_SYNC_HOURS)
             else ""
         )
-        lines.append(f"🔄 Son Midas senkronu: {str(sync_ts)[:19]}{stale_warn}")
+        lines.append(f"🔄 Son Midas senkronu: {str(gist_ts)[:19]}{stale_warn}")
     else:
-        lines.append("🔄 Son Midas senkronu: manuel / ekran görüntüsü")
+        lines.append("🔄 Portföy kaynağı: Telegram / manuel kayıt")
 
     if next_slot_text:
         lines.append(f"⏱️ Sıradaki: {next_slot_text}")
@@ -567,5 +612,6 @@ __all__ = [
     "fetch_midas_gist_snapshot",
     "format_hourly_portfolio_update",
     "parse_midas_gist_payload",
+    "record_manual_portfolio_update",
     "sync_midas_from_gist",
 ]
