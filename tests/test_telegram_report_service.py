@@ -255,6 +255,17 @@ class TestTelegramReportService(unittest.TestCase):
         self.assertIn("RHM.DE", eu_txt)
         self.assertNotIn("CON.IS (72p", eu_txt)
 
+    def test_portfolio_gist_unconfigured_and_schedule_commands(self) -> None:
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, {"MIDAS_GIST_ID": "", "MIDAS_GIST_TOKEN": ""}, clear=False):
+            gist_txt, _ = self.svc.handle_command("/portfoy gist")
+            self.assertIn("henüz yapılandırılmadı", gist_txt)
+
+        sched_txt, _ = self.svc.handle_command("/portfoy saatler")
+        self.assertIn("Rastgele Küsuratlı Midas Bildirim Saatleri", sched_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

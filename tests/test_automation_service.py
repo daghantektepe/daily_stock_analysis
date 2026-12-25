@@ -30,7 +30,7 @@ def fake_jobs(tmp_path: Path, monkeypatch):
     monkeypatch.setitem(JOBS, "daily_paper_step", replace(JOBS["daily_paper_step"], commands=(("scripts/ok.py",), ("scripts/ok.py",))))
     monkeypatch.setitem(JOBS, "engine_crosscheck", replace(JOBS["engine_crosscheck"], commands=(("scripts/ok.py",),),
                                                            requires_module=None))
-    for name in ("crypto_close_scan", "crypto_day_watch"):
+    for name in ("crypto_close_scan", "crypto_day_watch", "midas_portfolio_watch"):
         monkeypatch.setitem(JOBS, name, replace(JOBS[name], commands=(("scripts/ok.py",),)))
     return tmp_path
 
@@ -182,3 +182,40 @@ def test_api_switches_runs_and_errors(fake_jobs: Path) -> None:
     assert client.post("/api/v1/automation/windows/other").status_code == 404
     _wait_idle(service, "daily_paper_step")
     service.stop()
+
+
+def test_hourly_jitter_job_fires_once_per_random_weekday_slot_and_skips_weekends(fake_jobs: Path) -> None:
+    service = _service(fake_jobs, now=datetime(2026, 12, 25, 10, 0))  # Friday
+    job = service._job_state("midas_portfolio_watch")
+    job["enabled"] = True
+
+    slots = service.get_today_jitter_slots("midas_portfolio_watch", now=datetime(2026, 12, 25, 8, 30))
+    assert len(slots) == 14  # hours 09..22 inclusive
+    parsed = {int(s.split(":")[0]): int(s.split(":")[1]) for s in slots}
+    assert all(4 <= m <= 54 for m in parsed.values())
+    # Re-reading on the same day yields the exact persisted random schedule
+    assert service.get_today_jitter_slots("midas_portfolio_watch", now=datetime(2026, 12, 25, 12, 0)) == slots
+
+    m09 = parsed[9]
+    m10 = parsed[10]
+    assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 8, 55))
+    if m09 > 0:
+        assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 9, m09 - 1))
+    assert service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 9, m09))
+
+    job["last_run"] = {
+        "started_at": f"2026-12-25T09:{m09:02d}:05",
+        "finished_at": f"2026-12-25T09:{m09:02d}:12",
+        "ok": True,
+    }
+    job["last_success_at"] = f"2026-12-25T09:{m09:02d}:12"
+    assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 9, 59))
+    assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 10, m10 - 1))
+    assert service.is_due("midas_portfolio_watch", datetime(2026, 12, 25, 10, m10))
+
+    # Next slot label reflects exact randomized minute for today
+    assert f"sıradaki: 10:{m10:02d}" in service.next_run_text("midas_portfolio_watch")
+
+    # Weekends (Saturday 2026-12-26 & Sunday 2026-12-27) never fire when weekdays_only=True
+    assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 26, 14, 59))
+    assert not service.is_due("midas_portfolio_watch", datetime(2026, 12, 27, 14, 59))

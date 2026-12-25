@@ -461,6 +461,8 @@ class TelegramReportService:
                 "• /portfoy — BIST, ABD & Kripto varlıkları, K/Z ve net aksiyonlar",
                 "• /portfoy ayarla THYAO 100 295.50 — Pozisyonu eşitle",
                 "• /portfoy al THYAO 50 310  |  /portfoy sat NVDA 5 140  |  /portfoy sil THYAO",
+                "• /portfoy gist — Grok Bot'un güncellediği özel GitHub Gist'ten portföyü çek",
+                "• /portfoy saatler — Bugünkü rastgele saatlik bildirim dakikasını gör",
                 "• /tut — Portföyde TUT (HOLD) + iz süren stop çizgileri",
                 "• 📸 Midas/Borsa ekran görüntüsü veya 📄 PDF/CSV atın → otomatik okur!",
                 "",
@@ -1216,7 +1218,43 @@ class TelegramReportService:
             res = svc.sync_position(raw_symbol=rest[0], quantity=0.0, avg_cost=0.0)
             return f"🗑️ {res['symbol']} Midas portföyünden çıkarıldı.\n\n" + svc.format_portfolio_report()
 
-        return "Kullanım: /portfoy [al|sat|ayarla|sil] SEMBOL ADET FİYAT"
+        if sub in ("gist", "senkron", "sync_gist", "atlas"):
+            from src.services.midas_gist_bridge import sync_midas_from_gist
+
+            try:
+                res = sync_midas_from_gist(db_path=str(self.db_path), force=True)
+            except Exception as exc:
+                return f"⚠️ GitHub Gist senkronizasyonu başarısız: {exc}"
+            st = res.get("status")
+            if st == "unconfigured":
+                return (
+                    "⚠️ Özel GitHub Gist köprüsü henüz yapılandırılmadı.\n"
+                    "Azure `.env` dosyasına `MIDAS_GIST_ID` ve `MIDAS_GIST_TOKEN` ekleyip servisi yeniden başlatın.\n"
+                    "(Kurulum rehberi: docs/GROK_BOT_MIDAS_GIST_GUIDE.md)"
+                )
+            if st == "skipped_empty_payload":
+                return "⚠️ Gist içindeki pozisyon listesi boş olduğu için mevcut portföy korundu."
+            header = (
+                f"✅ Midas Gist senkronize edildi "
+                f"({res.get('updated', 0)} güncellendi, {res.get('removed', 0)} çıkarıldı)."
+            )
+            if res.get("warnings"):
+                header += "\n⚠️ Uyarılar: " + "; ".join(str(w) for w in res["warnings"][:3])
+            return f"{header}\n\n{svc.format_portfolio_report()}"
+
+        if sub in ("saatler", "takvim", "schedule", "saat"):
+            from src.services.automation_service import AutomationService, REPO_ROOT
+
+            auto_svc = AutomationService(root=REPO_ROOT)
+            slots = auto_svc.get_today_jitter_slots("midas_portfolio_watch")
+            st_line = auto_svc.next_run_text("midas_portfolio_watch")
+            return (
+                "🕒 Bugünkü Rastgele Küsuratlı Midas Bildirim Saatleri\n\n"
+                + ("• " + ", ".join(slots) if slots else "• Slot yok")
+                + f"\n\nDurum: {st_line}"
+            )
+
+        return "Kullanım: /portfoy [al|sat|ayarla|sil|gist|saatler]"
 
     @staticmethod
     def main_menu_keyboard() -> List[List[Dict[str, str]]]:

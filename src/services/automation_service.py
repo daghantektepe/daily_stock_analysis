@@ -18,6 +18,7 @@ import importlib.util
 import json
 import logging
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,7 @@ JOB_TIMEOUT_SECONDS = 2 * 60 * 60
 SERVICE_RESTART_BACKOFF_SECONDS = 60.0
 FAILED_DAILY_RETRY_SECONDS = 60 * 60
 FAILED_WEEKLY_RETRY_SECONDS = 6 * 60 * 60
+FAILED_HOURLY_RETRY_SECONDS = 10 * 60
 LOG_KEEP_LINES = 3000
 LOG_TAIL_LINES = 40
 
@@ -50,9 +52,13 @@ class JobSpec:
     name: str
     label: str
     description: str
-    kind: str  # "service" (kept running) | "daily" | "weekly"
+    kind: str  # "service" (kept running) | "daily" | "weekly" | "hourly_jitter"
     commands: Tuple[Tuple[str, ...], ...]
     daily_at: str = "00:30"  # local time; several slots as "09:05,13:05"
+    active_hours: str = "09:00-23:00"
+    weekdays_only: bool = True
+    jitter_min: int = 4
+    jitter_max: int = 54
     requires_module: Optional[str] = None
     install_hint: Optional[str] = None
 
@@ -111,6 +117,19 @@ JOBS: Dict[str, JobSpec] = {
             commands=(("scripts/crypto_scan.py", "watch"),),
             daily_at="09:05,13:05,17:05,21:05",
         ),
+        JobSpec(
+            name="midas_portfolio_watch",
+            label="Midas portföy saatlik takip (Gist + Telegram)",
+            description="Hafta içi 09:00–23:00 TSİ arası her saat rastgele küsuratlı bir dakikada "
+                        "(ör. 09:42, 10:27, 11:49) özel GitHub Gist'ten Midas portföyünü eşitler, "
+                        "canlı fiyatlarla K/Z ve iz süren stop özetini Telegram'a gönderir.",
+            kind="hourly_jitter",
+            commands=(("scripts/midas_portfolio_watch.py", "run"),),
+            active_hours="09:00-23:00",
+            weekdays_only=True,
+            jitter_min=4,
+            jitter_max=54,
+        ),
     )
 }
 
@@ -135,6 +154,87 @@ def _latest_slot(now: datetime, daily_at: str) -> datetime:
         slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
         slots.append(slot if slot <= now else slot - timedelta(days=1))
     return max(slots)
+
+
+def _parse_hour_window(window_str: str) -> Tuple[int, int]:
+    """Parse ``HH:MM-HH:MM`` or ``H-H`` into clamped integer ``(start_hour, end_hour_exclusive)``."""
+    raw = str(window_str or "09:00-23:00").strip()
+    parts = [p.strip() for p in raw.split("-", 1)]
+    if len(parts) != 2:
+        return 9, 23
+    try:
+        sh = int(parts[0].split(":", 1)[0])
+        eh = int(parts[1].split(":", 1)[0])
+    except ValueError:
+        return 9, 23
+    sh = max(0, min(23, sh))
+    eh = max(sh + 1, min(24, eh))
+    return sh, eh
+
+
+def _resolve_jitter_config(spec: JobSpec) -> Tuple[int, int, bool]:
+    hours_str = os.getenv("MIDAS_WATCH_HOURS", spec.active_hours) if spec.name == "midas_portfolio_watch" else spec.active_hours
+    start_h, end_h = _parse_hour_window(hours_str)
+    if spec.name == "midas_portfolio_watch":
+        wd_raw = os.getenv("MIDAS_WATCH_WEEKDAYS_ONLY", "").strip().lower()
+        if wd_raw in ("0", "false", "no", "off"):
+            weekdays_only = False
+        elif wd_raw in ("1", "true", "yes", "on"):
+            weekdays_only = True
+        else:
+            weekdays_only = spec.weekdays_only
+    else:
+        weekdays_only = spec.weekdays_only
+    return start_h, end_h, weekdays_only
+
+
+def _get_or_create_day_jitter_slots(
+    job_state: Dict[str, Any],
+    day_iso: str,
+    start_h: int,
+    end_h: int,
+    jmin: int,
+    jmax: int,
+    rng: Optional[random.Random] = None,
+) -> Tuple[Dict[int, int], bool]:
+    """Return ``{hour: minute}`` random slots for ``day_iso``, persisting only today's map."""
+    existing = job_state.get("jitter_slots")
+    hours = list(range(start_h, end_h))
+    if isinstance(existing, dict) and existing.get("date") == day_iso and isinstance(existing.get("minutes"), dict):
+        raw_mins = existing["minutes"]
+        parsed: Dict[int, int] = {}
+        for h in hours:
+            val = raw_mins.get(str(h))
+            if val is None and h in raw_mins:
+                val = raw_mins[h]
+            if isinstance(val, int) and 0 <= val <= 59:
+                parsed[h] = val
+        if len(parsed) == len(hours):
+            return parsed, False
+
+    gen = rng or random.SystemRandom()
+    lo = max(0, min(59, int(jmin)))
+    hi = max(lo, min(59, int(jmax)))
+    minutes_map = {str(h): gen.randint(lo, hi) for h in hours}
+    job_state["jitter_slots"] = {"date": day_iso, "minutes": minutes_map}
+    return {int(k): v for k, v in minutes_map.items()}, True
+
+
+def _latest_and_next_jitter_slot(
+    now: datetime,
+    slots: Dict[int, int],
+    *,
+    weekdays_only: bool,
+) -> Tuple[Optional[datetime], Optional[datetime]]:
+    if weekdays_only and now.weekday() >= 5:
+        return None, None
+    datetimes = sorted(
+        now.replace(hour=h, minute=m, second=0, microsecond=0)
+        for h, m in slots.items()
+    )
+    past = [dt for dt in datetimes if dt <= now]
+    future = [dt for dt in datetimes if dt > now]
+    return (past[-1] if past else None), (future[0] if future else None)
 
 
 def supervisor_enabled() -> bool:
@@ -205,6 +305,30 @@ class AutomationService:
             return f"{spec.requires_module} kurulu değil. Bir kez çalıştırın: {spec.install_hint}"
         return None
 
+    def get_today_jitter_slots(
+        self,
+        name: str = "midas_portfolio_watch",
+        now: Optional[datetime] = None,
+    ) -> List[str]:
+        spec = JOBS[name]
+        if spec.kind != "hourly_jitter":
+            return []
+        ref_now = now or self.clock()
+        start_h, end_h, _ = _resolve_jitter_config(spec)
+        with self._lock:
+            job = self._job_state(name)
+            slots, changed = _get_or_create_day_jitter_slots(
+                job,
+                ref_now.date().isoformat(),
+                start_h,
+                end_h,
+                spec.jitter_min,
+                spec.jitter_max,
+            )
+            if changed:
+                self._save()
+        return [f"{h:02d}:{slots[h]:02d}" for h in sorted(slots)]
+
     def is_due(self, name: str, now: Optional[datetime] = None) -> bool:
         spec, job = JOBS[name], self._job_state(name)
         if spec.kind == "service" or not job.get("enabled") or name in self._running:
@@ -220,6 +344,25 @@ class AutomationService:
             if last_ok and last_ok >= slot:
                 return False
             retry = FAILED_DAILY_RETRY_SECONDS
+        elif spec.kind == "hourly_jitter":
+            start_h, end_h, weekdays_only = _resolve_jitter_config(spec)
+            with self._lock:
+                slots, changed = _get_or_create_day_jitter_slots(
+                    job,
+                    now.date().isoformat(),
+                    start_h,
+                    end_h,
+                    spec.jitter_min,
+                    spec.jitter_max,
+                )
+                if changed:
+                    self._save()
+            latest_slot, _ = _latest_and_next_jitter_slot(now, slots, weekdays_only=weekdays_only)
+            if latest_slot is None:
+                return False
+            if last_ok and last_ok >= latest_slot:
+                return False
+            retry = FAILED_HOURLY_RETRY_SECONDS
         else:
             if last_ok and now - last_ok < timedelta(days=7):
                 return False
@@ -237,6 +380,26 @@ class AutomationService:
             return "Sunucu açıkken sürekli"
         if spec.kind == "daily":
             return f"Her gün {spec.daily_at.replace(',', ', ')} (kaçırılırsa bilgisayar açılınca)"
+        if spec.kind == "hourly_jitter":
+            now = self.clock()
+            start_h, end_h, weekdays_only = _resolve_jitter_config(spec)
+            with self._lock:
+                slots, changed = _get_or_create_day_jitter_slots(
+                    job,
+                    now.date().isoformat(),
+                    start_h,
+                    end_h,
+                    spec.jitter_min,
+                    spec.jitter_max,
+                )
+                if changed:
+                    self._save()
+            _, nxt = _latest_and_next_jitter_slot(now, slots, weekdays_only=weekdays_only)
+            win_txt = f"{start_h:02d}:00-{end_h:02d}:00"
+            prefix = "Hafta içi" if weekdays_only else "Her gün"
+            if nxt is not None:
+                return f"{prefix} {win_txt} rastgele saatlik · sıradaki: {nxt.strftime('%H:%M')}"
+            return f"{prefix} {win_txt} rastgele saatlik · sıradaki iş günü {start_h:02d}:xx"
         last = _parse(job.get("last_success_at"))
         return f"Haftada bir; sıradaki en erken {_iso(last + timedelta(days=7))}" if last else "Haftada bir; ilk çalışma hemen"
 
