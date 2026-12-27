@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 新增 `SCHEDULE_ANALYZE_AFTER_CLOSE`（默认关闭）：每个定时点只分析自上一个定时点以来已收盘的市场，避免冬令时在美股盘中（土耳其 23:15）用未定型价格生成信号；按交易所日历处理夏令时、半日市与休市
+- [修复] 大盘复盘日期改用市场本地日期，土耳其午夜后生成的美股复盘不再标成次日；Telegram 机器人将 06:00 前完成的分析归入前一晚报告
 - [新功能] 新增信号成绩单（`src/services/signal_scorecard.py`）：Telegram `/karne` 与每周五周报将全部信号（含"观望"）与 BIST 100 / S&P 500 同期收益比较，并检验"减仓"是否真的弱于"观望"；按周重采样置信区间，不足 30 条或 8 周时不下结论
 - [新功能] Telegram 机器人新增引导式买卖登记（`scripts/telegram_bot.py`）：`🟢 Aldım` / `🔴 Sattım` 按钮或 `/aldim`、`/sattim` 依次询问股票、数量、价格，确认后才写入；不完整语句（如 `THYAO 50 sattım`）只追问缺失项；卖出不得超过持仓，价格偏离最新价 20% 以上会提示，最近一笔可在 10 分钟内撤销；消息框下方新增常驻快捷按钮
 - [改进] 组合菜单以"导入组合 / 使用说明"替换"通知时间"按钮，一次性导入说明以 Midas 截图为首选；Gist 命令保留但不在菜单中展示

@@ -618,6 +618,40 @@ def get_open_markets_today() -> Set[str]:
     return result
 
 
+def get_markets_closed_between(start: datetime, end: datetime) -> Set[str]:
+    """
+    Get markets whose regular session closed in (start, end]; both must be timezone-aware.
+
+    Handles daylight saving, half days and holidays through the exchange calendars.
+    Fail-open like ``get_open_markets_today``: a market whose calendar fails is included.
+    """
+    if not _XCALS_AVAILABLE:
+        return set(MARKET_TIMEZONE)
+    result: Set[str] = set()
+    for mkt, tz_name in MARKET_TIMEZONE.items():
+        try:
+            tz = ZoneInfo(tz_name)
+            cal = xcals.get_calendar(MARKET_EXCHANGE[mkt])
+            last_session = cal.last_session
+            day = start.astimezone(tz).date()
+            while day <= end.astimezone(tz).date():
+                close = None
+                if day > last_session.date():
+                    # Some calendars (XSHG) end with the published holidays: assume weekdays at the usual hour.
+                    if day.weekday() < 5:
+                        usual = cal.session_close(last_session).tz_convert(tz_name).time()
+                        close = datetime.combine(day, usual, tzinfo=tz)
+                elif cal.is_session(day.isoformat()):
+                    close = cal.session_close(day.isoformat())
+                if close is not None and start < close <= end:
+                    result.add(mkt)
+                day += timedelta(days=1)
+        except Exception as e:
+            logger.warning("get_markets_closed_between fail-open for %s: %s", mkt, e)
+            result.add(mkt)
+    return result
+
+
 def compute_effective_region(
     config_region: str, open_markets: Set[str]
 ) -> Optional[str]:

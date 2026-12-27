@@ -27,7 +27,7 @@ import json
 import multiprocessing
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 from dotenv import dotenv_values
 from src.config import setup_env
@@ -461,6 +461,24 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _markets_due_after_close(config: Config, args: argparse.Namespace) -> Optional[Set[str]]:
+    """Markets that closed since the previous daily slot; None = rule off or not a scheduled slot."""
+    from src.scheduler import current_schedule_window
+
+    window = current_schedule_window()
+    if (
+        window is None
+        or getattr(config, 'schedule_analyze_after_close', False) is not True
+        or getattr(args, 'force_run', False)
+        or not getattr(config, 'trading_day_check_enabled', True)
+    ):
+        return None
+
+    from src.core.trading_calendar import get_markets_closed_between
+
+    return get_markets_closed_between(*window)
+
+
 def _compute_trading_day_filter(
     config: Config,
     args: argparse.Namespace,
@@ -485,7 +503,8 @@ def _compute_trading_day_filter(
         compute_effective_region,
     )
 
-    open_markets = get_open_markets_today()
+    due_markets = _markets_due_after_close(config, args)
+    open_markets = get_open_markets_today() if due_markets is None else due_markets
     filtered_codes = []
     for code in stock_codes:
         mkt = get_market_for_stock(code)
@@ -1082,6 +1101,12 @@ def run_full_analysis(
     from src.core.pipeline import StockAnalysisPipeline
 
     try:
+        due_markets = _markets_due_after_close(config, args)
+        if due_markets is not None:
+            if not due_markets:
+                logger.info("自上一个定时点以来没有市场收盘，跳过本次定时分析。")
+                return True
+            logger.info("本次定时分析仅覆盖已收盘市场: %s", ",".join(sorted(due_markets)))
         _refresh_stock_index_cache_for_analysis(config)
         if portfolio_stock_codes is not None:
             stock_codes = portfolio_stock_codes
@@ -1162,8 +1187,9 @@ def run_full_analysis(
             and not args.no_market_review
             and (market_review_region or '') != ''
         )
+        # A slot that defers the review market (e.g. US) still needs context for its own stocks.
         should_use_daily_market_context = (
-            should_run_market_review
+            (should_run_market_review or (due_markets is not None and market_review_requested))
             and getattr(config, 'daily_market_context_enabled', True)
         )
         analysis_reference_time = datetime.now(timezone.utc)

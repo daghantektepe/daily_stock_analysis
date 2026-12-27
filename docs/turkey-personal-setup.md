@@ -156,6 +156,17 @@ SCHEDULE_ENABLED=true
 SCHEDULE_TIMES=09:15,18:30
 ```
 
+BIST ve ABD hisselerini birlikte izliyorsan her borsayı yalnızca kendi kapanışından sonra, günde bir kez analiz ettirebilirsin:
+
+```bash
+SCHEDULE_TIMES=00:45,23:15
+SCHEDULE_ANALYZE_AFTER_CLOSE=true
+```
+
+- **23:15:** BIST ve Avrupa. Yaz saatinde ABD de (kapanış 23:00) bu saatte analiz edilir.
+- **00:45:** Yalnızca kışın ABD (kapanış 00:00). Yeni kapanan borsa yoksa (yaz, hafta sonu, tatil) hiçbir şey çalışmaz.
+- Telegram botu 06:00'dan önce biten raporu bir önceki akşamın raporuna ekler. `reports/` klasöründeki dosya adı ise takvim gününü kullanır.
+
 `GEMINI_API_KEY` boş bırakılırsa zincir yine çalışır: Claude → Gemini CLI → Codex → Ollama. Sadece çok-agent (debate) modu ve "hisseye sor" sohbeti kullanılamaz.
 
 ### 3.1 İsteğe bağlı: boğa/ayı tartışması (debate)

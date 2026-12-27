@@ -18,10 +18,32 @@ import re
 import signal
 import threading
 import time
-from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Sequence, Union
+from contextvars import ContextVar
+from datetime import datetime, timedelta
+from functools import partial
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 logger = logging.getLogger(__name__)
+
+# (previous slot, this slot] while a daily slot runs; None for manual and run-immediately runs.
+_SCHEDULE_WINDOW: ContextVar[Optional[Tuple[datetime, datetime]]] = ContextVar("schedule_window", default=None)
+
+
+def current_schedule_window() -> Optional[Tuple[datetime, datetime]]:
+    """Time span covered by the daily slot being executed, or None outside scheduled slots."""
+    return _SCHEDULE_WINDOW.get()
+
+
+def schedule_slot_window(slot: str, schedule_times: Sequence[str], now: datetime) -> Tuple[datetime, datetime]:
+    """Return (previous slot, latest occurrence of ``slot`` up to ``now``] as aware datetimes."""
+    def latest(hhmm: str, limit: datetime) -> datetime:
+        hour, minute = (int(part) for part in hhmm.split(":"))
+        moment = limit.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        return moment if moment <= limit else moment - timedelta(days=1)
+
+    end = latest(slot, now)
+    start = max(latest(item, end - timedelta(minutes=1)) for item in {slot, *schedule_times})
+    return start.astimezone(), end.astimezone()
 
 
 def normalize_schedule_times(
@@ -230,7 +252,7 @@ class Scheduler:
         previous_times = list(self.schedule_times)
         self._cancel_daily_job()
         self._daily_jobs = [
-            self.schedule.every().day.at(candidate).do(self._safe_run_task)
+            self.schedule.every().day.at(candidate).do(partial(self._safe_run_task, candidate))
             for candidate in candidates
         ]
         self._daily_job = self._daily_jobs[0] if self._daily_jobs else None
@@ -278,11 +300,14 @@ class Scheduler:
         """Public wrapper for runtime scheduler reconciliation."""
         self._refresh_daily_schedule_if_needed()
 
-    def _safe_run_task(self):
-        """安全执行任务（带异常捕获）"""
+    def _safe_run_task(self, slot: Optional[str] = None):
+        """安全执行任务（带异常捕获）；``slot`` 为触发本次执行的每日时间点"""
         if self._task_callback is None:
             return
 
+        token = _SCHEDULE_WINDOW.set(
+            schedule_slot_window(slot, self.schedule_times, datetime.now()) if slot else None
+        )
         try:
             logger.info("=" * 50)
             logger.info(f"定时任务开始执行 - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
@@ -294,6 +319,8 @@ class Scheduler:
 
         except Exception as e:
             logger.exception(f"定时任务执行失败: {e}")
+        finally:
+            _SCHEDULE_WINDOW.reset(token)
 
     def add_background_task(
         self,

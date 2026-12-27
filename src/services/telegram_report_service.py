@@ -169,7 +169,8 @@ def parse_date_arg(token: str, *, today: Optional[date] = None) -> Optional[str]
     raw = (token or "").strip().lower()
     if not raw:
         return None
-    ref = today or datetime.now().date()
+    # Same report day as the queries below: runs before 06:00 belong to the previous evening.
+    ref = today or (datetime.now() - timedelta(hours=6)).date()
     if raw in ("bugun", "bugün", "today"):
         return ref.isoformat()
     if raw in ("dun", "dün", "yesterday"):
@@ -280,7 +281,7 @@ class TelegramReportService:
         with self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT date(created_at) AS d, code, operation_advice, created_at
+                SELECT date(created_at, '-6 hours') AS d, code, operation_advice, created_at
                 FROM analysis_history
                 WHERE created_at IS NOT NULL
                 ORDER BY d DESC, created_at DESC
@@ -327,9 +328,9 @@ class TelegramReportService:
                 """
                 SELECT code, name, sentiment_score, operation_advice, trend_prediction,
                        analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
-                       created_at, date(created_at) AS report_date
+                       created_at, date(created_at, '-6 hours') AS report_date
                 FROM analysis_history
-                WHERE date(created_at) = ?
+                WHERE date(created_at, '-6 hours') = ?
                 ORDER BY created_at DESC, id DESC
                 """,
                 (target_date,),
@@ -381,14 +382,14 @@ class TelegramReportService:
             params: List[Any] = list(candidates)
             where = f"UPPER(code) IN ({placeholders})"
             if target_date:
-                where += " AND date(created_at) = ?"
+                where += " AND date(created_at, '-6 hours') = ?"
                 params.append(target_date)
             params.append(max(1, limit))
             raw_rows = conn.execute(
                 f"""
                 SELECT code, name, sentiment_score, operation_advice, trend_prediction,
                        analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
-                       created_at, date(created_at) AS report_date
+                       created_at, date(created_at, '-6 hours') AS report_date
                 FROM analysis_history
                 WHERE {where}
                 ORDER BY created_at DESC, id DESC
@@ -720,7 +721,7 @@ class TelegramReportService:
                 """
                 SELECT code, name, sentiment_score, operation_advice, trend_prediction,
                        analysis_summary, ideal_buy, secondary_buy, stop_loss, take_profit,
-                       created_at, date(created_at) AS report_date
+                       created_at, date(created_at, '-6 hours') AS report_date
                 FROM analysis_history
                 ORDER BY created_at DESC, id DESC
                 """

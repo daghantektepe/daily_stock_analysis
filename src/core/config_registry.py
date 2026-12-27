@@ -3421,6 +3421,32 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
         ],
         "warning_codes": ["restart_required"],
     },
+    "SCHEDULE_ANALYZE_AFTER_CLOSE": {
+        "title": "Analyze Each Market After Its Close",
+        "description": "Each scheduled time only analyzes markets that closed since the previous scheduled time.",
+        "category": "system",
+        "data_type": "boolean",
+        "ui_control": "switch",
+        "is_sensitive": False,
+        "is_required": False,
+        "is_editable": True,
+        "default_value": "false",
+        "options": [],
+        "validation": {},
+        "display_order": 12,
+        "help_key": "settings.system.SCHEDULE_ANALYZE_AFTER_CLOSE",
+        "examples": [
+            "SCHEDULE_ANALYZE_AFTER_CLOSE=true",
+            "SCHEDULE_TIMES=00:45,23:15",
+        ],
+        "docs": [
+            {
+                "label": "Full Guide: Other Settings",
+                "href": "https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/full-guide.md#其他配置",
+            },
+        ],
+        "warning_codes": ["local_timezone"],
+    },
     "TRADING_DAY_CHECK_ENABLED": {
         "title": "Trading Day Check",
         "description": "Skip analysis on non-trading days. Set to false or use --force-run to override.",

@@ -697,6 +697,17 @@ const settingsHelpZhCN: SettingsHelpMap = {
       'CLI 参数和运行模式也会影响最终行为；修改后需重启非 schedule 进程后生效。',
     ],
   },
+  'settings.system.SCHEDULE_ANALYZE_AFTER_CLOSE': {
+    title: '收盘后分析各市场',
+    summary: '每个定时点只分析自上一个定时点以来已收盘的市场。',
+    usage: '默认 false；自选股跨时区时，配合多个定时执行时间开启。',
+    valueNotes: [
+      '按交易所日历判断收盘，自动处理夏令时、半日市和休市日；每个交易日各市场只分析一次。',
+      '定时点建议晚于收盘约 30 分钟；没有市场收盘的定时点会直接跳过。',
+    ],
+    impact: ['仅影响定时任务；手动运行、立即执行和 --force-run 不受影响。'],
+    notes: ['关闭“交易日检查”时本设置不生效。'],
+  },
   'settings.system.TRADING_DAY_CHECK_ENABLED': {
     title: '交易日检查',
     summary: '控制非交易日是否跳过分析。',
@@ -1895,6 +1906,17 @@ const settingsHelpEnUS: SettingsHelpMap = {
       'This is a startup-time setting for non-schedule mode; saving it will not trigger analysis in the running WebUI/API process.',
       'CLI arguments and run mode can also affect final behavior. Restart a non-schedule process for changes to take effect.',
     ],
+  },
+  'settings.system.SCHEDULE_ANALYZE_AFTER_CLOSE': {
+    title: 'Analyze Each Market After Its Close',
+    summary: 'Each scheduled time only analyzes markets that closed since the previous scheduled time.',
+    usage: 'Default false. Enable it with several scheduled times when your watchlist spans time zones.',
+    valueNotes: [
+      'Uses exchange calendars, so daylight saving, half days, and holidays are handled; each session is analyzed once.',
+      'Pick times about 30 minutes after a close. A scheduled time with no newly closed market is skipped.',
+    ],
+    impact: ['Affects scheduled runs only; manual runs, run-immediately, and --force-run are unchanged.'],
+    notes: ['Has no effect when the trading day check is disabled.'],
   },
   'settings.system.TRADING_DAY_CHECK_ENABLED': {
     title: 'Trading Day Check',
