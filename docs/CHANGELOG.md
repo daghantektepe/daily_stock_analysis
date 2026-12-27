@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] 新增信号成绩单（`src/services/signal_scorecard.py`）：Telegram `/karne` 与每周五周报将全部信号（含"观望"）与 BIST 100 / S&P 500 同期收益比较，并检验"减仓"是否真的弱于"观望"；按周重采样置信区间，不足 30 条或 8 周时不下结论
 - [新功能] Telegram 机器人新增引导式买卖登记（`scripts/telegram_bot.py`）：`🟢 Aldım` / `🔴 Sattım` 按钮或 `/aldim`、`/sattim` 依次询问股票、数量、价格，确认后才写入；不完整语句（如 `THYAO 50 sattım`）只追问缺失项；卖出不得超过持仓，价格偏离最新价 20% 以上会提示，最近一笔可在 10 分钟内撤销；消息框下方新增常驻快捷按钮
 - [改进] 组合菜单以"导入组合 / 使用说明"替换"通知时间"按钮，一次性导入说明以 Midas 截图为首选；Gist 命令保留但不在菜单中展示
 - [修复] 刚导入且尚无价格与分析记录的持仓显示"VERİ BEKLENİYOR"，不再误报 TUT（`resolve_position_decision`）

@@ -226,6 +226,7 @@ P5 通过 sidecar 表保存用户反馈和后验结果，不扩展 `decision_sig
 - 当前 `engine_version=decision-signal-v1`。
 - 后验评估只支持日线可验证的 `1d/3d/5d/10d`；`intraday/swing/long`、非方向动作、缺价和 forward bars 不足会写入 `eval_status=unable` 与明确 `unable_reason`。
 - 评估时冻结 action、market、market_phase、source_type、source_agent、plan_quality、data_quality_level、holding_state 等统计维度，历史统计不依赖后续 live join。
+- 信号成绩单（`src/services/signal_scorecard.py`，Telegram `/karne` 与每周五周报）是独立的只读口径，不写入上述表，也不改变 `engine_version`：统计近 90 天全部动作（含 `watch`），每只股票每个交易日只取最后一条信号，比较其后 5 个指数交易日的收益与同期 BIST 100 / SPY 的差值；另按同一市场同一天比较"买入"与"观望"、"减仓/卖出"与"观望"。置信区间按周整体重采样，样本少于 30 条或少于 8 个不同周时只显示"为时尚早"，不给结论。无基准指数的市场、缺价以及 BIST 上超出涨跌停可能范围的收益（未复权拆股）计为不可测量。
 
 ## 脱敏与低敏边界
 

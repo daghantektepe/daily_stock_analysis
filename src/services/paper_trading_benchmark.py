@@ -1202,6 +1202,18 @@ def _quant_paper_weekly_text() -> str:
         return ""
 
 
+def _signal_scorecard_weekly_text(db_manager: Optional[Any], market: Optional[str], now: datetime) -> str:
+    """Every signal (watch included) against its index, for the weekly report ("" without signals)."""
+    try:
+        from src.services.signal_scorecard import build_signal_scorecard, format_signal_scorecard
+
+        card = build_signal_scorecard(db_manager=db_manager, market=market, now=now.astimezone(timezone.utc))
+        return format_signal_scorecard(card) if card["measured"] else ""
+    except Exception as exc:  # noqa: BLE001 - optional weekly section, fail-open
+        logger.warning("[weekly-report] signal scorecard section skipped: %s", exc)
+        return ""
+
+
 def maybe_send_weekly_performance_report(
     *,
     notifier: Any = None,
@@ -1244,6 +1256,7 @@ def maybe_send_weekly_performance_report(
         from src.config import get_config
 
         cfg = get_config()
+        scorecard_text = _signal_scorecard_weekly_text(db_manager, market, local_now)
         if bool(getattr(cfg, "notification_simple_mode", False)):
             from src.services.simple_investor_brief import build_simple_investor_brief
             from src.services.simple_notification import format_simple_morning_summary
@@ -1259,6 +1272,8 @@ def maybe_send_weekly_performance_report(
             scanner_text = _live_scanner_weekly_text()
             if scanner_text:
                 text = f"{text}\n{scanner_text}"
+            if scorecard_text:
+                text = f"{text}\n\n{scorecard_text}"
             if notifier is None:
                 from src.notification import NotificationService
 
@@ -1301,6 +1316,8 @@ def maybe_send_weekly_performance_report(
             text = f"{text}\n\n{quant_text}" if text else quant_text
         if scanner_text:
             text = f"{text}\n\n{scanner_text}" if text else scanner_text
+        if scorecard_text:
+            text = f"{text}\n\n{scorecard_text}" if text else scorecard_text
         if notifier is None:
             from src.notification import NotificationService
 

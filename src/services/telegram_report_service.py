@@ -15,6 +15,7 @@ state, and Tavily budget state to serve interactive Telegram queries:
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 import urllib.request
@@ -480,6 +481,7 @@ class TelegramReportService:
                 "• /radar [bist|abd|eu|ipo] — 1. Aşama BIST + ABD + Avrupa fırsat taraması",
                 "• /qvm [bist|abd|eu|hepsi] — Kalite + Değer + Momentum sıralaması",
                 "• /hisse THYAO [tarih] — Detaylı rapor + son 5 gün puanı",
+                "• /karne — Sinyaller işe yarıyor mu? Hepsi endekse göre (her cuma raporda da gelir)",
                 "• /tarihler — Rapor bulunan son 15 gün",
                 "• /durum — 120G ileri sınav, kripto tarayıcı ve Tavily kotası",
             ]
@@ -948,6 +950,8 @@ class TelegramReportService:
             return self._handle_crypto_command(args, today=today)
         if cmd in ("hisse", "stock", "detay"):
             return self.handle_stock_command(args, today=today)
+        if cmd in ("karne", "scorecard"):
+            return self._handle_scorecard_command(), self.main_menu_keyboard()
         if cmd in ("tarihler", "dates", "gunler", "günler"):
             msg, top_dates = self.format_dates_list()
             kb = None
@@ -1196,6 +1200,16 @@ class TelegramReportService:
         from src.services.midas_portfolio_service import MidasPortfolioService
 
         return MidasPortfolioService(db_path=str(self.db_path), report_service=self).format_tut_report()
+
+    @staticmethod
+    def _handle_scorecard_command() -> str:
+        from src.services.signal_scorecard import build_signal_scorecard, format_signal_scorecard
+
+        try:
+            return format_signal_scorecard(build_signal_scorecard())
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Sinyal karnesi hazırlanamadı: %s", exc)
+            return f"⚠️ Sinyal karnesi hazırlanamadı: {exc}"
 
     def _handle_portfolio_command(self, args: Sequence[str], *, raw_text: str = "") -> str:
         from src.services.midas_gist_bridge import format_hourly_portfolio_update, sync_midas_from_gist
@@ -1478,6 +1492,7 @@ class TelegramReportService:
             [
                 {"text": "🏆 QVM", "callback_data": "/qvm"},
                 {"text": "📡 Hisse Radarı", "callback_data": "/radar"},
+                {"text": "📋 Karne", "callback_data": "/karne"},
                 {"text": "🖥️ Durum", "callback_data": "/durum"},
             ],
         ]

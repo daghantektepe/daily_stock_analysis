@@ -55,6 +55,7 @@ BOT_COMMANDS = [
     {"command": "qvm", "description": "QVM (Kalite+Değer+Momentum) sıralaması"},
     {"command": "kripto", "description": "100+ kripto tarayıcı, sinyaller ve derin coin analizi"},
     {"command": "hisse", "description": "Tek hisse detayı (/hisse THYAO [tarih])"},
+    {"command": "karne", "description": "Sinyal karnesi: öneriler endekse göre işe yarıyor mu?"},
     {"command": "tarihler", "description": "Rapor bulunan son tarihler"},
     {"command": "durum", "description": "Sunucu, 120G ileri sınav ve kripto durumu"},
     {"command": "yardim", "description": "Komut menüsü ve butonlar"},
