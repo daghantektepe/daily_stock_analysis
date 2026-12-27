@@ -11,7 +11,18 @@ const serverLines = [runDiagnostics, runFlow]
   // Put a value where the f-string has a plain placeholder: {news_result_count} -> 5.
   .map((line) => line.trim().replace(/\{[^{}'"]*\}/g, '5'));
 
+const providers = import.meta.glob('../../../../../data_provider/*_fetcher.py', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const providerErrors = Object.values(providers)
+  .flatMap((source) => [...source.matchAll(/^\s*raise (?:DataFetchError|RateLimitError|TimeoutError|RuntimeError)\(f?"([^"]*)"/gm)])
+  .map((match) => match[1].replace(/\{[^{}]*\}/g, 'X1'))
+  .filter((text) => CHINESE.test(text));
+
 describe('localizeServerText', () => {
+  it.each(['tr', 'en'] as const)('covers the errors data providers raise (%s)', (language) => {
+    expect(providerErrors.length).toBeGreaterThan(20);
+    expect(providerErrors.map((text) => localizeServerText(text, language)).filter((text) => CHINESE.test(text))).toEqual([]);
+  });
+
   it.each(['tr', 'en'] as const)('covers every Chinese text the server builds (%s)', (language) => {
     expect(serverLines.length).toBeGreaterThan(100);
     expect(serverLines.filter((line) => CHINESE.test(localizeServerText(line, language)))).toEqual([]);
@@ -26,6 +37,8 @@ describe('localizeServerText', () => {
     ['LLM deepseek/deepseek-flash 失败：未知错误', 'LLM deepseek/deepseek-flash başarısız: bilinmeyen hata', 'LLM deepseek/deepseek-flash failed: unknown error'],
     ['日线K线 YfinanceFetcher 成功，返回 250 条', 'Günlük fiyatlar YfinanceFetcher başarılı, 250 kayıt', 'Daily bars YfinanceFetcher succeeded, 250 records'],
     ['日线K线 YfinanceFetcher 失败：Yahoo Finance 未查询到 THYAO.IS 的数据', 'Günlük fiyatlar YfinanceFetcher başarısız: Yahoo Finance THYAO.IS için veri bulunamadı', 'Daily bars YfinanceFetcher failed: Yahoo Finance no data found for THYAO.IS'],
+    ['日线K线 BaostockFetcher 失败：[BaostockFetcher] NOKIA.HE: Baostock 查询失败: 股票代码应为9位，请检查。格式示例：sh.600000。', 'Günlük fiyatlar BaostockFetcher başarısız: [BaostockFetcher] NOKIA.HE: Baostock sorgusu başarısız: hisse kodu 9 karakter olmalı, örnek: sh.600000.', 'Daily bars BaostockFetcher failed: [BaostockFetcher] NOKIA.HE: Baostock query failed: the stock code must have 9 characters, example: sh.600000.'],
+    ['Akshare 所有渠道获取失败: ak.stock_zh_a_hist_tx 调用超过 30s，已放弃等待', 'Akshare hiçbir kaynaktan veri alınamadı: ak.stock_zh_a_hist_tx 30s içinde yanıt vermedi, beklenmedi', 'Akshare could not get data from any source: ak.stock_zh_a_hist_tx gave no answer within 30s, stopped waiting'],
     ['telegram 通知失败：请求超时', 'telegram: bildirim gönderilemedi: istek zaman aşımına uğradı', 'telegram: notification failed: request timed out'],
     ['未进入本次分析输入：daily_bars_missing', 'Bu analize girmedi: daily_bars_missing', 'Not included in this analysis: daily_bars_missing'],
     ['输入上下文已组装，可用块 4', 'Analiz girdisi hazır, kullanılabilir veri bloğu: 4', 'Analysis input ready, available blocks: 4'],

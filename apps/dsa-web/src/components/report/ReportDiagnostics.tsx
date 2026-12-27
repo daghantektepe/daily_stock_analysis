@@ -289,7 +289,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
               <StatusDot tone={statusStyle.tone} className="h-1.5 w-1.5" />
               {statusLabel}
             </Badge>
-            <span className="hidden home-accent-chip px-2 py-0.5 text-xs text-muted-text md:inline-flex">
+            <span className="home-accent-chip px-2 py-0.5 text-xs text-muted-text max-xl:!hidden">
               {text.scope}
             </span>
             <ChevronDown className="h-4 w-4 text-muted-text transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -297,7 +297,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
         </summary>
 
         <div className="home-divider space-y-4 border-t px-4 pb-4 pt-3">
-          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0 space-y-2">
               <p className="text-sm leading-6 text-foreground">
                 {visibleSummary.reason}
