@@ -66,9 +66,9 @@ describe('AgentBackendStatusPanel', () => {
 
     await waitFor(() => expect(getStatus).toHaveBeenCalledTimes(1));
     expect(previewStatus).not.toHaveBeenCalled();
-    expect(await screen.findByText('Default model')).toBeInTheDocument();
-    expect(screen.getByText('Can try')).toBeInTheDocument();
-    expect(screen.getByText(/does not sign in, call a model, or read stock data/)).toBeInTheDocument();
+    expect(await screen.findByText('Varsayılan model')).toBeInTheDocument();
+    expect(screen.getByText('Denenebilir')).toBeInTheDocument();
+    expect(screen.getByText(/Oturum açmaz, model çağırmaz, hisse verisi okumaz/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /smoke test/i })).not.toBeInTheDocument();
   });
 
@@ -83,8 +83,8 @@ describe('AgentBackendStatusPanel', () => {
       maskToken: '******',
     }));
     expect(getStatus).not.toHaveBeenCalled();
-    expect(await screen.findByText('Codex Agent')).toBeInTheDocument();
-    expect(screen.getByText('Experimental')).toBeInTheDocument();
+    expect(await screen.findByText('Codex Ajanı')).toBeInTheDocument();
+    expect(screen.getByText('Deneysel')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /smoke test/i })).not.toBeInTheDocument();
   });
 
@@ -110,13 +110,13 @@ describe('AgentBackendStatusPanel', () => {
       second.resolve(litellmStatus);
       await second.promise;
     });
-    expect(await screen.findByText('Default model')).toBeInTheDocument();
+    expect(await screen.findByText('Varsayılan model')).toBeInTheDocument();
 
     await act(async () => {
       first.resolve(codexStatus);
       await first.promise;
     });
-    expect(screen.queryByText('Codex Agent')).not.toBeInTheDocument();
+    expect(screen.queryByText('Codex Ajanı')).not.toBeInTheDocument();
   });
 
   it('shows the Codex multi-agent conflict without making a status request', async () => {
@@ -131,10 +131,10 @@ describe('AgentBackendStatusPanel', () => {
       onUseSingleAgent,
     });
 
-    expect(screen.getByRole('button', { name: 'Refresh status' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Durumu yenile' })).toBeDisabled();
     expect(getStatus).not.toHaveBeenCalled();
     expect(previewStatus).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to Single Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tek Ajan\'a geç' }));
     expect(onUseSingleAgent).toHaveBeenCalledTimes(1);
   });
 
@@ -148,10 +148,10 @@ describe('AgentBackendStatusPanel', () => {
     });
     renderPanel({ onEnableAgentMode });
 
-    expect((await screen.findAllByText(/Agent Mode is disabled/)).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Enable Agent Mode').length).toBeGreaterThanOrEqual(2);
+    expect((await screen.findAllByText(/Ajan Modu kapalı/)).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Ajan Modunu açın')).toBeInTheDocument();
     expect(screen.queryByText('internal message must not be shown')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Agent Mode' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajan Modunu aç' }));
     expect(onEnableAgentMode).toHaveBeenCalledTimes(1);
   });
 
@@ -160,8 +160,8 @@ describe('AgentBackendStatusPanel', () => {
     renderPanel();
 
     expect(await screen.findByText('temporary read failed')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
-    expect(await screen.findByText('Default model')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Durumu yenile' }));
+    expect(await screen.findByText('Varsayılan model')).toBeInTheDocument();
     expect(getStatus).toHaveBeenCalledTimes(2);
   });
 });

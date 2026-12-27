@@ -42,7 +42,7 @@ describe('LoginPage', () => {
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'passwd7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish setup and sign in' }));
 
-    expect(await screen.findByText('The two passwords do not match')).toBeInTheDocument();
+    expect(await screen.findByText('İki şifre birbiriyle eşleşmiyor')).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Admin password')).toHaveAttribute('data-appearance', 'login');
     expect(screen.getByLabelText('Confirm password')).toHaveAttribute('data-appearance', 'login');

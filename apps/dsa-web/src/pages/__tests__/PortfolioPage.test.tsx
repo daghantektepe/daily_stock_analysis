@@ -424,8 +424,8 @@ describe('PortfolioPage FX refresh', () => {
     expect(screen.getByText('AI Risk Sinyalleri')).toBeInTheDocument();
     expect(screen.getByText(/Risk sinyali: 2/)).toBeInTheDocument();
     expect(screen.getByText(/Sat: 1 · Azalt: 0 · Uyarı: 1/)).toBeInTheDocument();
-    expect(screen.getByText('600519 · Sell')).toBeInTheDocument();
-    expect(screen.getByText('300750 · Alert')).toBeInTheDocument();
+    expect(screen.getByText('600519 · Sat')).toBeInTheDocument();
+    expect(screen.getByText('300750 · Uyarı')).toBeInTheDocument();
     expect(screen.queryByText('600519 · sell')).not.toBeInTheDocument();
     expect(screen.queryByText('300750 · alert')).not.toBeInTheDocument();
   });
@@ -797,7 +797,7 @@ describe('PortfolioPage FX refresh', () => {
     render(<PortfolioPage />);
 
     expect(await screen.findByText('已加载风险')).toBeInTheDocument();
-    expect(await screen.findByText('AI signals degraded')).toBeInTheDocument();
+    expect(await screen.findByText('AI sinyalleri eksik')).toBeInTheDocument();
     expect(screen.getByText(/latest AAPL failed/)).toBeInTheDocument();
   });
 

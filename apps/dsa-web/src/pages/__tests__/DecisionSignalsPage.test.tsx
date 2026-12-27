@@ -884,7 +884,7 @@ describe('DecisionSignalsPage', () => {
     await waitFor(() => expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(2));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Watch')).toBeInTheDocument();
+    expect(within(dialog).getByText('İzle')).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));
@@ -934,7 +934,7 @@ describe('DecisionSignalsPage', () => {
     ).toHaveLength(2));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Watch')).toBeInTheDocument();
+    expect(within(dialog).getByText('İzle')).toBeInTheDocument();
   }, 15_000);
 
   it('keeps the preview visible and renders structured persist guardrail errors', async () => {

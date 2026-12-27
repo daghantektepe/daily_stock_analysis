@@ -33,7 +33,7 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('Stock List')).toBeInTheDocument();
+    expect(screen.getByLabelText('İzleme Listesi')).toBeInTheDocument();
   });
 
   it('localizes TickFlow field descriptions using English help summary in non-Chinese UI', () => {
@@ -65,8 +65,8 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('TickFlow Priority')).toBeInTheDocument();
-    expect(screen.getByText(/Controls where TickFlow sits in the A-share daily K-line provider fallback chain/)).toBeInTheDocument();
+    expect(screen.getByLabelText('TickFlow Günlük Mum Önceliği')).toBeInTheDocument();
+    expect(screen.getByText(/günlük mum veri kaynakları sırasındaki yerini belirler/)).toBeInTheDocument();
     expect(screen.queryByText(/Priority for TickFlow daily K-line fetcher/)).not.toBeInTheDocument();
   });
   it('uses schema key for TickFlow help summary when the runtime item key differs', () => {
@@ -98,8 +98,8 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('TickFlow Priority')).toBeInTheDocument();
-    expect(screen.getByText(/Controls where TickFlow sits in the A-share daily K-line provider fallback chain/)).toBeInTheDocument();
+    expect(screen.getByLabelText('TickFlow Günlük Mum Önceliği')).toBeInTheDocument();
+    expect(screen.getByText(/günlük mum veri kaynakları sırasındaki yerini belirler/)).toBeInTheDocument();
     expect(screen.queryByText(/Priority for TickFlow daily K-line fetcher/)).not.toBeInTheDocument();
   });
   it('renders sensitive field metadata and validation errors', () => {
@@ -141,7 +141,7 @@ describe('SettingsField', () => {
     expect(screen.getByText('Gizli')).toBeInTheDocument();
     expect(screen.getByText('API Key required')).toBeInTheDocument();
 
-    const input = screen.getByLabelText('OPENAI_API_KEY');
+    const input = screen.getByLabelText('OpenAI API Anahtarı');
     fireEvent.focus(input);
     fireEvent.change(input, {
       target: { value: 'updated-secret' },
@@ -179,7 +179,7 @@ describe('SettingsField', () => {
     );
 
     expect(screen.getAllByRole('button', { name: 'Göster' })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Sil' })).toHaveLength(2);
   });
 
   it('allows optional select fields to be cleared when schema provides an empty option', () => {
@@ -217,7 +217,7 @@ describe('SettingsField', () => {
       />
     );
 
-    const select = screen.getByLabelText('Notification Minimum Severity');
+    const select = screen.getByLabelText('En Düşük Bildirim Önemi');
     expect(screen.getByRole('option', { name: 'Ayarlı değil' })).not.toBeDisabled();
     expect(screen.queryByRole('option', { name: 'Seçin' })).not.toBeInTheDocument();
 
@@ -256,7 +256,7 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('Generation Backend')).toHaveValue('litellm');
+    expect(screen.getByLabelText('Analiz Üretim Yöntemi')).toHaveValue('litellm');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -349,7 +349,7 @@ describe('SettingsField', () => {
       />
     );
 
-    const input = screen.getByLabelText('MARKET_REVIEW_REGION') as HTMLInputElement;
+    const input = screen.getByLabelText('Piyasa Özeti Bölgeleri') as HTMLInputElement;
     expect(input).toHaveValue('cn,jp');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 
@@ -394,10 +394,10 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('AGENT_CONTEXT_COMPRESSION_PROFILE')).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '成本优先' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '均衡推荐' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '长上下文原文优先' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Sıkıştırma Profili')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Maliyet odaklı' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Dengeli (önerilen)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Uzun bağlam (önce ham geçmiş)' })).toBeInTheDocument();
   });
 
   it('renders context compression numeric fields when left blank', () => {
@@ -452,8 +452,8 @@ describe('SettingsField', () => {
       </>
     );
 
-    expect(screen.getByLabelText('AGENT_CONTEXT_COMPRESSION_TRIGGER_TOKENS')).toHaveValue(null);
-    expect(screen.getByLabelText('AGENT_CONTEXT_PROTECTED_TURNS')).toHaveValue(null);
+    expect(screen.getByLabelText('Sıkıştırma Token Eşiği')).toHaveValue(null);
+    expect(screen.getByLabelText('Korunan Sohbet Turu Sayısı')).toHaveValue(null);
   });
 
   it('renders custom webhook body template textarea control', () => {
@@ -484,7 +484,7 @@ describe('SettingsField', () => {
       />
     );
 
-    expect(screen.getByLabelText('CUSTOM_WEBHOOK_BODY_TEMPLATE')).toBeInTheDocument();
+    expect(screen.getByLabelText('Özel Webhook İçerik Şablonu')).toBeInTheDocument();
   });
 
   it('opens detailed field help when help metadata is available', () => {
@@ -522,14 +522,14 @@ describe('SettingsField', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'STOCK_LIST yapılandırma yardımı' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme Listesi yapılandırma yardımı' }));
 
-    expect(screen.getByRole('dialog', { name: 'Watchlist' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'İzleme Listesi' })).toBeInTheDocument();
     expect(screen.getByText('STOCK_LIST=600519,300750,002594')).toBeInTheDocument();
     const docLink = screen.getByRole('link', { name: /完整指南/ });
     expect(docLink).toHaveAttribute('href', 'https://example.com/full-guide');
 
-    const closeButtons = screen.getAllByRole('button', { name: 'Close configuration help' });
+    const closeButtons = screen.getAllByRole('button', { name: 'Ayar yardımını kapat' });
     expect(closeButtons[0].tabIndex).toBe(-1);
     const closeButton = closeButtons.find((button) => button.tabIndex !== -1);
     expect(closeButton).toBeDefined();
@@ -542,7 +542,7 @@ describe('SettingsField', () => {
     expect(closeButton).toHaveFocus();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Watchlist' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'İzleme Listesi' })).not.toBeInTheDocument();
   });
 
   it('keeps generation channel help user-facing without env key or examples', () => {
@@ -575,15 +575,15 @@ describe('SettingsField', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Generation Backend yapılandırma yardımı' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analiz Üretim Yöntemi yapılandırma yardımı' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Analysis Generation Method' });
-    expect(dialog).toHaveTextContent('Chooses how the system generates stock analysis');
+    const dialog = screen.getByRole('dialog', { name: 'Analiz Üretim Yöntemi' });
+    expect(dialog).toHaveTextContent('hangi yöntemle üretileceğini seçer');
     expect(dialog).not.toHaveTextContent('GENERATION_BACKEND');
-    expect(dialog).not.toHaveTextContent('Examples');
+    expect(dialog).not.toHaveTextContent('Örnekler');
     expect(dialog).not.toHaveTextContent('Phase 1');
-    expect(dialog).toHaveTextContent('installed and logged in on this machine');
-    expect(dialog).toHaveTextContent('Default model settings continue to use your existing API keys');
+    expect(dialog).toHaveTextContent('bu cihazda kurulu ve oturumu açıksa');
+    expect(dialog).toHaveTextContent('Varsayılan model ayarları mevcut API anahtarlarınızı');
     expect(dialog).not.toHaveTextContent('LiteLLM');
   });
 
@@ -620,12 +620,12 @@ describe('SettingsField', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agent Generation Backend yapılandırma yardımı' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AI Sor Üretim Yöntemi yapılandırma yardımı' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Ask-Stock Generation Method' });
-    expect(dialog).toHaveTextContent('The system chooses the currently available method');
-    expect(dialog).toHaveTextContent('If you are unsure, choose Auto');
-    expect(dialog).toHaveTextContent('This setting only affects the ask-stock assistant');
+    const dialog = screen.getByRole('dialog', { name: 'AI Sor Üretim Yöntemi' });
+    expect(dialog).toHaveTextContent('o an uygun yöntemi seçer');
+    expect(dialog).toHaveTextContent('Emin değilseniz Otomatik');
+    expect(dialog).toHaveTextContent('Bu ayar yalnızca AI Sor');
     expect(dialog).not.toHaveTextContent('LiteLLM');
   });
 

@@ -32,7 +32,7 @@ describe('StockBarItemComponent', () => {
     const actions = screen.getByTestId('history-card-actions');
     const meta = screen.getByTestId('history-card-meta');
 
-    expect(within(actions).getByText('Watch 62')).toBeInTheDocument();
+    expect(within(actions).getByText('İzle 62')).toBeInTheDocument();
     expect(within(actions).getByRole('button', { name: /Delete 贵州茅台股票股份有限公司 history record/ })).toBeInTheDocument();
     expect(within(actions).queryByText('CN · İşlem günü değil')).not.toBeInTheDocument();
     expect(within(meta).getByText('CN · İşlem günü değil')).toBeVisible();
@@ -61,8 +61,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('Avoid 35')).toBeInTheDocument();
-    expect(within(actions).queryByText('Buy 35')).not.toBeInTheDocument();
+    expect(within(actions).getByText('Uzak dur 35')).toBeInTheDocument();
+    expect(within(actions).queryByText('Al 35')).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -81,8 +81,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('Avoid 28')).toBeInTheDocument();
-    expect(within(actions).queryByText('Buy 28')).not.toBeInTheDocument();
+    expect(within(actions).getByText('Uzak dur 28')).toBeInTheDocument();
+    expect(within(actions).queryByText('Al 28')).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -101,7 +101,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).getByText('Hold 48')).toBeInTheDocument();
+    expect(within(actions).getByText('Tut 48')).toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -120,7 +120,7 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Buy 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Al 28')).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 
@@ -140,7 +140,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Hold 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Tut 28')).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
 
     rerender(
@@ -158,7 +158,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Sell 31')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Sat 31')).not.toBeInTheDocument();
     expect(within(actions).getByText(/31/)).toBeInTheDocument();
   });
 
@@ -178,7 +178,7 @@ describe('StockBarItemComponent', () => {
     );
 
     let actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Buy 32')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Al 32')).not.toBeInTheDocument();
     expect(within(actions).getByText(/32/)).toBeInTheDocument();
 
     rerender(
@@ -196,7 +196,7 @@ describe('StockBarItemComponent', () => {
     );
 
     actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Sell 34')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Sat 34')).not.toBeInTheDocument();
     expect(within(actions).getByText(/34/)).toBeInTheDocument();
   });
 
@@ -216,8 +216,8 @@ describe('StockBarItemComponent', () => {
     );
 
     const actions = screen.getByTestId('history-card-actions');
-    expect(within(actions).queryByText('Avoid 28')).not.toBeInTheDocument();
-    expect(within(actions).queryByText('Alert 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Uzak dur 28')).not.toBeInTheDocument();
+    expect(within(actions).queryByText('Uyarı 28')).not.toBeInTheDocument();
     expect(within(actions).getByText(/28/)).toBeInTheDocument();
   });
 });

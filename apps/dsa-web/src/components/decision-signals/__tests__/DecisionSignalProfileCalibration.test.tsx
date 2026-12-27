@@ -139,7 +139,7 @@ describe('DecisionSignalProfileCalibration', () => {
     fireEvent.click(actionButton);
 
     expect(actionButton).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('heading', { name: 'Buy' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Al' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: '3 days' })).not.toBeInTheDocument();
   });
 

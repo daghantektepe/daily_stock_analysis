@@ -366,3 +366,21 @@ describe('decision signal settings guard', () => {
     });
   });
 });
+
+describe('Turkish settings copy', () => {
+  it('translates every settings text without dropping placeholders', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    const keys = (Object.keys(UI_TEXT.en) as (keyof typeof UI_TEXT.en)[]).filter((key) => key.startsWith('settings.'));
+
+    expect(keys.filter((key) => UI_TEXT.tr[key] === UI_TEXT.en[key])).toEqual([]);
+    keys.forEach((key) => expect(placeholders(UI_TEXT.tr[key]), key).toEqual(placeholders(UI_TEXT.en[key])));
+  });
+
+  it('shows Turkish help but keeps the shared examples', () => {
+    const en = getSettingsHelpContent('settings.base.STOCK_LIST', undefined, 'en');
+    const tr = getSettingsHelpContent('settings.base.STOCK_LIST', undefined, 'tr');
+
+    expect(tr?.title).toBe('İzleme Listesi');
+    expect(tr?.examples).toEqual(en?.examples);
+  });
+});

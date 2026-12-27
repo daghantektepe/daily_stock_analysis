@@ -55,6 +55,8 @@ def test_heavy_ci_jobs_are_path_filtered_and_backend_tests_are_sharded() -> None
         "apps/dsa-web/public/**",
         "apps/dsa-web/src/components/settings/llmProviderTemplates.ts",
         "apps/dsa-web/src/locales/settingsHelp.ts",
+        "apps/dsa-web/src/locales/settingsHelpTr.ts",
+        "apps/dsa-web/src/utils/systemConfigI18n.ts",
     } == backend_contract_paths
 
     backend_tests_job = ci["jobs"]["backend-tests"]

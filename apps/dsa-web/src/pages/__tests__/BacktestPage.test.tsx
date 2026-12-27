@@ -118,7 +118,7 @@ describe('BacktestPage', () => {
     const resultRow = screen.getByText('600519').closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
-    expect(rowScope.getByText('Watch')).toBeInTheDocument();
+    expect(rowScope.getByText('İzle')).toBeInTheDocument();
     expect(rowScope.getByText('震荡偏多')).toBeInTheDocument();
     expect(rowScope.getByText('继续持有')).toBeInTheDocument();
     expect(screen.getByText('Yükseliş')).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('BacktestPage', () => {
     const resultRow = codeCell.closest('tr');
     expect(resultRow).not.toBeNull();
     const rowScope = within(resultRow as HTMLElement);
-    expect(rowScope.getByText('Watch')).toBeInTheDocument();
+    expect(rowScope.getByText('İzle')).toBeInTheDocument();
     expect(rowScope.getByText('继续持有')).toBeInTheDocument();
   });
 
@@ -204,8 +204,8 @@ describe('BacktestPage', () => {
     const rowScope = within(resultRow as HTMLElement);
     expect(rowScope.getByText('震荡偏多')).toBeInTheDocument();
     expect(rowScope.getByText('risk alert, avoid buying')).toBeInTheDocument();
-    expect(rowScope.queryByText('Avoid')).not.toBeInTheDocument();
-    expect(rowScope.queryByText('Alert')).not.toBeInTheDocument();
+    expect(rowScope.queryByText('Uzak dur')).not.toBeInTheDocument();
+    expect(rowScope.queryByText('Uyarı')).not.toBeInTheDocument();
   });
 
   it('renders backtest controls and result headings in English UI mode', async () => {

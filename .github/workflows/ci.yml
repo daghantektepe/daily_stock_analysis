@@ -31,6 +31,8 @@ jobs:
               - 'apps/dsa-web/public/**'
               - 'apps/dsa-web/src/components/settings/llmProviderTemplates.ts'
               - 'apps/dsa-web/src/locales/settingsHelp.ts'
+              - 'apps/dsa-web/src/locales/settingsHelpTr.ts'
+              - 'apps/dsa-web/src/utils/systemConfigI18n.ts'
             docker:
               - '*.py'
               - 'api/**'

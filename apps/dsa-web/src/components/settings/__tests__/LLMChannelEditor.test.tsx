@@ -335,20 +335,20 @@ describe('LLMChannelEditor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Base URL yapılandırma yardımı' }));
 
     expect(screen.getByRole('dialog', { name: 'Base URL' })).toBeInTheDocument();
-    expect(screen.getByText('Endpoint root for this channel.')).toBeInTheDocument();
+    expect(screen.getByText('Bu kanalın kök adresi.')).toBeInTheDocument();
     expect(screen.getByText('LLM_DEEPSEEK_BASE_URL=https://api.deepseek.com')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(await screen.findByRole('button', { name: 'Temperature yapılandırma yardımı' }));
 
-    expect(screen.getByRole('dialog', { name: 'Temperature' })).toBeInTheDocument();
-    expect(screen.getByText('Unified runtime sampling temperature.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Sıcaklık (Temperature)' })).toBeInTheDocument();
+    expect(screen.getByText('Çalışma sırasında bütün modeller için geçerli örnekleme sıcaklığı.')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(await screen.findByRole('button', { name: 'Çalışma Zamanı Yetenek Testi yapılandırma yardımı' }));
 
-    expect(screen.getByRole('dialog', { name: 'Runtime Capability Checks' })).toBeInTheDocument();
-    expect(screen.getByText('Select capabilities and run the check. It sends real LLM requests.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Çalışma Zamanı Yetenek Testi' })).toBeInTheDocument();
+    expect(screen.getByText('Yetenekleri seçip denetimi başlatın. Gerçek LLM istekleri gönderilir.')).toBeInTheDocument();
   });
 
   it('hides LiteLLM wording when advanced YAML routing is enabled', () => {

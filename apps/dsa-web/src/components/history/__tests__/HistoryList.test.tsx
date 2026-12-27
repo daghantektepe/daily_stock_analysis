@@ -68,7 +68,7 @@ describe('HistoryList', () => {
     );
 
     expect(screen.getByText('1 seçili')).toBeInTheDocument();
-    expect(screen.getByText('Buy 82')).toBeInTheDocument();
+    expect(screen.getByText('Al 82')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /贵州茅台/i }));
     expect(onItemClick).toHaveBeenCalledWith(1);
@@ -93,8 +93,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Avoid 35')).toBeInTheDocument();
-    expect(screen.queryByText('Buy 35')).not.toBeInTheDocument();
+    expect(screen.getByText('Uzak dur 35')).toBeInTheDocument();
+    expect(screen.queryByText('Al 35')).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for negated buy advice without structured action', () => {
@@ -113,8 +113,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Avoid 28')).toBeInTheDocument();
-    expect(screen.queryByText('Buy 28')).not.toBeInTheDocument();
+    expect(screen.getByText('Uzak dur 28')).toBeInTheDocument();
+    expect(screen.queryByText('Al 28')).not.toBeInTheDocument();
   });
 
   it('uses the unified legacy fallback for backend-aligned hold advice without structured action', () => {
@@ -133,7 +133,7 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Hold 48')).toBeInTheDocument();
+    expect(screen.getByText('Tut 48')).toBeInTheDocument();
     expect(screen.queryByText('Sentiment 48')).not.toBeInTheDocument();
   });
 
@@ -194,9 +194,9 @@ describe('HistoryList', () => {
     expect(screen.getByText('Sentiment 28')).toBeInTheDocument();
     expect(screen.getByText('Sentiment 31')).toBeInTheDocument();
     expect(screen.getByText('Sentiment 33')).toBeInTheDocument();
-    expect(screen.queryByText('Avoid 28')).not.toBeInTheDocument();
-    expect(screen.queryByText('Hold 31')).not.toBeInTheDocument();
-    expect(screen.queryByText('Sell 33')).not.toBeInTheDocument();
+    expect(screen.queryByText('Uzak dur 28')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tut 31')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sat 33')).not.toBeInTheDocument();
   });
 
   it('does not render Chinese financial context legacy advice as an action badge', () => {
@@ -226,8 +226,8 @@ describe('HistoryList', () => {
 
     expect(screen.getByText('Sentiment 32')).toBeInTheDocument();
     expect(screen.getByText('Sentiment 34')).toBeInTheDocument();
-    expect(screen.queryByText('Buy 32')).not.toBeInTheDocument();
-    expect(screen.queryByText('Sell 34')).not.toBeInTheDocument();
+    expect(screen.queryByText('Al 32')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sat 34')).not.toBeInTheDocument();
   });
 
   it('does not render multi-guard legacy advice as an avoid or alert action', () => {
@@ -247,8 +247,8 @@ describe('HistoryList', () => {
     );
 
     expect(screen.getByText('Sentiment 28')).toBeInTheDocument();
-    expect(screen.queryByText('Avoid 28')).not.toBeInTheDocument();
-    expect(screen.queryByText('Alert 28')).not.toBeInTheDocument();
+    expect(screen.queryByText('Uzak dur 28')).not.toBeInTheDocument();
+    expect(screen.queryByText('Uyarı 28')).not.toBeInTheDocument();
   });
 
   it('toggles select-all when clicking the label text', () => {

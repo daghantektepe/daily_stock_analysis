@@ -618,7 +618,7 @@ describe('SettingsPage', () => {
   it('renders category navigation and auth settings modules', async () => {
     render(<SettingsPage />);
 
-    expect(await screen.findByRole('heading', { name: 'System settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sistem ayarları' })).toBeInTheDocument();
     expect(screen.getByText('认证与登录保护')).toBeInTheDocument();
     expect(screen.getByText('修改密码')).toBeInTheDocument();
     expect(load).toHaveBeenCalled();
@@ -630,13 +630,13 @@ describe('SettingsPage', () => {
     render(<SettingsPage />);
 
     expect(await screen.findByTestId('first-run-setup-card')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'First-run setup check' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'İlk kurulum denetimi' })).toBeInTheDocument();
     expect(screen.getByText('自选股')).toBeInTheDocument();
-    expect(screen.getAllByText('Configured')).toHaveLength(2);
+    expect(screen.getAllByText('Ayarlandı')).toHaveLength(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Configure models' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Manage watchlist' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Configure notifications' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Modelleri ayarla' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesini yönet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bildirimleri ayarla' }));
 
     expect(setActiveCategory).toHaveBeenNthCalledWith(1, 'ai_model');
     expect(setActiveCategory).toHaveBeenNthCalledWith(2, 'base');
@@ -649,11 +649,11 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText('Checking first-run setup')).toBeInTheDocument();
-    expect(screen.getByText('Reading configuration status. Missing items and the smoke-run entry appear after the check completes.')).toBeInTheDocument();
-    expect(screen.queryByText('Base setup is ready for minimal analysis')).not.toBeInTheDocument();
-    expect(screen.queryByText('Some base setup still needs attention')).not.toBeInTheDocument();
-    expect(screen.queryByText('All required items are ready. Run a brief analysis to verify the flow.')).not.toBeInTheDocument();
+    expect(await screen.findByText('İlk kurulum denetleniyor')).toBeInTheDocument();
+    expect(screen.getByText('Ayar durumu okunuyor. Denetim bitince eksikler ve deneme analizi düğmesi burada görünür.')).toBeInTheDocument();
+    expect(screen.queryByText('Temel kurulum analiz için hazır')).not.toBeInTheDocument();
+    expect(screen.queryByText('Temel kurulumda eksikler var')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zorunlu maddelerin hepsi hazır. Akışı doğrulamak için kısa bir analiz başlatın.')).not.toBeInTheDocument();
   });
 
   it('keeps first-run setup summary neutral when setup status fails', async () => {
@@ -662,11 +662,11 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText('Setup status is unavailable')).toBeInTheDocument();
-    expect(screen.getByText('The setup status check failed. You can still review settings and refresh the check later.')).toBeInTheDocument();
-    expect(screen.queryByText('Base setup is ready for minimal analysis')).not.toBeInTheDocument();
-    expect(screen.queryByText('Some base setup still needs attention')).not.toBeInTheDocument();
-    expect(screen.queryByText('All required items are ready. Run a brief analysis to verify the flow.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Kurulum durumu alınamadı')).toBeInTheDocument();
+    expect(screen.getByText('Kurulum denetimi başarısız oldu. Ayarları incelemeye devam edebilir, denetimi daha sonra yenileyebilirsiniz.')).toBeInTheDocument();
+    expect(screen.queryByText('Temel kurulum analiz için hazır')).not.toBeInTheDocument();
+    expect(screen.queryByText('Temel kurulumda eksikler var')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zorunlu maddelerin hepsi hazır. Akışı doğrulamak için kısa bir analiz başlatın.')).not.toBeInTheDocument();
   });
 
   it('keeps the latest first-run setup status when refresh responses resolve out of order', async () => {
@@ -734,7 +734,7 @@ describe('SettingsPage', () => {
 
     expect(await screen.findByText('初始状态')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Denetimi yenile' }));
     fireEvent.click(screen.getByRole('button', { name: 'merge stock list' }));
 
     await waitFor(() => expect(getSetupStatus).toHaveBeenCalledTimes(3));
@@ -754,7 +754,7 @@ describe('SettingsPage', () => {
 
     await waitFor(() => expect(screen.getByText('最新状态')).toBeInTheDocument());
     expect(screen.queryByText('过期状态')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Brief smoke run' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Kısa deneme analizi' })).toBeEnabled();
   });
 
   it('runs a brief setup smoke analysis with the first watchlist stock', async () => {
@@ -762,8 +762,8 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    await screen.findByText('Base setup is ready for minimal analysis');
-    fireEvent.click(screen.getByRole('button', { name: 'Brief smoke run' }));
+    await screen.findByText('Temel kurulum analiz için hazır');
+    fireEvent.click(screen.getByRole('button', { name: 'Kısa deneme analizi' }));
 
     await waitFor(() => expect(analyzeAsync).toHaveBeenCalledWith({
       stockCode: 'SH600000',
@@ -816,10 +816,10 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    await screen.findByText('1 item(s) still need action: Agent 渠道');
-    expect(screen.getByRole('button', { name: 'Brief smoke run' })).toBeEnabled();
+    await screen.findByText('1 madde işlem bekliyor: Agent 渠道');
+    expect(screen.getByRole('button', { name: 'Kısa deneme analizi' })).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Brief smoke run' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kısa deneme analizi' }));
 
     await waitFor(() => expect(analyzeAsync).toHaveBeenCalledWith({
       stockCode: 'SH600000',
@@ -853,21 +853,21 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText('Some base setup still needs attention')).toBeInTheDocument();
-    expect(screen.getByText('1 item(s) still need action: 模型渠道')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Brief smoke run' })).toBeDisabled();
+    expect(await screen.findByText('Temel kurulumda eksikler var')).toBeInTheDocument();
+    expect(screen.getByText('1 madde işlem bekliyor: 模型渠道')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Kısa deneme analizi' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide for now' }));
-    expect(screen.getByText('First-run setup check is hidden')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Şimdilik gizle' }));
+    expect(screen.getByText('İlk kurulum denetimi gizli')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open check' }));
-    expect(screen.getByText('First-run setup check')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Denetimi aç' }));
+    expect(screen.getByText('İlk kurulum denetimi')).toBeInTheDocument();
   });
 
   it('renders web build info in system settings', async () => {
     render(<SettingsPage />);
 
-    expect(await screen.findByRole('heading', { name: 'Version info' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sürüm bilgisi' })).toBeInTheDocument();
     expect(screen.getByText('3.11.0')).toBeInTheDocument();
     expect(screen.getByText('abc123def456')).toBeInTheDocument();
     expect(screen.getByText('2026-03-29T02:15:30.000Z')).toBeInTheDocument();
@@ -878,8 +878,8 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByRole('heading', { name: 'Version info' })).toBeInTheDocument();
-    expect(screen.getByText('Desktop version')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sürüm bilgisi' })).toBeInTheDocument();
+    expect(screen.getByText('Masaüstü sürümü')).toBeInTheDocument();
     expect(screen.getByText('3.12.0')).toBeInTheDocument();
   });
 
@@ -888,10 +888,10 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    const section = (await screen.findByRole('heading', { name: 'Version info' })).closest('section');
+    const section = (await screen.findByRole('heading', { name: 'Sürüm bilgisi' })).closest('section');
     const versionGrid = section?.querySelector('div.grid.grid-cols-1.gap-3');
 
-    expect(screen.queryByText('Desktop version')).not.toBeInTheDocument();
+    expect(screen.queryByText('Masaüstü sürümü')).not.toBeInTheDocument();
     expect(versionGrid).toHaveClass('md:grid-cols-3');
     expect(versionGrid).not.toHaveClass('md:grid-cols-4');
   });
@@ -901,10 +901,10 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    const section = (await screen.findByRole('heading', { name: 'Version info' })).closest('section');
+    const section = (await screen.findByRole('heading', { name: 'Sürüm bilgisi' })).closest('section');
     const versionGrid = section?.querySelector('div.grid.grid-cols-1.gap-3');
 
-    expect(screen.queryByText('Desktop version')).not.toBeInTheDocument();
+    expect(screen.queryByText('Masaüstü sürümü')).not.toBeInTheDocument();
     expect(versionGrid).toHaveClass('md:grid-cols-3');
   });
 
@@ -926,9 +926,9 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(desktopGetUpdateState).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeInTheDocument();
-    expect(screen.queryByText('Update check failed')).not.toBeInTheDocument();
-    expect(screen.queryByText('New version available')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Güncellemeleri denetle' })).toBeInTheDocument();
+    expect(screen.queryByText('Güncelleme denetlenemedi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Yeni sürüm var')).not.toBeInTheDocument();
   });
 
   it('uses an explicit development label instead of presenting a build ID as the version', () => {
@@ -958,8 +958,8 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByRole('heading', { name: 'Version info' })).toBeInTheDocument();
-    expect(screen.getByText(/This build has no release version/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sürüm bilgisi' })).toBeInTheDocument();
+    expect(screen.getByText(/Bu derlemenin sürüm numarası yok/)).toBeInTheDocument();
     expect(screen.getByText('development')).toBeInTheDocument();
     expect(screen.getByText('abc123def456')).toBeInTheDocument();
   });
@@ -1048,7 +1048,7 @@ describe('SettingsPage', () => {
     expect(screen.getByText('AGENT_ORCHESTRATOR_TIMEOUT_S')).toBeInTheDocument();
     expect(screen.getByText('AGENT_DEEP_RESEARCH_BUDGET')).toBeInTheDocument();
     expect(screen.getByText('AGENT_EVENT_MONITOR_ENABLED')).toBeInTheDocument();
-    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Agent settings');
+    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Ajan ayarları');
   });
 
   it('integrates one Agent backend selector and keeps Codex limits editable as unsaved draft actions', () => {
@@ -1303,7 +1303,7 @@ describe('SettingsPage', () => {
 
     const { container } = render(<SettingsPage />);
 
-    const promptCacheSummary = screen.getByText('Provider Prompt Cache advanced settings').closest('summary');
+    const promptCacheSummary = screen.getByText('Sağlayıcı istem önbelleği (gelişmiş ayarlar)').closest('summary');
     const promptCacheDetails = promptCacheSummary?.closest('details');
     const telemetryField = screen.getByTestId('settings-field-LLM_PROMPT_CACHE_TELEMETRY_ENABLED');
     const hintsField = screen.getByTestId('settings-field-LLM_PROMPT_CACHE_HINTS_ENABLED');
@@ -1423,7 +1423,7 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable screening' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Taramayı aç' }));
 
     await waitFor(() => expect(screeningEnable).toHaveBeenCalledTimes(1));
     expect(updateSystemConfig).not.toHaveBeenCalled();
@@ -1462,8 +1462,8 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(screen.getByRole('button', { name: 'Enable screening' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View fields' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Taramayı aç' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alanları göster' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('settings-field-SCREENING_ENABLED')).not.toBeInTheDocument();
   });
 
@@ -1501,8 +1501,8 @@ describe('SettingsPage', () => {
 
     const { rerender } = render(<SettingsPage />);
 
-    expect(await screen.findByRole('heading', { name: 'First-run setup check' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Screening' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'İlk kurulum denetimi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hisse tarama' })).toBeInTheDocument();
 
     useSystemConfigMock.mockReturnValue(buildSystemConfigState({
       activeCategory: 'ai_model',
@@ -1513,8 +1513,8 @@ describe('SettingsPage', () => {
     }));
     rerender(<SettingsPage />);
 
-    expect(screen.queryByRole('heading', { name: 'First-run setup check' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Screening' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'İlk kurulum denetimi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Hisse tarama' })).not.toBeInTheDocument();
 
     useSystemConfigMock.mockReturnValue(buildSystemConfigState({
       activeCategory: 'data_source',
@@ -1525,8 +1525,8 @@ describe('SettingsPage', () => {
     }));
     rerender(<SettingsPage />);
 
-    expect(screen.queryByRole('heading', { name: 'Screening' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'First-run setup check' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Hisse tarama' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'İlk kurulum denetimi' })).not.toBeInTheDocument();
   });
 
   it('maps schedule settings to the scheduler card instead of generic raw fields', async () => {
@@ -2129,12 +2129,12 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText('Disabled')).toBeInTheDocument();
+    expect(await screen.findByText('Kapalı')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ayarları kaydet (1)' }));
 
     await waitFor(() => expect(getSchedulerStatus).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('Enabled')).toBeInTheDocument();
+    expect(await screen.findByText('Açık')).toBeInTheDocument();
   });
 
   it('refreshes Screening state when the enable flow fails', async () => {
@@ -2170,7 +2170,7 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable screening' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Taramayı aç' }));
 
     await waitFor(() => expect(screeningEnable).toHaveBeenCalledTimes(1));
     expect(updateSystemConfig).not.toHaveBeenCalled();
@@ -2318,8 +2318,8 @@ describe('SettingsPage', () => {
 
     expect(screen.getByText('通知测试面板:WECHAT_WEBHOOK_URL')).toBeInTheDocument();
     expect(screen.getByText('WECHAT_WEBHOOK_URL')).toBeInTheDocument();
-    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Notification test');
-    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Notification settings');
+    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Bildirim denemesi');
+    expect(settingsPanelErrorBoundary).toHaveBeenCalledWith('Bildirim ayarları');
   });
 
   it('uses browser and backend logs in settings panel diagnostic hints outside desktop runtime', () => {
@@ -2327,7 +2327,7 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(screen.getAllByText(/browser developer console and backend logs/)).toHaveLength(2);
+    expect(screen.getAllByText(/geliştirici konsolunu ve sunucu günlüklerini/)).toHaveLength(2);
     expect(screen.queryByText('desktop_exe.log')).not.toBeInTheDocument();
   });
 
@@ -2338,16 +2338,16 @@ describe('SettingsPage', () => {
     render(<SettingsPage />);
 
     expect(screen.getAllByText('desktop_exe.log')).toHaveLength(2);
-    expect(screen.queryByText(/browser developer console and backend logs/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/geliştirici konsolunu ve sunucu günlüklerini/)).not.toBeInTheDocument();
   });
 
   it('renders env backup actions outside desktop runtime', () => {
     render(<SettingsPage />);
 
-    expect(screen.getByRole('heading', { name: 'Configuration backup' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export .env' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Import .env' })).toBeInTheDocument();
-    expect(screen.getByText(/In Docker deployments/)).toHaveTextContent('ENV_FILE');
+    expect(screen.getByRole('heading', { name: 'Ayar yedeği' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '.env dışa aktar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '.env içe aktar' })).toBeInTheDocument();
+    expect(screen.getByText(/Docker kurulumlarında/)).toHaveTextContent('ENV_FILE');
   });
 
   it('disables env backup actions when web auth is not enabled', () => {
@@ -2359,9 +2359,9 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(screen.getByText(/The Web app is not protected by admin authentication/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export .env' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Import .env' })).toBeDisabled();
+    expect(screen.getByText(/Web uygulaması yönetici girişiyle korunmadığı için/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '.env dışa aktar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '.env içe aktar' })).toBeDisabled();
   });
 
   it('uses live auth state for env backup availability instead of loaded config items', () => {
@@ -2382,9 +2382,9 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(screen.queryByText(/The Web app is not protected by admin authentication/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export .env' })).not.toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Import .env' })).not.toBeDisabled();
+    expect(screen.queryByText(/Web uygulaması yönetici girişiyle korunmadığı için/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '.env dışa aktar' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: '.env içe aktar' })).not.toBeDisabled();
   });
 
   it('exports saved env from config backup actions', async () => {
@@ -2394,7 +2394,7 @@ describe('SettingsPage', () => {
 
     vi.clearAllMocks();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export .env' }));
+    fireEvent.click(screen.getByRole('button', { name: '.env dışa aktar' }));
 
     await waitFor(() => expect(exportEnv).toHaveBeenCalledTimes(1));
     expect(mockedAnchorClick).toHaveBeenCalledTimes(1);
@@ -2409,9 +2409,9 @@ describe('SettingsPage', () => {
 
     vi.clearAllMocks();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Import .env' }));
+    fireEvent.click(screen.getByRole('button', { name: '.env içe aktar' }));
 
-    expect(await screen.findByText('Import overwrites current drafts')).toBeInTheDocument();
+    expect(await screen.findByText('İçe aktarma, taslakların üzerine yazar')).toBeInTheDocument();
     expect(importEnv).not.toHaveBeenCalled();
   });
 
@@ -2515,7 +2515,7 @@ describe('SettingsPage', () => {
     const { container } = render(<SettingsPage />);
 
     await waitFor(() => expect(getSchedulerStatus).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Disabled')).toBeInTheDocument();
+    expect(await screen.findByText('Kapalı')).toBeInTheDocument();
 
     vi.clearAllMocks();
 
@@ -2531,7 +2531,7 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(importEnv).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(getSchedulerStatus).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Enabled')).toBeInTheDocument();
+    expect(await screen.findByText('Açık')).toBeInTheDocument();
   });
 
   it('shows an error when env import succeeds but reload fails', async () => {
@@ -2554,9 +2554,9 @@ describe('SettingsPage', () => {
 
     await waitFor(() => expect(importEnv).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-    expect(screen.getByText('Config imported but refresh failed')).toBeInTheDocument();
-    expect(screen.getByText('The backup was imported, but configuration reload failed. Reload the page manually.')).toBeInTheDocument();
-    expect(screen.queryByText('.env backup imported and configuration reloaded.')).not.toBeInTheDocument();
+    expect(screen.getByText('Ayarlar içe aktarıldı ancak yenilenemedi')).toBeInTheDocument();
+    expect(screen.getByText('Yedek içe aktarıldı ancak ayarlar yeniden yüklenemedi. Sayfayı elle yenileyin.')).toBeInTheDocument();
+    expect(screen.queryByText('.env yedeği içe aktarıldı ve ayarlar yeniden yüklendi.')).not.toBeInTheDocument();
   });
 
   it('renders desktop update notice when a newer release is available', async () => {
@@ -2571,8 +2571,8 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText(/New version available:Current 3\.12\.0, latest 3\.13\.0/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open release' })).toBeInTheDocument();
+    expect(await screen.findByText(/Yeni sürüm var:Mevcut 3\.12\.0, en son 3\.13\.0/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sürüm sayfasını aç' })).toBeInTheDocument();
   });
 
   it('checks desktop updates on demand and renders the latest-version state', async () => {
@@ -2580,10 +2580,10 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Check for updates' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Güncellemeleri denetle' }));
 
     await waitFor(() => expect(desktopCheckForUpdates).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Up to date:当前桌面端已是最新版本。')).toBeInTheDocument();
+    expect(await screen.findByText('Güncel:当前桌面端已是最新版本。')).toBeInTheDocument();
   });
 
   it('opens GitHub release page from desktop update notice', async () => {
@@ -2598,7 +2598,7 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Open release' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sürüm sayfasını aç' }));
 
     await waitFor(() => {
       expect(desktopOpenReleasePage).toHaveBeenCalledWith(
@@ -2621,9 +2621,9 @@ describe('SettingsPage', () => {
 
     render(<SettingsPage />);
 
-    expect(await screen.findByText('Update downloaded:新版本 3.13.0 已下载，可重启应用完成安装。')).toBeInTheDocument();
+    expect(await screen.findByText('Güncelleme indirildi:新版本 3.13.0 已下载，可重启应用完成安装。')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restart to install' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kurmak için yeniden başlat' }));
 
     await waitFor(() => expect(desktopInstallDownloadedUpdate).toHaveBeenCalledTimes(1));
   });

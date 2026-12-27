@@ -1,4 +1,5 @@
 import type { SystemConfigDocLink } from '../types/systemConfig';
+import { settingsHelpTr } from './settingsHelpTr';
 
 export interface SettingsHelpContent {
   title: string;
@@ -2480,9 +2481,16 @@ const settingsHelpEnUS: SettingsHelpMap = {
   },
 };
 
+const settingsHelpTrTR: SettingsHelpMap = Object.fromEntries(
+  Object.entries(settingsHelpEnUS).map(([key, content]) => [key, { ...content, ...settingsHelpTr[key] }]),
+);
+
 function getPreferredHelpMap(locale?: string | null): SettingsHelpMap {
   if (locale?.toLowerCase().startsWith('zh')) {
     return settingsHelpZhCN;
+  }
+  if (locale?.toLowerCase().startsWith('tr')) {
+    return settingsHelpTrTR;
   }
   return settingsHelpEnUS;
 }

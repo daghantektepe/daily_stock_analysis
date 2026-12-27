@@ -15,18 +15,18 @@
 
 前端长文案维护在 `apps/dsa-web/src/locales/settingsHelp.ts`：
 
-- 默认展示中文文案。
-- 英文文案保留同样结构，便于后续扩展语言切换。
+- 该文件维护中文与英文文案，两者结构一致。
+- 土耳其语文案在 `apps/dsa-web/src/locales/settingsHelpTr.ts`，只写标题与说明；`examples`、`docs` 沿用英文条目。字段标题在 `apps/dsa-web/src/utils/systemConfigI18n.ts` 的 `fieldTitleMapTr`。新增配置项时需同步补齐，`tests/test_config_registry.py` 会检查遗漏。
 - 文案应解释用途、取值说明、影响范围、注意事项和相关文档，不应复制完整专题文档。
 
 ## WebUI 语言说明（非配置项）
 
-本项目新增独立的 WebUI 界面语言能力（`zh` / `en`），用于静态页面文案、导航与通用控件文案。该状态与 `REPORT_LANGUAGE` 解耦，不改写报告语言语义。
+本项目提供独立的 WebUI 界面语言能力（`tr` / `en`），用于静态页面文案、导航与通用控件文案。该状态与 `REPORT_LANGUAGE` 解耦，不改写报告语言语义。
 
 - 状态键：`dsa.uiLanguage`（`localStorage`，浏览器端持久化）。
-- 初始化优先级：`localStorage` 有效值优先，其次识别浏览器语言（`zh-*` / `en-*`），最后回退 `zh`。
+- 初始化优先级：`localStorage` 有效值优先，其次识别浏览器语言（`tr-*` / `en-*`），最后回退 `tr`；历史保存的 `zh` 按 `tr` 处理。
 - 该语言开关不属于 `.env` 配置字段，不在 `system/config` 的可配置字段清单中体现。
-- 界面切换会同步 `document.documentElement.lang`（`zh-CN` 或 `en`）以利于可访问性与无障碍语义。
+- 界面切换会同步 `document.documentElement.lang`（`tr` 或 `en`）以利于可访问性与无障碍语义。
 
 ## 覆盖范围
 

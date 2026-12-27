@@ -98,8 +98,8 @@ describe('GenerationBackendStatusPanel', () => {
     });
     expect(previewGenerationBackendStatus).not.toHaveBeenCalled();
     expect(await screen.findByText('codex_cli')).toBeInTheDocument();
-    expect(screen.getByText('Generation only')).toBeInTheDocument();
-    expect(screen.getByText(/Local CLI is only used for reports and text generation/)).toBeInTheDocument();
+    expect(screen.getByText('Yalnızca metin üretimi')).toBeInTheDocument();
+    expect(screen.getByText(/Yerel CLI yalnızca rapor ve metin üretiminde kullanılır/)).toBeInTheDocument();
   });
 
   it('previews unsaved draft generation backend status', async () => {
@@ -127,7 +127,7 @@ describe('GenerationBackendStatusPanel', () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /JSON smoke test/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /JSON denemesi/ }));
 
     await waitFor(() => {
       expect(testGenerationBackend).toHaveBeenCalledWith({
@@ -136,7 +136,7 @@ describe('GenerationBackendStatusPanel', () => {
         maskToken: '******',
       });
     });
-    expect(await screen.findByText('Smoke test passed')).toBeInTheDocument();
+    expect(await screen.findByText('Deneme başarılı')).toBeInTheDocument();
   });
 
   it('clears stale smoke result when draft items change', async () => {
@@ -147,8 +147,8 @@ describe('GenerationBackendStatusPanel', () => {
       />,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /JSON smoke test/ }));
-    expect(await screen.findByText('Smoke test passed')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /JSON denemesi/ }));
+    expect(await screen.findByText('Deneme başarılı')).toBeInTheDocument();
 
     rerender(
       <GenerationBackendStatusPanel
@@ -158,7 +158,7 @@ describe('GenerationBackendStatusPanel', () => {
     );
 
     await waitFor(() => {
-      expect(screen.queryByText('Smoke test passed')).not.toBeInTheDocument();
+      expect(screen.queryByText('Deneme başarılı')).not.toBeInTheDocument();
     });
   });
 
@@ -222,9 +222,9 @@ describe('GenerationBackendStatusPanel', () => {
 
     render(<GenerationBackendStatusPanel items={[]} maskToken="******" />);
 
-    fireEvent.click(screen.getByRole('button', { name: /JSON smoke test/ }));
+    fireEvent.click(screen.getByRole('button', { name: /JSON denemesi/ }));
 
-    expect(await screen.findByText('Smoke test passed')).toBeInTheDocument();
+    expect(await screen.findByText('Deneme başarılı')).toBeInTheDocument();
     expect(await screen.findByText('codex_cli')).toBeInTheDocument();
   });
 

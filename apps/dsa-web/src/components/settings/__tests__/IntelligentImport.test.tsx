@@ -57,8 +57,8 @@ describe('IntelligentImport', () => {
       configurable: true,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose image' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Choose file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Görsel seç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya seç' }));
 
     expect(imageClick).toHaveBeenCalledTimes(1);
     expect(dataClick).toHaveBeenCalledTimes(1);
@@ -90,8 +90,8 @@ describe('IntelligentImport', () => {
       configurable: true,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Choose image' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Choose file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Görsel seç' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dosya seç' }));
 
     expect(imageClick).not.toHaveBeenCalled();
     expect(dataClick).not.toHaveBeenCalled();
@@ -115,14 +115,14 @@ describe('IntelligentImport', () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Or paste text copied from CSV/Excel...'), {
+    fireEvent.change(screen.getByPlaceholderText('Ya da CSV/Excel\'den kopyaladığınız metni yapıştırın...'), {
       target: { value: '000001' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Parse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Çözümle' }));
 
     await screen.findByText('SZ000001');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Merge into watchlist' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesine ekle' }));
 
     await waitFor(() => {
       expect(update).toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('IntelligentImport', () => {
     await waitFor(() => {
       expect(onMerged).toHaveBeenCalledWith('SH600000,SZ000001');
     });
-    expect(await screen.findByText('Configuration changed. Click "Merge into watchlist" again.')).toBeInTheDocument();
+    expect(await screen.findByText('Ayarlar değişti. "İzleme listesine ekle" düğmesine tekrar tıklayın.')).toBeInTheDocument();
   });
 
   it('normalizes existing mixed separators when merging into watchlist', async () => {
@@ -149,14 +149,14 @@ describe('IntelligentImport', () => {
       />,
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Or paste text copied from CSV/Excel...'), {
+    fireEvent.change(screen.getByPlaceholderText('Ya da CSV/Excel\'den kopyaladığınız metni yapıştırın...'), {
       target: { value: 'HK00700' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Parse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Çözümle' }));
 
     await screen.findByText('HK00700');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Merge into watchlist' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesine ekle' }));
 
     await waitFor(() => {
       expect(update).toHaveBeenCalledWith({

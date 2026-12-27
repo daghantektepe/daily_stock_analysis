@@ -35,15 +35,15 @@ describe('AuthSettingsCard', () => {
     render(<AuthSettingsCard />);
 
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.change(screen.getByLabelText('Set admin password'), { target: { value: 'passwd6' } });
-    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'passwd6' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enable authentication' }));
+    fireEvent.change(screen.getByLabelText('Yönetici şifresi belirle'), { target: { value: 'passwd6' } });
+    fireEvent.change(screen.getByLabelText('Yeni şifre (tekrar)'), { target: { value: 'passwd6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş korumasını aç' }));
 
     await waitFor(() => {
       expect(updateSettings).toHaveBeenCalledWith(true, 'passwd6', 'passwd6', undefined);
     });
     expect(refreshStatus).toHaveBeenCalled();
-    expect(await screen.findByText('Authentication settings updated')).toBeInTheDocument();
+    expect(await screen.findByText('Giriş koruması ayarları güncellendi')).toBeInTheDocument();
   });
 
   it('blocks disabling auth when the current admin password is missing (Issue #1970)', async () => {
@@ -58,9 +58,9 @@ describe('AuthSettingsCard', () => {
     render(<AuthSettingsCard />);
 
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Disable authentication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş korumasını kapat' }));
 
-    expect(await screen.findByText('Current admin password is required before disabling authentication')).toBeInTheDocument();
+    expect(await screen.findByText('Giriş korumasını kapatmak için mevcut yönetici şifresi gerekir')).toBeInTheDocument();
     expect(updateSettings).not.toHaveBeenCalled();
   });
 
@@ -76,14 +76,14 @@ describe('AuthSettingsCard', () => {
     render(<AuthSettingsCard />);
 
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.change(screen.getByLabelText('Current admin password'), { target: { value: 'passwd6' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Disable authentication' }));
+    fireEvent.change(screen.getByLabelText('Mevcut yönetici şifresi'), { target: { value: 'passwd6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş korumasını kapat' }));
 
     await waitFor(() => {
       expect(updateSettings).toHaveBeenCalledWith(false, undefined, undefined, 'passwd6');
     });
     expect(refreshStatus).toHaveBeenCalled();
-    expect(await screen.findByText('Authentication disabled')).toBeInTheDocument();
+    expect(await screen.findByText('Giriş koruması kapatıldı')).toBeInTheDocument();
   });
 
   it('shows only current password when re-enabling with a retained password', () => {
@@ -97,9 +97,9 @@ describe('AuthSettingsCard', () => {
 
     fireEvent.click(screen.getByRole('checkbox'));
 
-    expect(screen.getByLabelText('Current admin password')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Set admin password')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Confirm new password')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Mevcut yönetici şifresi')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Yönetici şifresi belirle')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Yeni şifre (tekrar)')).not.toBeInTheDocument();
   });
 
   it('does not show new password fields while auth is already enabled', () => {
@@ -111,17 +111,17 @@ describe('AuthSettingsCard', () => {
 
     render(<AuthSettingsCard />);
 
-    expect(screen.queryByLabelText('Set admin password')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Confirm new password')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Yönetici şifresi belirle')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Yeni şifre (tekrar)')).not.toBeInTheDocument();
   });
 
   it('blocks initial enable when the new password is missing', async () => {
     render(<AuthSettingsCard />);
 
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Enable authentication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş korumasını aç' }));
 
-    expect(await screen.findByText('A new password is required')).toBeInTheDocument();
+    expect(await screen.findByText('Yeni şifre zorunludur')).toBeInTheDocument();
     expect(updateSettings).not.toHaveBeenCalled();
   });
 });

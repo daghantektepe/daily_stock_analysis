@@ -625,6 +625,17 @@ class TestSettingsHelpContract(unittest.TestCase):
         )
         self.assertEqual(external_keys, [], f"Unexpected locale-only help keys: {external_keys}")
 
+    def test_turkish_locale_covers_help_and_field_titles(self) -> None:
+        web_src = self._SETTINGS_HELP_FILE.parents[1]
+        turkish_help = (web_src / "locales/settingsHelpTr.ts").read_text(encoding="utf-8")
+        turkish_help_keys = set(re.findall(r"^\s*'([^']+)'\s*:\s*\{", turkish_help, flags=re.MULTILINE))
+        self.assertEqual(turkish_help_keys, self._collect_locale_help_keys())
+
+        titles = (web_src / "utils/systemConfigI18n.ts").read_text(encoding="utf-8")
+        titles = titles.split("const fieldTitleMapTr", 1)[1].split("};", 1)[0]
+        turkish_titles = set(re.findall(r"^\s*([A-Z0-9_]+): '", titles, flags=re.MULTILINE))
+        self.assertEqual(sorted(set(get_registered_field_keys()) - turkish_titles), [])
+
 
 class TestSensitiveFieldsUsePasswordControl(unittest.TestCase):
     """Every is_sensitive field must use ui_control='password' to avoid

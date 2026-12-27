@@ -50,8 +50,8 @@ describe('NotificationTestPanel', () => {
     expect(screen.getByRole('option', { name: 'ntfy' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Gotify' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'DingTalk' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'custom' } });
-    fireEvent.click(screen.getByRole('button', { name: /Send test/ }));
+    fireEvent.change(screen.getByLabelText('Kanal'), { target: { value: 'custom' } });
+    fireEvent.click(screen.getByRole('button', { name: /Deneme gönder/ }));
 
     await waitFor(() => expect(testNotificationChannel).toHaveBeenCalledWith(expect.objectContaining({
       channel: 'custom',
@@ -59,7 +59,7 @@ describe('NotificationTestPanel', () => {
       maskToken: '******',
       timeoutSeconds: 20,
     })));
-    expect(await screen.findByText('Test succeeded')).toBeInTheDocument();
+    expect(await screen.findByText('Deneme başarılı')).toBeInTheDocument();
     expect(screen.getByText('HTTP 200')).toBeInTheDocument();
     expect(screen.getByText('https://example.com/hook?token=***')).toBeInTheDocument();
   });
@@ -90,11 +90,11 @@ describe('NotificationTestPanel', () => {
       </UiLanguageProvider>
     );
 
-    const titleInput = screen.getByLabelText('Title');
-    const contentInput = screen.getByLabelText('Body');
+    const titleInput = screen.getByLabelText('Başlık');
+    const contentInput = screen.getByLabelText('İçerik');
 
-    expect(titleInput).toHaveValue('DSA notification test');
-    expect(contentInput).toHaveValue('This is a test notification from the DSA Web settings page.');
+    expect(titleInput).toHaveValue('DSA bildirim denemesi');
+    expect(contentInput).toHaveValue('Bu, DSA Web ayarlar sayfasından gönderilen bir deneme bildirimidir.');
 
     fireEvent.click(screen.getByRole('button', { name: 'switch-en' }));
 
@@ -137,8 +137,8 @@ describe('NotificationTestPanel', () => {
       </UiLanguageProvider>
     );
 
-    const titleInput = screen.getByLabelText('Title');
-    const contentInput = screen.getByLabelText('Body');
+    const titleInput = screen.getByLabelText('Başlık');
+    const contentInput = screen.getByLabelText('İçerik');
 
     fireEvent.change(titleInput, { target: { value: '自定义标题' } });
     fireEvent.change(contentInput, { target: { value: '自定义正文' } });
@@ -189,10 +189,10 @@ describe('NotificationTestPanel', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'custom' } });
-    fireEvent.click(screen.getByRole('button', { name: /Send test/ }));
+    fireEvent.change(screen.getByLabelText('Kanal'), { target: { value: 'custom' } });
+    fireEvent.click(screen.getByRole('button', { name: /Deneme gönder/ }));
 
-    expect(await screen.findByText('Test succeeded')).toBeInTheDocument();
+    expect(await screen.findByText('Deneme başarılı')).toBeInTheDocument();
     expect(screen.getByText(/部分成功/)).toBeInTheDocument();
     expect(screen.getAllByText('HTTP 500').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('HTTP 200')).toBeInTheDocument();
@@ -230,9 +230,9 @@ describe('NotificationTestPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Send test/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Deneme gönder/ }));
 
-    expect(await screen.findByText('Test failed')).toBeInTheDocument();
+    expect(await screen.findByText('Deneme başarısız')).toBeInTheDocument();
     const timeoutEntries = screen.getAllByText('timeout');
     expect(timeoutEntries[0]).toBeInTheDocument();
     expect(screen.getByText('https://qyapi.example.com/cgi-bin/webhook/send?key=***')).toBeInTheDocument();
