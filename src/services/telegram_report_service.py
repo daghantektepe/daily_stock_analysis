@@ -25,11 +25,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.services.market_symbol_utils import EU_DOT_SUFFIXES
 
-EU_SUFFIXES = (
-    ".DE", ".PA", ".AS", ".L", ".MI", ".MC", ".SW", ".BR",
-    ".VI", ".CO", ".ST", ".HE", ".OL", ".LS", ".IR",
-)
 
 MARKET_LABELS = {
     "BIST": "🇹🇷 BIST",
@@ -142,7 +139,7 @@ def classify_market(code: str) -> str:
         return "BIST"
     if sym.endswith(("-USD", "USDT", "-EUR")):
         return "CRYPTO"
-    if any(sym.endswith(suf) for suf in EU_SUFFIXES):
+    if sym.endswith(EU_DOT_SUFFIXES):
         return "EU"
     if sym.endswith((".HK", ".SS", ".SZ", ".BJ")) or re.fullmatch(r"\d{6}", sym):
         return "CN_HK"

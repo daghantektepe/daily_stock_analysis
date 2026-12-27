@@ -90,6 +90,10 @@ def test_normalize_and_detect_european_suffix_codes() -> None:
         "ENEL.MI",
         "ITX.MC",
         "NOVO-B.CO",
+        "NOKIA.HE",
+        "VOLV-B.ST",
+        "EQNR.OL",
+        "ABI.BR",
     )
     for code in eu_codes:
         assert get_suffix_market(code) == "eu", code
@@ -203,3 +207,30 @@ def test_europe_guidelines_currency_portfolio_search_and_poster() -> None:
     terms = SearchService._stock_code_identity_terms("ASML.AS")
     assert "ASML.AS" in terms and "ASML" in terms
     assert "NASDAQ:ASML" not in terms
+
+
+def test_every_screener_symbol_is_recognised_as_european() -> None:
+    """The nightly screener once picked NOKIA.HE, which was then fetched as NOKIA.HE.SZ."""
+    from src.services.eu_screener import DEFAULT_EU_UNIVERSE
+
+    unknown = [symbol for symbol, _ in DEFAULT_EU_UNIVERSE if get_market_for_stock(symbol) != "eu"]
+    assert unknown == []
+    assert YfinanceFetcher()._convert_stock_code("NOKIA.HE") == "NOKIA.HE"
+
+
+def test_every_european_suffix_is_known_everywhere() -> None:
+    from pathlib import Path
+
+    from src.services.market_symbol_utils import market_suffixes
+
+    suffixes = market_suffixes("eu")
+    for suffix in suffixes:
+        code = f"ABCD.{suffix}"
+        assert _infer_market(code) == "eu", code
+        assert normalize_code(code) == code, code
+        assert _stock_heading_entry(f"🟢 Name ({code})") == ("Name", code), code
+        assert "ABCD" in SearchService._stock_code_identity_terms(code), code
+
+    web = Path(__file__).resolve().parents[1] / "apps/dsa-web/src/utils"
+    assert "[" + ", ".join(f"'{s}'" for s in suffixes) + "]" in (web / "stockCode.ts").read_text(encoding="utf-8")
+    assert "(" + "|".join(suffixes) + ")$/" in (web / "validation.ts").read_text(encoding="utf-8")

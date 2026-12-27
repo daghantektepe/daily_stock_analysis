@@ -81,16 +81,16 @@ def test_window_exists_only_inside_a_scheduled_slot():
 
 
 @pytest.mark.parametrize("enabled,forced,expected", [
-    (True, False, (["THYAO.IS", "NOKIA.HE"], "")), (False, False, None), (True, True, None),
+    (True, False, (["THYAO.IS", "NOKIA.HE", "ABC.XX"], "")), (False, False, None), (True, True, None),
 ])
 def test_filter_keeps_only_closed_markets(enabled, forced, expected):
     config = SimpleNamespace(schedule_analyze_after_close=enabled, trading_day_check_enabled=True,
                              market_review_enabled=True, market_review_region="us")
     args = SimpleNamespace(force_run=forced, no_market_review=False)
-    codes = ["THYAO.IS", "AAPL", "NOKIA.HE"]
+    codes = ["THYAO.IS", "AAPL", "NOKIA.HE", "ABC.XX"]  # .XX: unknown market, kept
     window = schedule_slot_window("23:15", SLOTS, datetime(2026, 12, 28, 23, 15, tzinfo=IST))
     with patch("src.scheduler.current_schedule_window", return_value=window), \
-            patch("src.core.trading_calendar.get_open_markets_today", return_value={"us", "tr"}):
+            patch("src.core.trading_calendar.get_open_markets_today", return_value={"us", "tr", "eu"}):
         filtered, region, skip = main._compute_trading_day_filter(config, args, codes)
     assert not skip
     if expected:

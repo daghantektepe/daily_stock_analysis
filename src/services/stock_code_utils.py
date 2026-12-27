@@ -12,6 +12,7 @@ from typing import List, Optional
 
 from data_provider.base import canonical_stock_code
 from src.services.market_symbol_utils import (
+    EU_DOT_SUFFIXES,
     get_suffix_market,
     normalize_suffix_market_symbol,
     suffix_base_lookup_allowed,
@@ -62,7 +63,7 @@ _SUFFIX_DIGIT_LENS: dict = {
 
 _PRESERVE_SUFFIXES = {
     ".T", ".KS", ".KQ", ".TW", ".TWO", ".IS",
-    ".DE", ".AS", ".PA", ".L", ".SW", ".MI", ".MC", ".CO",
+    *EU_DOT_SUFFIXES,
 }
 _US_INDEX_CODES = {
     "SPX",

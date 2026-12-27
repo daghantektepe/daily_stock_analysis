@@ -51,6 +51,8 @@ describe('stock code validation', () => {
     ['MC.PA', 'MC.PA'],
     ['azn.l', 'AZN.L'],
     ['NOVO-B.CO', 'NOVO-B.CO'],
+    ['nokia.he', 'NOKIA.HE'],
+    ['VOLV-B.ST', 'VOLV-B.ST'],
   ])('accepts European Yahoo suffix code %s', (input, normalized) => {
     expect(looksLikeStockCode(input)).toBe(true);
     expect(validateStockCode(input)).toEqual({ valid: true, normalized });

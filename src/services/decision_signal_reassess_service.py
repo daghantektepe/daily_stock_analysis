@@ -19,6 +19,7 @@ from src.services.decision_profile_policy import (
 )
 from src.services.decision_signal_data_quality import normalize_decision_signal_data_quality
 from src.services.decision_signal_service import DecisionSignalService
+from src.services.market_symbol_utils import EU_DOT_SUFFIXES
 from src.storage import AnalysisHistory, DatabaseManager
 from src.utils.data_processing import parse_json_field
 from src.utils.sniper_points import find_sniper_points, parse_sniper_value
@@ -321,7 +322,7 @@ def _infer_market(code: str) -> Optional[str]:
         return "tw"
     if text.endswith(".IS"):
         return "tr"
-    if text.endswith((".DE", ".AS", ".PA", ".L", ".SW", ".MI", ".MC", ".CO")):
+    if text.endswith(EU_DOT_SUFFIXES):
         return "eu"
     if text.isdigit() and len(text) == 6:
         return "cn"

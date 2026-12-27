@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [修复] 欧洲后缀补齐 `.HE`/`.ST`/`.OL`/`.BR`/`.VI`/`.LS`/`.IR`：`NOKIA.HE` 等欧股不再被当作 A 股请求（如 `NOKIA.HE.SZ`）而缺失行情，后端各处统一引用 `market_symbol_utils` 的后缀列表
 - [修复] Linux/macOS 上重启服务时，旧连接处于 TIME_WAIT 不再被误判为端口占用，避免 Web 未启动而仅剩定时任务运行；端口确被占用时仍会报错
 - [改进] Web 报告运行诊断面板与运行流页面中由服务端生成的文案按界面语言显示土耳其语或英语（`apps/dsa-web/src/i18n/serverText.ts`），历史记录同样生效；诊断面板改随界面语言而非报告语言，API 返回内容不变；新增测试拦截 `run_diagnostics.py` / `run_flow.py` 中未翻译的文案
 - [修复] 桌面侧边栏在较矮屏幕上可收缩滚动，主题与语言切换按钮不再被遮挡

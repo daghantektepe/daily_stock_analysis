@@ -48,7 +48,7 @@ from src.data.stock_mapping import (
     canonicalize_foreign_stock_code,
     foreign_stock_english_aliases,
 )
-from src.services.market_symbol_utils import get_suffix_market
+from src.services.market_symbol_utils import get_suffix_market, is_eu_suffix_symbol
 from src.services.run_diagnostics import record_provider_run, record_provider_run_started
 
 logger = logging.getLogger(__name__)
@@ -3592,12 +3592,10 @@ class SearchService:
                 code_for_variants = base
             elif suffix == "IS" and re.fullmatch(r"[A-Z0-9]{2,10}", base):
                 extra_non_us_term = base
-            elif suffix in {"DE", "AS", "PA", "L", "SW", "MI", "MC", "CO"} and re.fullmatch(
-                r"[A-Z][A-Z0-9-]{1,7}", base
-            ):
+            elif is_eu_suffix_symbol(upper):
                 extra_non_us_term = base
 
-        is_us_ticker = bool(cls._US_STOCK_RE.match(code_for_variants))
+        is_us_ticker = not extra_non_us_term and bool(cls._US_STOCK_RE.match(code_for_variants))
         if not is_us_ticker:
             cls._append_unique(terms, raw)
             cls._append_unique(terms, upper)

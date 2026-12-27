@@ -172,13 +172,13 @@ _MARKET_GUIDELINES = {
     },
     "eu": {
         "zh": (
-            "- 本次分析对象为 **欧股 / 欧洲 UCITS ETF**（欧洲交易所上市，Yahoo Finance 后缀 `.DE` Xetra、`.AS` 阿姆斯特丹、`.PA` 巴黎、`.L` 伦敦、`.SW` 瑞士、`.MI` 米兰、`.MC` 马德里、`.CO` 哥本哈根）。\n"
+            "- 本次分析对象为 **欧股 / 欧洲 UCITS ETF**（欧洲交易所上市，Yahoo Finance 后缀 `.DE` Xetra、`.AS` 阿姆斯特丹、`.PA` 巴黎、`.L` 伦敦、`.SW` 瑞士、`.MI` 米兰、`.MC` 马德里、`.CO` 哥本哈根、`.HE` 赫尔辛基、`.ST` 斯德哥尔摩、`.OL` 奥斯陆、`.BR` 布鲁塞尔、`.VI` 维也纳、`.LS` 里斯本、`.IR` 都柏林）。\n"
             "- 请按欧洲市场语境分析，关注欧洲央行（ECB）/英格兰银行（BoE）/瑞士央行（SNB）利率路径、欧元/英镑/瑞郎（EUR/GBP/CHF）汇率、"
             "STOXX Europe 600 / DAX / FTSE 100 周期以及 UCITS 分红/累积基金结构；伦敦 `.L` 个股可能以英便士（GBp/GBX）报价；"
             "不要套用 A 股专属的涨跌停、北向资金、龙虎榜、融资融券等概念。"
         ),
         "en": (
-            "- This analysis covers a **European stock or UCITS ETF** (listed on Xetra `.DE`, Euronext `.AS`/`.PA`, London `.L`, SIX `.SW`, Milan `.MI`, Madrid `.MC`, or Copenhagen `.CO`).\n"
+            "- This analysis covers a **European stock or UCITS ETF** (listed on Xetra `.DE`, Euronext `.AS`/`.PA`, London `.L`, SIX `.SW`, Milan `.MI`, Madrid `.MC`, Copenhagen `.CO`, Helsinki `.HE`, Stockholm `.ST`, Oslo `.OL`, Brussels `.BR`, Vienna `.VI`, Lisbon `.LS`, or Dublin `.IR`).\n"
             "- Use European-market context: ECB / BoE / SNB monetary policy, EUR/GBP/CHF FX dynamics, STOXX Europe 600 / DAX / FTSE sector cycles, "
             "and UCITS accumulating vs distributing fund mechanics (note that London `.L` equities may be quoted in pence `GBp`/`GBX`); "
             "do not apply China A-share-specific concepts such as daily price-limit boards, Northbound flows, Dragon Tiger lists, or margin-financing narratives."

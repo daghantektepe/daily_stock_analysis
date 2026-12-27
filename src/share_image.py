@@ -22,6 +22,8 @@ from typing import Any, Iterable, Mapping, Optional
 
 import markdown2
 
+from src.services.market_symbol_utils import market_suffixes
+
 
 PROJECT_URL = "https://github.com/ZhuLinsen/daily_stock_analysis"
 PROJECT_REPOSITORY = "ZhuLinsen/daily_stock_analysis"
@@ -50,7 +52,7 @@ _SUFFIXED_NUMERIC_CODE_PATTERN = (
 # ``SAP.DE``, ``ASML.AS``, ``AZN.L``, ``NOVO-B.CO``), so they need their own
 # alternative ahead of the generic 1-5 letter US ticker branch.
 _BIST_CODE_PATTERN = r"(?<![A-Za-z0-9])[A-Z][A-Z0-9]{2,5}\.IS(?![A-Za-z])"
-_EU_CODE_PATTERN = r"(?<![A-Za-z0-9])[A-Z][A-Z0-9-]{1,7}\.(?:DE|AS|PA|L|SW|MI|MC|CO)(?![A-Za-z])"
+_EU_CODE_PATTERN = r"(?<![A-Za-z0-9])[A-Z][A-Z0-9-]{1,7}\.(?:" + "|".join(market_suffixes("eu")) + r")(?![A-Za-z])"
 _CODE_RE = re.compile(
     rf"(?:\(|（)?({_BIST_CODE_PATTERN}|{_EU_CODE_PATTERN}|{_SUFFIXED_NUMERIC_CODE_PATTERN}|(?:(?i:sh|sz|bj|hk))?\d{{5,6}}(?:\.[A-Z]{{2}})?|(?<![A-Za-z])[A-Z]{{1,5}}(?:\.[A-Z])?(?![A-Za-z]))(?:\)|）)?",
 )

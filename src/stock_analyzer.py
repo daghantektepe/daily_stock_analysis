@@ -27,6 +27,7 @@ import numpy as np
 
 from src.config import get_config
 from src.schemas.decision_scale import signal_key_for_score
+from src.services.market_symbol_utils import EU_DOT_SUFFIXES
 
 logger = logging.getLogger(__name__)
 
@@ -81,12 +82,6 @@ class RSIStatus(Enum):
     OVERSOLD = "超卖"         # RSI < 30
 
 
-_EU_BENCHMARK_SUFFIXES = (
-    ".DE", ".PA", ".AS", ".L", ".MI", ".MC", ".SW", ".BR",
-    ".VI", ".CO", ".ST", ".HE", ".OL", ".LS", ".IR",
-)
-
-
 def benchmark_for_stock(code: str) -> Optional[str]:
     """Return the canonical index benchmark symbol for a given ticker, or None for indices themselves."""
     sym = (code or "").strip().upper()
@@ -98,7 +93,7 @@ def benchmark_for_stock(code: str) -> Optional[str]:
         return "XU100.IS"
     if sym.endswith((".SS", ".SZ", ".BJ")):
         return "000300.SS"
-    if sym.endswith(_EU_BENCHMARK_SUFFIXES):
+    if sym.endswith(EU_DOT_SUFFIXES):
         return "SPY"
     if sym.endswith(("-USD", "USDT")):
         return "BTC-USD" if sym != "BTC-USD" else None

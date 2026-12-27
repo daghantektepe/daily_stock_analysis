@@ -72,6 +72,7 @@ describe('normalizeStockCode', () => {
     expect(normalizeStockCode('mc.pa')).toBe('MC.PA');
     expect(normalizeStockCode('azn.l')).toBe('AZN.L');
     expect(normalizeStockCode('novo-b.co')).toBe('NOVO-B.CO');
+    expect(normalizeStockCode('nokia.he')).toBe('NOKIA.HE');
   });
 
   it('keeps TW Yahoo suffix codes (.TW / .TWO) in canonical uppercase suffix form', () => {

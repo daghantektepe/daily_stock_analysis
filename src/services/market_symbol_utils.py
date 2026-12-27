@@ -45,12 +45,13 @@ _SUFFIX_MARKET_SPECS: tuple[SuffixMarketSpec, ...] = (
     SuffixMarketSpec("tr", ("IS",), (), re.compile(r"[A-Z][A-Z0-9]{2,5}")),
     # European exchanges (Xetra ``.DE``, Amsterdam ``.AS``, Paris ``.PA``,
     # London ``.L``, Swiss SIX ``.SW``, Milan ``.MI``, Madrid ``.MC``,
-    # Copenhagen ``.CO``): 2-8 char alphanumeric/hyphen base starting with a
+    # Copenhagen ``.CO``, Helsinki ``.HE``, Stockholm ``.ST``, Oslo ``.OL``,
+    # Brussels ``.BR``, Vienna ``.VI``, Lisbon ``.LS``, Dublin ``.IR``): 2-8 char alphanumeric/hyphen base starting with a
     # letter (e.g. ``SAP.DE``, ``ASML.AS``, ``MC.PA``, ``AZN.L``, ``EXSA.DE``,
     # ``NOVO-B.CO``). Bare tickers remain in the US namespace.
     SuffixMarketSpec(
         "eu",
-        ("DE", "AS", "PA", "L", "SW", "MI", "MC", "CO"),
+        ("DE", "AS", "PA", "L", "SW", "MI", "MC", "CO", "HE", "ST", "OL", "BR", "VI", "LS", "IR"),
         (),
         re.compile(r"[A-Z][A-Z0-9-]{1,7}"),
     ),
@@ -148,3 +149,7 @@ def suffix_base_lookup_allowed(canonical_code: str) -> bool:
 def market_suffixes(market: str) -> tuple[str, ...]:
     spec = _MARKET_TO_SPEC.get((market or "").strip().lower())
     return spec.suffixes if spec else ()
+
+
+# Dotted form for ``str.endswith``; the single list of European exchanges.
+EU_DOT_SUFFIXES = tuple(f".{suffix}" for suffix in market_suffixes("eu"))

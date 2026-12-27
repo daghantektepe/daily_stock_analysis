@@ -87,7 +87,7 @@ export function normalizeStockCode(stockCode: string): string {
 
     // EU European Yahoo suffix-only codes (`SAP.DE`, `ASML.AS`, `MC.PA`, `AZN.L`, `EXSA.DE`, `NOVO-B.CO`).
     if (
-      ['DE', 'AS', 'PA', 'L', 'SW', 'MI', 'MC', 'CO'].includes(suffix) &&
+      ['DE', 'AS', 'PA', 'L', 'SW', 'MI', 'MC', 'CO', 'HE', 'ST', 'OL', 'BR', 'VI', 'LS', 'IR'].includes(suffix) &&
       /^[A-Z][A-Z0-9-]{1,7}$/.test(base.toUpperCase())
     ) {
       return `${base.toUpperCase()}.${suffix}`;
