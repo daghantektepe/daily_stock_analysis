@@ -1,3 +1,5 @@
+import { tl } from '../../i18n/inline';
+
 export type ChannelProtocol = 'openai' | 'deepseek' | 'gemini' | 'anthropic' | 'vertex_ai' | 'ollama';
 export type LLMProviderCapability =
   | 'openai-compatible'
@@ -23,28 +25,28 @@ export interface LLMProviderTemplate {
 
 export const LLM_PROVIDER_CAPABILITY_LABELS: Record<LLMProviderCapability, { label: string; hint: string }> = {
   'openai-compatible': {
-    label: 'OpenAI Uyumlu',
-    hint: 'Base URL alanını OpenAI uyumlu uç nokta olarak girin (/chat/completions eklemeyin).',
+    label: tl('OpenAI Uyumlu', 'OpenAI compatible'),
+    hint: tl('Base URL alanını OpenAI uyumlu uç nokta olarak girin (/chat/completions eklemeyin).', 'Enter the Base URL as an OpenAI-compatible endpoint (do not add /chat/completions).'),
   },
   aggregator: {
-    label: 'Toplayıcı Platform',
-    hint: 'Model erişimi, yönlendirme ve fiyatlandırma hesap yetkisine göre değişebilir.',
+    label: tl('Toplayıcı Platform', 'Aggregator platform'),
+    hint: tl('Model erişimi, yönlendirme ve fiyatlandırma hesap yetkisine göre değişebilir.', 'Model access, routing and pricing may vary with your account permissions.'),
   },
   'official-api': {
-    label: 'Resmi API',
-    hint: 'Sağlayıcının resmi protokolünü veya resmi uyumlu uç noktasını kullanır.',
+    label: tl('Resmi API', 'Official API'),
+    hint: tl('Sağlayıcının resmi protokolünü veya resmi uyumlu uç noktasını kullanır.', "Uses the provider's official protocol or official compatible endpoint."),
   },
   'model-discovery': {
-    label: 'Model Keşfi',
-    hint: '/models üzerinden model listesi çekmeyi destekler; sonuç hesap yetkisine bağlıdır.',
+    label: tl('Model Keşfi', 'Model discovery'),
+    hint: tl('/models üzerinden model listesi çekmeyi destekler; sonuç hesap yetkisine bağlıdır.', 'Supports fetching the model list from /models; the result depends on your account permissions.'),
   },
   vision: {
-    label: 'Vision İpucu',
-    hint: 'Bu sağlayıcı sıkça Vision görevleri için kullanılır; gerçek destek seçilen modele bağlıdır.',
+    label: tl('Vision İpucu', 'Vision hint'),
+    hint: tl('Bu sağlayıcı sıkça Vision görevleri için kullanılır; gerçek destek seçilen modele bağlıdır.', 'This provider is often used for vision tasks; actual support depends on the selected model.'),
   },
   'local-runtime': {
-    label: 'Yerel Çalışma',
-    hint: 'Çalışma ortamının yerel servise erişebilmesi gerekir.',
+    label: tl('Yerel Çalışma', 'Runs locally'),
+    hint: tl('Çalışma ortamının yerel servise erişebilmesi gerekir.', 'The runtime environment must be able to reach the local service.'),
   },
 };
 
@@ -60,13 +62,13 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'anspire',
-    label: 'Anspire Open (Model + Arama)',
+    label: tl('Anspire Open (Model + Arama)', 'Anspire Open (model + search)'),
     protocol: 'openai',
     baseUrl: 'https://open-gateway.anspire.cn/v6',
     placeholderModels: 'Doubao-Seed-2.0-lite,Doubao-Seed-2.0-pro,qwen3.5-flash,MiniMax-M2.7',
     capabilities: ['openai-compatible'],
     configHint:
-      'Aynı ANSPIRE_API_KEYS hem arama hem LLM kanalı için kullanılabilir. Önce "Bağlantıyı Test Et" ile doğrulayın.',
+      tl('Aynı ANSPIRE_API_KEYS hem arama hem LLM kanalı için kullanılabilir. Önce "Bağlantıyı Test Et" ile doğrulayın.', 'The same ANSPIRE_API_KEYS can be used for both search and the LLM channel. Check it with "Test connection" first.'),
     officialSources: [
       { label: 'Anspire Open', url: 'https://open.anspire.cn/?share_code=QFBC0FYC' },
       {
@@ -77,7 +79,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'deepseek',
-    label: 'DeepSeek Resmi',
+    label: tl('DeepSeek Resmi', 'DeepSeek (official)'),
     protocol: 'deepseek',
     baseUrl: 'https://api.deepseek.com',
     placeholderModels: 'deepseek-v4-flash,deepseek-v4-pro',
@@ -115,7 +117,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'minimax',
-    label: 'MiniMax Resmi',
+    label: tl('MiniMax Resmi', 'MiniMax (official)'),
     protocol: 'openai',
     baseUrl: 'https://api.minimax.io/v1',
     placeholderModels: 'MiniMax-M3,MiniMax-M2.7,MiniMax-M2.7-highspeed',
@@ -132,7 +134,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     placeholderModels: 'doubao-seed-1-6-251015,doubao-seed-1-6-thinking-251015',
     capabilities: ['openai-compatible'],
-    configHint: 'Çevrimiçi çıkarım uç noktası ile özel Coding Plan uç noktasını karıştırmayın.',
+    configHint: tl('Çevrimiçi çıkarım uç noktası ile özel Coding Plan uç noktasını karıştırmayın.', 'Do not confuse the online inference endpoint with the dedicated Coding Plan endpoint.'),
     officialSources: [
       { label: 'Volcengine Ark Inference', url: 'https://www.volcengine.com/docs/82379/2121998' },
       { label: 'Volcengine Ark Models', url: 'https://www.volcengine.com/docs/82379/1949118' },
@@ -145,7 +147,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
     baseUrl: 'https://api.siliconflow.cn/v1',
     placeholderModels: 'deepseek-ai/DeepSeek-V3.2,Qwen/Qwen3-235B-A22B-Thinking-2507',
     capabilities: ['openai-compatible', 'model-discovery'],
-    configHint: 'Model listesi ve görünürlüğü hesap yetkisine ve API anahtarına bağlıdır.',
+    configHint: tl('Model listesi ve görünürlüğü hesap yetkisine ve API anahtarına bağlıdır.', 'The model list and its visibility depend on your account permissions and API key.'),
     officialSources: [{ label: 'SiliconFlow Models', url: 'https://docs.siliconflow.cn/quickstart/models' }],
   },
   {
@@ -155,14 +157,14 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     placeholderModels: '~anthropic/claude-sonnet-latest,~openai/gpt-latest',
     capabilities: ['openai-compatible', 'aggregator', 'model-discovery'],
-    configHint: 'Model listesi ve görünürlüğü hesap yetkisine ve API anahtarına bağlıdır.',
+    configHint: tl('Model listesi ve görünürlüğü hesap yetkisine ve API anahtarına bağlıdır.', 'The model list and its visibility depend on your account permissions and API key.'),
     officialSources: [
       { label: 'OpenRouter Models API', url: 'https://openrouter.ai/docs/api/api-reference/models/get-models' },
     ],
   },
   {
     channelId: 'gemini',
-    label: 'Gemini Resmi',
+    label: tl('Gemini Resmi', 'Gemini (official)'),
     protocol: 'gemini',
     baseUrl: '',
     placeholderModels: 'gemini-3.1-pro-preview,gemini-3-flash-preview',
@@ -171,7 +173,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'anthropic',
-    label: 'Anthropic Resmi',
+    label: tl('Anthropic Resmi', 'Anthropic (official)'),
     protocol: 'anthropic',
     baseUrl: '',
     placeholderModels: 'claude-sonnet-4-6,claude-opus-4-7',
@@ -182,7 +184,7 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'openai',
-    label: 'OpenAI Resmi',
+    label: tl('OpenAI Resmi', 'OpenAI (official)'),
     protocol: 'openai',
     baseUrl: 'https://api.openai.com/v1',
     placeholderModels: 'gpt-5.5,gpt-5.4-mini',
@@ -191,17 +193,17 @@ export const LLM_PROVIDER_TEMPLATES: LLMProviderTemplate[] = [
   },
   {
     channelId: 'ollama',
-    label: 'Ollama (Yerel)',
+    label: tl('Ollama (Yerel)', 'Ollama (local)'),
     protocol: 'ollama',
     baseUrl: 'http://127.0.0.1:11434',
     placeholderModels: 'llama3.2,qwen2.5',
     capabilities: ['local-runtime'],
-    configHint: 'Bu makinenin veya Docker ortamının yerel Ollama servisine erişebilmesi gerekir.',
+    configHint: tl('Bu makinenin veya Docker ortamının yerel Ollama servisine erişebilmesi gerekir.', 'This machine or Docker environment must be able to reach the local Ollama service.'),
     officialSources: [{ label: 'Ollama API', url: 'https://github.com/ollama/ollama/blob/main/docs/api.md' }],
   },
   {
     channelId: 'custom',
-    label: 'Özel Kanal',
+    label: tl('Özel Kanal', 'Custom channel'),
     protocol: 'openai',
     baseUrl: '',
     placeholderModels: 'model-name-1,model-name-2',

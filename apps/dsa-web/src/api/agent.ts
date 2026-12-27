@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../utils/constants';
 import { createApiError, isApiRequestError, parseApiError } from './error';
 import { toCamelCase } from './utils';
 import type { AgentBackendStatusResponse } from '../types/systemConfig';
+import { tl } from '../i18n/inline';
 
 export interface ChatStreamOptions {
   signal?: AbortSignal;
@@ -134,7 +135,7 @@ export const agentApi = {
     }>('/api/v1/agent/chat/send', { content });
     const data = response.data;
     if (data.success === false) {
-      throw new Error(data.message || 'Gönderim başarısız');
+      throw new Error(data.message || tl('Gönderim başarısız', 'Sending failed'));
     }
     return { success: true };
   },

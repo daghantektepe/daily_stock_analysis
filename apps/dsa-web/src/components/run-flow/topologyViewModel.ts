@@ -6,6 +6,7 @@ import type {
   RunFlowSnapshot,
   RunFlowStatus,
 } from '../../types/runFlow';
+import { tl } from '../../i18n/inline';
 
 export interface RunFlowTopologyModel {
   lanes: RunFlowLane[];
@@ -352,7 +353,7 @@ export const buildRunFlowTopologyModel = (
         to: firstAttempt.id,
         kind: 'control',
         status: firstAttempt.status,
-        label: 'Detay',
+        label: tl('Detay', 'Details'),
       });
     }
   });

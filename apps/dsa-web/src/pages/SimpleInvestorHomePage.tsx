@@ -26,6 +26,7 @@ import { ApiErrorAlert, Button } from '../components/common';
 import { PlainTermTooltip } from '../components/common/PlainTermTooltip';
 import { openCopilotDrawer } from '../components/chat/copilotEvents';
 import { cn } from '../utils/cn';
+import { tl } from '../i18n/inline';
 
 const TOUR_STORAGE_KEY = 'dsa.simpleWelcomeDismissed';
 
@@ -142,10 +143,10 @@ const SimpleInvestorHomePage: React.FC = () => {
   const buildShoppingListText = (): string => {
     if (!activeProfile || !brief) return '';
     const lines: string[] = [
-      `Yatırım Sepeti Özeti (veri tarihi: ${asOfLabel}) — ${activeProfile.title}`,
-      `Piyasa Hava Durumu: ${brief.weather.emoji} ${brief.weather.badge_label}`,
-      `Bütçe: ${fmtMoney(budgetNumber, currency)}${usdtry !== null ? ` (Kur referansı: 1 $ ≈ ${usdtry.toFixed(2)} ₺)` : ''}`,
-      ...(dataStatus && dataStatus.state !== 'ok' && dataStatus.message ? [`Uyarı: ${dataStatus.message}`] : []),
+      tl(`Yatırım Sepeti Özeti (veri tarihi: ${asOfLabel}) — ${activeProfile.title}`, `Investment basket summary (data date: ${asOfLabel}) — ${activeProfile.title}`),
+      tl(`Piyasa Hava Durumu: ${brief.weather.emoji} ${brief.weather.badge_label}`, `Market weather: ${brief.weather.emoji} ${brief.weather.badge_label}`),
+      tl(`Bütçe: ${fmtMoney(budgetNumber, currency)}${usdtry !== null ? tl(` (Kur referansı: 1 $ ≈ ${usdtry.toFixed(2)} ₺)`, ` (Reference rate: $1 ≈ ${usdtry.toFixed(2)} ₺)`) : ''}`, `Budget: ${fmtMoney(budgetNumber, currency)}${usdtry !== null ? tl(` (Kur referansı: 1 $ ≈ ${usdtry.toFixed(2)} ₺)`, ` (Reference rate: $1 ≈ ${usdtry.toFixed(2)} ₺)`) : ''}`),
+      ...(dataStatus && dataStatus.state !== 'ok' && dataStatus.message ? [tl(`Uyarı: ${dataStatus.message}`, `Warning: ${dataStatus.message}`)] : []),
       '',
     ];
     for (const item of activeProfile.assets) {
@@ -153,11 +154,11 @@ const SimpleInvestorHomePage: React.FC = () => {
       const altAmount = convert(sliceAmount);
       const altCurrency = currency === 'TRY' ? 'USD' : 'TRY';
       lines.push(
-        `- %${item.weight_pct.toFixed(1)} → ${fmtMoney(sliceAmount, currency)}${altAmount !== null ? ` (~${fmtMoney(altAmount, altCurrency)})` : ''} | ${item.symbol} (${item.plain_name})`,
+        `- ${tl('%', '')}${item.weight_pct.toFixed(1)}${tl('', '%')} → ${fmtMoney(sliceAmount, currency)}${altAmount !== null ? ` (~${fmtMoney(altAmount, altCurrency)})` : ''} | ${item.symbol} (${item.plain_name})`,
       );
-      lines.push(`  Midas / Banka karşılığı: ${item.midas_hint}`);
+      lines.push(tl(`  Midas / Banka karşılığı: ${item.midas_hint}`, `  Midas / bank equivalent: ${item.midas_hint}`));
     }
-    lines.push('', 'Not: Yalnızca karar destek amaçlıdır; otomatik emir gönderilmez.');
+    lines.push('', tl('Not: Yalnızca karar destek amaçlıdır; otomatik emir gönderilmez.', 'Note: For decision support only; no automatic orders are sent.'));
     return lines.join('\n');
   };
 
@@ -174,9 +175,9 @@ const SimpleInvestorHomePage: React.FC = () => {
   };
 
   const askAssistantPlain = () => {
-    const profileLabel = activeProfile?.title ?? 'Dengeli Kalkan';
+    const profileLabel = activeProfile?.title ?? tl('Dengeli Kalkan', 'Balanced shield');
     openCopilotDrawer(
-      `Finans terimi kullanmadan, anneme anlatır gibi sade Türkçe ile açıkla: Bugünkü piyasa hava durumu (${brief?.weather.badge_label ?? 'güncel'}), "${profileLabel}" sepeti ve ${fmtMoney(budgetNumber, currency)} bütçe için neden bu dağılım öneriliyor? Midas veya Türk bankasındaki TEFAS fonlarıyla bunu nasıl sakin şekilde uygularım?`,
+      tl(`Finans terimi kullanmadan, anneme anlatır gibi sade Türkçe ile açıkla: Bugünkü piyasa hava durumu (${brief?.weather.badge_label ?? tl('güncel', 'current')}), "${profileLabel}" sepeti ve ${fmtMoney(budgetNumber, currency)} bütçe için neden bu dağılım öneriliyor? Midas veya Türk bankasındaki TEFAS fonlarıyla bunu nasıl sakin şekilde uygularım?`, `Explain in plain English without financial jargon, as if to a parent: why is this allocation suggested for today's market weather (${brief?.weather.badge_label ?? tl('güncel', 'current')}), the "${profileLabel}" basket and a budget of ${fmtMoney(budgetNumber, currency)}? How can I follow it calmly with Midas or the TEFAS funds at a Turkish bank?`),
     );
   };
 
@@ -205,13 +206,13 @@ const SimpleInvestorHomePage: React.FC = () => {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-400">
             <Sparkles className="h-3 w-3" />
-            Basit Mod · Herkes İçin Sade Yatırım Rehberi
+            {tl('Basit Mod · Herkes İçin Sade Yatırım Rehberi', 'Simple mode · Plain investing guide for everyone')}
           </span>
           <h1 className="mt-1.5 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Bugün Ne Yapmalıyım?
+            {tl('Bugün Ne Yapmalıyım?', 'What should I do today?')}
           </h1>
           <p className="mt-0.5 text-sm text-secondary-text">
-            Karmaşık grafikler ve borsa jargonu olmadan, paranı koruyarak adım adım ne yapacağını gör.
+            {tl('Karmaşık grafikler ve borsa jargonu olmadan, paranı koruyarak adım adım ne yapacağını gör.', 'See what to do step by step while protecting your money, without complex charts or market jargon.')}
           </p>
         </div>
 
@@ -221,7 +222,7 @@ const SimpleInvestorHomePage: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-hover"
           >
             <BookOpen className="h-3.5 w-3.5 text-primary" />
-            <span>30 Saniyede Öğren</span>
+            <span>{tl('30 Saniyede Öğren', 'Learn in 30 seconds')}</span>
           </Link>
           <Button
             variant="secondary"
@@ -230,7 +231,7 @@ const SimpleInvestorHomePage: React.FC = () => {
             disabled={loading}
           >
             <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', loading && 'animate-spin')} />
-            Yenile
+            {tl('Yenile', 'Refresh')}
           </Button>
         </div>
       </div>
@@ -243,31 +244,31 @@ const SimpleInvestorHomePage: React.FC = () => {
           <button
             type="button"
             onClick={dismissWelcome}
-            aria-label="Hoş geldin rehberini gizle"
+            aria-label={tl('Hoş geldin rehberini gizle', 'Hide the welcome guide')}
             className="absolute right-3 top-3 rounded-lg p-1 text-secondary-text hover:bg-hover hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-            İlk Kez Geliyorsan — 3 Adımda Başla
+            {tl('İlk Kez Geliyorsan — 3 Adımda Başla', 'New here? Start in 3 steps')}
           </p>
           <div className="mt-2.5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
             <div className="rounded-xl border border-border/50 bg-card/80 p-3">
-              <p className="font-semibold text-foreground">1. Hava Durumuna Bak</p>
+              <p className="font-semibold text-foreground">{tl('1. Hava Durumuna Bak', '1. Check the weather')}</p>
               <p className="mt-1 text-secondary-text">
-                Fırtınalıysa sistem kalkanı açar; güneşliyse büyüme sepetini önerir.
+                {tl('Fırtınalıysa sistem kalkanı açar; güneşliyse büyüme sepetini önerir.', 'If it is stormy the system raises its shield; if it is sunny it suggests the growth basket.')}
               </p>
             </div>
             <div className="rounded-xl border border-border/50 bg-card/80 p-3">
-              <p className="font-semibold text-foreground">2. Bütçeni Yaz</p>
+              <p className="font-semibold text-foreground">{tl('2. Bütçeni Yaz', '2. Enter your budget')}</p>
               <p className="mt-1 text-secondary-text">
-                Aşağıya TL veya Dolar tutarını gir; program her kalemi kuruşu kuruşuna bölsün.
+                {tl('Aşağıya TL veya Dolar tutarını gir; program her kalemi kuruşu kuruşuna bölsün.', 'Enter an amount in lira or dollars below; the program splits it across the items to the cent.')}
               </p>
             </div>
             <div className="rounded-xl border border-border/50 bg-card/80 p-3">
-              <p className="font-semibold text-foreground">3. Ayda 1 Kez Kontrol Et</p>
+              <p className="font-semibold text-foreground">{tl('3. Ayda 1 Kez Kontrol Et', '3. Check once a month')}</p>
               <p className="mt-1 text-secondary-text">
-                Her gün ekran izleme. Anlamadığın her kelimenin yanındaki ? işaretine tıkla.
+                {tl('Her gün ekran izleme. Anlamadığın her kelimenin yanındaki ? işaretine tıkla.', "Don't watch the screen every day. Click the ? next to any word you don't know.")}
               </p>
             </div>
           </div>
@@ -277,7 +278,7 @@ const SimpleInvestorHomePage: React.FC = () => {
       {/* Loading skeleton */}
       {loading && !brief ? (
         <div className="rounded-2xl border border-border/60 bg-card/70 p-8 text-center text-sm text-secondary-text">
-          Güncel piyasa hava durumu ve güvenli sepetler hazırlanıyor...
+          {tl('Güncel piyasa hava durumu ve güvenli sepetler hazırlanıyor...', "Preparing today's market weather and the safe baskets...")}
         </div>
       ) : null}
 
@@ -301,7 +302,7 @@ const SimpleInvestorHomePage: React.FC = () => {
 
           {/* CARD 1: Market Weather Traffic Light */}
           <section
-            aria-label="Piyasa Hava Durumu"
+            aria-label={tl('Piyasa Hava Durumu', 'Market weather')}
             className={cn('rounded-3xl border p-5 shadow-soft-card sm:p-6', weatherToneClass)}
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -318,9 +319,9 @@ const SimpleInvestorHomePage: React.FC = () => {
                       {brief.weather.badge_label}
                     </span>
                     <span className="text-xs text-secondary-text">
-                      Veri tarihi: <strong className="text-foreground">{asOfLabel}</strong>
+                      {tl('Veri tarihi:', 'Data date:')} <strong className="text-foreground">{asOfLabel}</strong>
                     </span>
-                    <PlainTermTooltip termKey="risk_off" label="Bu ne demek?" />
+                    <PlainTermTooltip termKey="risk_off" label={tl('Bu ne demek?', 'What does this mean?')} />
                   </div>
                   <h2 className="text-lg font-bold text-foreground sm:text-xl">
                     {brief.weather.headline}
@@ -332,13 +333,13 @@ const SimpleInvestorHomePage: React.FC = () => {
               </div>
 
               <div className="rounded-2xl border border-border/60 bg-card/85 px-4 py-3 text-right">
-                <p className="text-[11px] font-medium text-secondary-text">Güvenli Liman Payı</p>
+                <p className="text-[11px] font-medium text-secondary-text">{tl('Güvenli Liman Payı', 'Safe haven share')}</p>
                 <p className="mt-0.5 font-mono text-2xl font-bold text-foreground">
                   {brief.weather.protection_pct !== null && brief.weather.protection_pct !== undefined
-                    ? `%${brief.weather.protection_pct.toFixed(0)}`
+                    ? tl(`%${brief.weather.protection_pct.toFixed(0)}`, `${brief.weather.protection_pct.toFixed(0)}%`)
                     : '—'}
                 </p>
-                <p className="text-[11px] text-emerald-400">Otomatik emir kapalı</p>
+                <p className="text-[11px] text-emerald-400">{tl('Otomatik emir kapalı', 'Automatic orders off')}</p>
               </div>
             </div>
 
@@ -353,10 +354,10 @@ const SimpleInvestorHomePage: React.FC = () => {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-foreground">
-                  Robot Neden Bu Kararı Verdi?
+                  {tl('Robot Neden Bu Kararı Verdi?', 'Why did the robot decide this?')}
                 </h2>
                 <p className="text-xs text-secondary-text">
-                  Tahmin ya da duyum değil; 3 basit ve şeffaf kural adımı.
+                  {tl('Tahmin ya da duyum değil; 3 basit ve şeffaf kural adımı.', 'No forecasts or tips; 3 simple, transparent rule steps.')}
                 </p>
               </div>
               <button
@@ -365,7 +366,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/20"
               >
                 <Terminal className="h-3.5 w-3.5" />
-                <span>Asistana Sade Anlattır</span>
+                <span>{tl('Asistana Sade Anlattır', 'Ask the assistant to explain')}</span>
               </button>
             </div>
 
@@ -402,10 +403,10 @@ const SimpleInvestorHomePage: React.FC = () => {
               <div>
                 <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
                   <Wallet className="h-4 w-4 text-primary" />
-                  <span>Paramı Nasıl Böleyim? (Adım Adım Sepet Hesaplayıcı)</span>
+                  <span>{tl('Paramı Nasıl Böleyim? (Adım Adım Sepet Hesaplayıcı)', 'How should I split my money? (Step-by-step basket calculator)')}</span>
                 </h2>
                 <p className="mt-0.5 text-xs text-secondary-text">
-                  Tutarını yaz ve sana uyan sakinlik düzeyini seç — hem Midas ABD hem Türk Bankası TEFAS karşılığını gör.
+                  {tl('Tutarını yaz ve sana uyan sakinlik düzeyini seç — hem Midas ABD hem Türk Bankası TEFAS karşılığını gör.', 'Enter an amount and choose the calm level that suits you — see both the Midas US and the Turkish bank TEFAS equivalents.')}
                 </p>
               </div>
 
@@ -421,7 +422,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                       : 'text-secondary-text hover:text-foreground',
                   )}
                 >
-                  TL (₺)
+                  {tl('TL (₺)', 'Lira (₺)')}
                 </button>
                 <button
                   type="button"
@@ -433,7 +434,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                       : 'text-secondary-text hover:text-foreground',
                   )}
                 >
-                  Dolar ($)
+                  {tl('Dolar ($)', 'Dollar ($)')}
                 </button>
               </div>
             </div>
@@ -442,7 +443,7 @@ const SimpleInvestorHomePage: React.FC = () => {
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-background/50 p-3.5">
               <div className="min-w-[180px] flex-1">
                 <label htmlFor="simple-budget-input" className="block text-[11px] font-medium text-secondary-text">
-                  Yatırmayı düşündüğün tutar ({currency === 'TRY' ? 'Türk Lirası' : 'ABD Doları'})
+                  {tl('Yatırmayı düşündüğün tutar (', 'Amount you plan to invest (')}{currency === 'TRY' ? tl('Türk Lirası', 'Turkish lira') : tl('ABD Doları', 'US dollars')})
                 </label>
                 <input
                   id="simple-budget-input"
@@ -471,11 +472,11 @@ const SimpleInvestorHomePage: React.FC = () => {
                 ))}
               </div>
               <p className="w-full text-[11px] text-secondary-text sm:w-auto">
-                Yaklaşık karşılık:{' '}
+                {tl('Yaklaşık karşılık:', 'Approximate equivalent:')}{' '}
                 <strong className="font-mono text-foreground">
                   {usdtry !== null ? fmtMoney(convert(budgetNumber) ?? 0, currency === 'TRY' ? 'USD' : 'TRY') : '—'}
                 </strong>{' '}
-                {usdtry !== null ? `(1 $ ≈ ${usdtry.toFixed(2)} ₺)` : '(kur verisi yok)'}
+                {usdtry !== null ? `(1 $ ≈ ${usdtry.toFixed(2)} ₺)` : tl('(kur verisi yok)', '(no exchange rate)')}
               </p>
             </div>
 
@@ -484,7 +485,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                 data-testid="simple-no-profiles"
                 className="mt-4 rounded-2xl border border-border/60 bg-background/50 px-4 py-3 text-xs text-secondary-text"
               >
-                Strateji verisi olmadığı için bugün önerilecek bir sepet yok. Tahmine dayalı bir dağılım göstermiyoruz.
+                {tl('Strateji verisi olmadığı için bugün önerilecek bir sepet yok. Tahmine dayalı bir dağılım göstermiyoruz.', "There is no strategy data, so there is no basket to suggest today. We don't show guesses.")}
               </p>
             ) : null}
 
@@ -513,7 +514,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                       <span className="text-lg" aria-hidden="true">{profile.emoji}</span>
                       {profile.recommended ? (
                         <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                          Standart Öneri
+                          {tl('Standart Öneri', 'Standard suggestion')}
                         </span>
                       ) : null}
                     </div>
@@ -521,10 +522,10 @@ const SimpleInvestorHomePage: React.FC = () => {
                     <p className="mt-1 text-xs leading-relaxed text-secondary-text">{profile.subtitle}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-secondary-text">
                       <span>
-                        En kötü kriz:{' '}
+                        {tl('En kötü kriz:', 'Worst crisis:')}{' '}
                         <strong className="font-mono text-foreground">
                           {profile.historical_max_dd_pct !== null && profile.historical_max_dd_pct !== undefined
-                            ? `%${profile.historical_max_dd_pct.toFixed(1)}`
+                            ? tl(`%${profile.historical_max_dd_pct.toFixed(1)}`, `${profile.historical_max_dd_pct.toFixed(1)}%`)
                             : '—'}
                         </strong>
                       </span>
@@ -542,15 +543,15 @@ const SimpleInvestorHomePage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/50 bg-background/40 px-3.5 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center gap-2 text-secondary-text">
                     <span>
-                      Seçili sepet: <strong className="text-foreground">{activeProfile.title}</strong>
+                      {tl('Seçili sepet:', 'Selected basket:')} <strong className="text-foreground">{activeProfile.title}</strong>
                     </span>
                     <span>·</span>
                     <span>
-                      Tahmini yıllık işlem masrafı:{' '}
+                      {tl('Tahmini yıllık işlem masrafı:', 'Estimated yearly trading cost:')}{' '}
                       <strong className="font-mono text-foreground">
                         ~{fmtMoney(Math.max(1, Math.round(estimatedAnnualCost)), currency)}
                       </strong>{' '}
-                      (%{activeProfile.estimated_annual_cost_pct.toFixed(2)})
+                      ({tl('%', '')}{activeProfile.estimated_annual_cost_pct.toFixed(2)}{tl('', '%')})
                     </span>
                     <PlainTermTooltip termKey="slippage" />
                   </div>
@@ -559,12 +560,12 @@ const SimpleInvestorHomePage: React.FC = () => {
                       {copied ? (
                         <>
                           <Check className="mr-1.5 h-3.5 w-3.5" />
-                          Liste Kopyalandı!
+                          {tl('Liste Kopyalandı!', 'List copied!')}
                         </>
                       ) : (
                         <>
                           <ClipboardCopy className="mr-1.5 h-3.5 w-3.5" />
-                          Midas / Banka Listesini Kopyala
+                          {tl('Midas / Banka Listesini Kopyala', 'Copy the Midas / bank list')}
                         </>
                       )}
                     </Button>
@@ -594,7 +595,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                             </div>
                             <p className="mt-1 text-xs leading-relaxed text-secondary-text">{asset.role}</p>
                             <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/8 px-2.5 py-1 text-[11px] text-sky-300">
-                              <span className="font-semibold">Türkiye Banka / Midas Karşılığı:</span>
+                              <span className="font-semibold">{tl('Türkiye Banka / Midas Karşılığı:', 'Turkish bank / Midas equivalent:')}</span>
                               <span>{asset.tr_equivalent}</span>
                               <PlainTermTooltip termKey="tefas" />
                             </div>
@@ -626,7 +627,7 @@ const SimpleInvestorHomePage: React.FC = () => {
                               {fmtMoney(primaryAmt, currency)}
                             </p>
                             <p className="font-mono text-xs text-secondary-text">
-                              %{asset.weight_pct.toFixed(1)}
+                              {tl('%', '')}{asset.weight_pct.toFixed(1)}{tl('', '%')}
                               {altAmt !== null ? ` · ~${fmtMoney(altAmt, altCur)}` : ''}
                             </p>
                           </div>
@@ -653,18 +654,18 @@ const SimpleInvestorHomePage: React.FC = () => {
                 <div>
                   <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
                     <CheckCircle2 className="h-4 w-4 text-sky-400" />
-                    <span>Sanal Kasa Canlı Sınavı (Şeffaflık Paneli)</span>
-                    <PlainTermTooltip termKey="forward_gate" label="Nedir?" />
+                    <span>{tl('Sanal Kasa Canlı Sınavı (Şeffaflık Paneli)', 'Live paper test (transparency panel)')}</span>
+                    <PlainTermTooltip termKey="forward_gate" label={tl('Nedir?', 'What is it?')} />
                   </h2>
                   <p className="mt-0.5 text-xs text-secondary-text">
-                    Sadece geçmiş testlere güvenmiyoruz — dondurulmuş stratejiler gerçek piyasa fiyatlarıyla her gün sanal kasada sınanıyor.
+                    {tl('Sadece geçmiş testlere güvenmiyoruz — dondurulmuş stratejiler gerçek piyasa fiyatlarıyla her gün sanal kasada sınanıyor.', "We don't rely on backtests alone — frozen strategies are tested every day at real market prices in a paper account.")}
                   </p>
                 </div>
                 <Link
                   to="/discover"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Detaylı Uzman Raporunu Aç →
+                  {tl('Detaylı Uzman Raporunu Aç →', 'Open the detailed expert report →')}
                 </Link>
               </div>
 
@@ -699,14 +700,14 @@ const SimpleInvestorHomePage: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-secondary-text">
-                        100.000 ₺ başlangıçla karşılığı:{' '}
+                        {tl('100.000 ₺ başlangıçla karşılığı:', 'Value of a 100,000 ₺ start:')}{' '}
                         <strong className="font-mono text-foreground">
                           {Math.round(100000 * (1 + item.return_pct / 100)).toLocaleString('tr-TR')} ₺
                         </strong>
                       </p>
                       {item.benchmark_return_pct !== null && item.benchmark_return_pct !== undefined ? (
                         <p className="mt-0.5 text-[11px] text-secondary-text">
-                          Aynı sürede ABD Borsası (SPY):{' '}
+                          {tl('Aynı sürede ABD Borsası (SPY):', 'US market (SPY) over the same period:')}{' '}
                           <strong className="font-mono text-foreground">
                             {item.benchmark_return_pct >= 0 ? '+' : ''}
                             {item.benchmark_return_pct.toFixed(2)}%
@@ -716,7 +717,7 @@ const SimpleInvestorHomePage: React.FC = () => {
 
                       <div className="mt-3">
                         <div className="mb-1 flex justify-between font-mono text-[10px] text-secondary-text">
-                          <span>120 Günlük Sınav</span>
+                          <span>{tl('120 Günlük Sınav', '120-day test')}</span>
                           <span>{item.forward_days} / {item.target_days}</span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/50">
@@ -749,19 +750,19 @@ const SimpleInvestorHomePage: React.FC = () => {
                   <span className="font-medium text-foreground">{brief.signal_accuracy.summary_line}</span>
                   {brief.signal_accuracy.data_status === 'ok' && brief.signal_accuracy.proven_vs_benchmark === false ? (
                     <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-                      başarısı kanıtlanmadı
+                      {tl('başarısı kanıtlanmadı', 'not proven')}
                     </span>
                   ) : null}
                   {brief.signal_accuracy.data_status === 'ok' && brief.signal_accuracy.proven_vs_benchmark === true ? (
                     <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                      endeksi geçti (%90 GA)
+                      {tl('endeksi geçti (%90 GA)', 'beat the index (90% CI)')}
                     </span>
                   ) : null}
                 </div>
                 <span className="font-mono text-[11px] text-secondary-text">
                   {brief.signal_accuracy.data_status === 'missing'
-                    ? 'Veri yok'
-                    : `${brief.signal_accuracy.n}/${brief.signal_accuracy.min_sample} yönlü öneri`}
+                    ? tl('Veri yok', 'No data')
+                    : tl(`${brief.signal_accuracy.n}/${brief.signal_accuracy.min_sample} yönlü öneri`, `${brief.signal_accuracy.n}/${brief.signal_accuracy.min_sample} directional calls`)}
                 </span>
               </div>
               {brief.signal_accuracy.preview_line || brief.signal_accuracy.weekly_watch_line ? (
@@ -777,7 +778,7 @@ const SimpleInvestorHomePage: React.FC = () => {
 
           {/* Honest Disclaimer Footer */}
           <div className="rounded-2xl border border-border/60 bg-background/50 px-4 py-3 text-xs leading-relaxed text-secondary-text">
-            <strong className="text-foreground">Güvenlik & Şeffaflık Notu: </strong>
+            <strong className="text-foreground">{tl('Güvenlik & Şeffaflık Notu:', 'Safety & transparency note:')} </strong>
             {brief.disclaimer}
           </div>
         </>

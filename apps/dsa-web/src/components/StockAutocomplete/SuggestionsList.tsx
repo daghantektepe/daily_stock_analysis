@@ -6,6 +6,7 @@ import type { CSSProperties } from 'react';
 import type { StockSuggestion } from '../../types/stockIndex';
 import { Badge } from '../common';
 import { cn } from '../../utils/cn';
+import { tl } from '../../i18n/inline';
 
 export interface SuggestionsListProps {
   /** Suggestion list */
@@ -77,13 +78,13 @@ export function SuggestionsList({
 }
 
 const MARKET_BADGE_CONFIG = {
-  CN: { label: 'Çin (A)', className: 'border-danger/25 bg-danger/10 text-danger' },
+  CN: { label: tl('Çin (A)', 'China (A)'), className: 'border-danger/25 bg-danger/10 text-danger' },
   HK: { label: 'HK', className: 'border-success/25 bg-success/10 text-success' },
-  US: { label: 'ABD', className: 'border-cyan/25 bg-cyan/10 text-cyan' },
-  JP: { label: 'Japonya', className: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-500' },
-  KR: { label: 'Kore', className: 'border-rose-500/25 bg-rose-500/10 text-rose-500' },
+  US: { label: tl('ABD', 'US'), className: 'border-cyan/25 bg-cyan/10 text-cyan' },
+  JP: { label: tl('Japonya', 'Japan'), className: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-500' },
+  KR: { label: tl('Kore', 'Korea'), className: 'border-rose-500/25 bg-rose-500/10 text-rose-500' },
   TR: { label: 'BIST', className: 'border-red-600/25 bg-red-600/10 text-red-600' },
-  INDEX: { label: 'Endeks', className: 'border-purple/25 bg-purple/10 text-purple' },
+  INDEX: { label: tl('Endeks', 'Index'), className: 'border-purple/25 bg-purple/10 text-purple' },
   ETF: { label: 'ETF', className: 'border-warning/25 bg-warning/10 text-warning' },
   BSE: { label: 'BSE', className: 'border-orange-500/25 bg-orange-500/10 text-orange-500' },
 } as const;
@@ -104,10 +105,10 @@ function MarketBadge({ market }: { market: string }) {
 
 function MatchTypeBadge({ matchType }: { matchType: string }) {
   const configMap = {
-    exact: { label: 'Tam', className: 'border-cyan/25 bg-cyan/10 text-cyan' },
-    prefix: { label: 'Önek', className: 'border-purple/25 bg-purple/10 text-purple' },
-    contains: { label: 'İçerir', className: 'border-warning/25 bg-warning/10 text-warning' },
-    fuzzy: { label: 'Benzer', className: 'border-border/55 bg-elevated/75 text-muted-text' },
+    exact: { label: tl('Tam', 'Exact'), className: 'border-cyan/25 bg-cyan/10 text-cyan' },
+    prefix: { label: tl('Önek', 'Prefix'), className: 'border-purple/25 bg-purple/10 text-purple' },
+    contains: { label: tl('İçerir', 'Contains'), className: 'border-warning/25 bg-warning/10 text-warning' },
+    fuzzy: { label: tl('Benzer', 'Similar'), className: 'border-border/55 bg-elevated/75 text-muted-text' },
   };
 
   const config = configMap[matchType as keyof typeof configMap] || configMap.fuzzy;

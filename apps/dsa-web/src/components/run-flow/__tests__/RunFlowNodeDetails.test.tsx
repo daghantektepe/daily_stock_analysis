@@ -18,13 +18,13 @@ describe('RunFlowNodeDetails', () => {
     render(<RunFlowNodeDetails node={node} />);
 
     expect(screen.getByText('任务队列')).toBeInTheDocument();
-    expect(screen.getByText('Kind')).toBeInTheDocument();
-    expect(screen.getByText('Queue')).toBeInTheDocument();
-    expect(screen.getByText('Started')).toBeInTheDocument();
-    expect(screen.queryByText('Provider')).not.toBeInTheDocument();
-    expect(screen.queryByText('Duration')).not.toBeInTheDocument();
-    expect(screen.queryByText('Attempts')).not.toBeInTheDocument();
-    expect(screen.queryByText('Records')).not.toBeInTheDocument();
+    expect(screen.getByText('Tür')).toBeInTheDocument();
+    expect(screen.getByText('Kuyruk')).toBeInTheDocument();
+    expect(screen.getByText('Başladı')).toBeInTheDocument();
+    expect(screen.queryByText('Sağlayıcı')).not.toBeInTheDocument();
+    expect(screen.queryByText('Süre')).not.toBeInTheDocument();
+    expect(screen.queryByText('Deneme')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kayıt')).not.toBeInTheDocument();
   });
 
   it('renders ContextPack quality metadata as structured details instead of raw JSON', () => {
@@ -63,18 +63,18 @@ describe('RunFlowNodeDetails', () => {
 
     render(<RunFlowNodeDetails node={node} />);
 
-    expect(screen.getByText('Context quality')).toBeInTheDocument();
-    expect(screen.getByText('Overall score')).toBeInTheDocument();
+    expect(screen.getByText('Bağlam kalitesi')).toBeInTheDocument();
+    expect(screen.getByText('Genel puan')).toBeInTheDocument();
     expect(screen.getByText('91')).toBeInTheDocument();
-    expect(screen.getByText('Block scores')).toBeInTheDocument();
+    expect(screen.getByText('Bölüm puanları')).toBeInTheDocument();
     expect(screen.getByText('news')).toBeInTheDocument();
     expect(screen.getByText('35')).toBeInTheDocument();
-    expect(screen.getByText('Version')).toBeInTheDocument();
+    expect(screen.getByText('Sürüm')).toBeInTheDocument();
     expect(screen.getByText('1.0')).toBeInTheDocument();
-    expect(screen.queryByText('Provider')).not.toBeInTheDocument();
-    expect(screen.queryByText('Duration')).not.toBeInTheDocument();
-    expect(screen.queryByText('Attempts')).not.toBeInTheDocument();
-    expect(screen.queryByText('Records')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sağlayıcı')).not.toBeInTheDocument();
+    expect(screen.queryByText('Süre')).not.toBeInTheDocument();
+    expect(screen.queryByText('Deneme')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kayıt')).not.toBeInTheDocument();
     expect(screen.queryByText('counts')).not.toBeInTheDocument();
     expect(screen.queryByText('dataQuality')).not.toBeInTheDocument();
     expect(screen.queryByText('context_status_counts')).not.toBeInTheDocument();
@@ -96,13 +96,13 @@ describe('RunFlowNodeDetails', () => {
 
     render(<RunFlowNodeDetails node={node} />);
 
-    expect(screen.getByText('Provider')).toBeInTheDocument();
+    expect(screen.getByText('Sağlayıcı')).toBeInTheDocument();
     expect(screen.getByText('TushareFetcher -> AkshareFetcher')).toBeInTheDocument();
-    expect(screen.getByText('Duration')).toBeInTheDocument();
+    expect(screen.getByText('Süre')).toBeInTheDocument();
     expect(screen.getByText('750 ms')).toBeInTheDocument();
-    expect(screen.getByText('Attempts')).toBeInTheDocument();
+    expect(screen.getByText('Deneme')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText('Records')).toBeInTheDocument();
+    expect(screen.getByText('Kayıt')).toBeInTheDocument();
     expect(screen.getByText('39')).toBeInTheDocument();
   });
 });

@@ -37,7 +37,11 @@ export const UiLanguageToggle: React.FC<UiLanguageToggleProps> = ({
     <div className={cn('relative', isRailVariant ? 'w-full' : '', wrapperClassName)}>
       <button
         type="button"
-        onClick={() => setLanguage(nextLanguage)}
+        onClick={() => {
+          setLanguage(nextLanguage);
+          // Texts in module-level constants are chosen once, at load time.
+          window.location.reload();
+        }}
         className={cn(
           triggerClassName
             ? triggerClassName

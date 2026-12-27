@@ -4,6 +4,7 @@ import { Cpu, RefreshCw, Terminal } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useAgentChatStore } from '../../stores/agentChatStore';
 import type { AgentBackendId } from '../../api/agent';
+import { tl } from '../../i18n/inline';
 
 interface BackendSwitcherProps {
   compact?: boolean;
@@ -99,7 +100,7 @@ export const BackendSwitcher: React.FC<BackendSwitcherProps> = ({
             void loadBackends(true);
           }
         }}
-        aria-label="CLI motor durumunu yenile"
+        aria-label={tl('CLI motor durumunu yenile', 'Refresh the CLI engine status')}
         className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border/50 bg-background/50 text-secondary-text transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
       >
         <RefreshCw className="h-3 w-3" />

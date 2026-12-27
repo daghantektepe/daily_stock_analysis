@@ -91,7 +91,7 @@ describe('SidebarNav', () => {
     );
 
     expect(screen.getByTestId('chat-completion-badge')).toBeInTheDocument();
-    expect(screen.getByLabelText('New Ask update')).toBeInTheDocument();
+    expect(screen.getByLabelText("AI Sor'da yeni yanıt var")).toBeInTheDocument();
 
     completionBadgeState.value = false;
     rerender(

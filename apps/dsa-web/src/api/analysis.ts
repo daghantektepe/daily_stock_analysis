@@ -13,6 +13,7 @@ import type {
 } from '../types/analysis';
 import type { RunFlowSnapshot } from '../types/runFlow';
 import { serializeMarketReviewRegions } from '../utils/marketReviewRegion';
+import { tl } from '../i18n/inline';
 
 // ============ API Interfaces ============
 
@@ -118,7 +119,7 @@ export const analysisApi = {
       const message = detail && typeof detail === 'object' && 'message' in detail
         ? String((detail as { message?: unknown }).message || '')
         : String(response.data?.message || '');
-      throw new Error(message || 'Piyasa incelemesi zaten çalışıyor, lütfen daha sonra tekrar deneyin');
+      throw new Error(message || tl('Piyasa incelemesi zaten çalışıyor, lütfen daha sonra tekrar deneyin', 'A market review is already running. Please try again later'));
     }
 
     return toCamelCase<MarketReviewAccepted>(response.data);
@@ -196,7 +197,7 @@ export class DuplicateTaskError extends Error {
   existingTaskId: string;
 
   constructor(stockCode: string, existingTaskId: string, message?: string) {
-    super(message || `${stockCode} hissesi şu anda analiz ediliyor`);
+    super(message || tl(`${stockCode} hissesi şu anda analiz ediliyor`, `${stockCode} is being analyzed right now`));
     this.name = 'DuplicateTaskError';
     this.stockCode = stockCode;
     this.existingTaskId = existingTaskId;

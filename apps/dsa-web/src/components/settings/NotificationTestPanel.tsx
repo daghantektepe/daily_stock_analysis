@@ -11,6 +11,7 @@ import type {
 } from '../../types/systemConfig';
 import { ApiErrorAlert, Badge, Button, InlineAlert, Input, Select } from '../common';
 import { SettingsSectionCard } from './SettingsSectionCard';
+import { tl } from '../../i18n/inline';
 
 function getChannelOptions(language: 'zh' | 'en' | 'tr'): Array<{ value: NotificationTestChannel; label: string }> {
   return [
@@ -24,7 +25,7 @@ function getChannelOptions(language: 'zh' | 'en' | 'tr'): Array<{ value: Notific
     { value: 'gotify', label: 'Gotify' },
     { value: 'pushplus', label: 'PushPlus' },
     { value: 'serverchan3', label: 'ServerChan3' },
-    { value: 'custom', label: language === 'zh' ? '自定义 Webhook' : language === 'tr' ? 'Özel Webhook' : 'Custom Webhook' },
+    { value: 'custom', label: language === 'zh' ? '自定义 Webhook' : language === 'tr' ? tl('Özel Webhook', 'Custom webhook') : 'Custom Webhook' },
     { value: 'discord', label: 'Discord' },
     { value: 'slack', label: 'Slack' },
     { value: 'astrbot', label: 'AstrBot' },

@@ -1,4 +1,5 @@
 import type { Message } from '../stores/agentChatStore';
+import { tl } from '../i18n/inline';
 
 /**
  * Format chat messages as Markdown for export.
@@ -14,14 +15,14 @@ export function formatSessionAsMarkdown(messages: Message[]): string {
   });
 
   const lines: string[] = [
-    '# Ajan Sohbeti',
+    tl('# Ajan Sohbeti', '# Agent chat'),
     '',
-    `Oluşturma zamanı: ${timeStr}`,
+    tl(`Oluşturma zamanı: ${timeStr}`, `Created: ${timeStr}`),
     '',
   ];
 
   for (const msg of messages) {
-    const heading = msg.role === 'user' ? '## Kullanıcı' : '## AI';
+    const heading = msg.role === 'user' ? tl('## Kullanıcı', '## User') : '## AI';
     if (msg.role === 'assistant' && msg.skillName) {
       lines.push(`${heading} (${msg.skillName})`);
     } else {

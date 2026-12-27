@@ -40,6 +40,7 @@ import {
   StatCard,
 } from '../components/common';
 import { TournamentTabPanel } from '../components/quant/TournamentTabPanel';
+import { tl } from '../i18n/inline';
 
 type DiscoverTab = 'tournament' | 'claude' | 'us' | 'form4' | 'pead' | 'bist';
 
@@ -139,7 +140,7 @@ const AlphaDiscoveryPage: React.FC = () => {
       });
       setUsItems(res.items || []);
       setSelectedSymbols((res.items || []).slice(0, 5).map((x) => x.symbol));
-      setNotice(`ABD Yüksek Alfa taraması tamamlandı: ${res.count} aday bulundu.`);
+      setNotice(tl(`ABD Yüksek Alfa taraması tamamlandı: ${res.count} aday bulundu.`, `US high-alpha scan finished: ${res.count} candidates found.`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -158,7 +159,7 @@ const AlphaDiscoveryPage: React.FC = () => {
         min_value: form4MinVal,
       });
       setForm4Items(res.items || []);
-      setNotice(`Canlı SEC EDGAR Form 4 taraması tamamlandı: ${res.count} alım kümesi.`);
+      setNotice(tl(`Canlı SEC EDGAR Form 4 taraması tamamlandı: ${res.count} alım kümesi.`, `Live SEC EDGAR Form 4 scan finished: ${res.count} purchase clusters.`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -181,7 +182,7 @@ const AlphaDiscoveryPage: React.FC = () => {
       if (res.items.length > 0) {
         setStudySymbolsInput(res.items.slice(0, 8).map((x) => x.symbol).join(', '));
       }
-      setNotice(`PEAD 2.0 taraması tamamlandı: ${res.count} bilanço sürprizi.`);
+      setNotice(tl(`PEAD 2.0 taraması tamamlandı: ${res.count} bilanço sürprizi.`, `PEAD 2.0 scan finished: ${res.count} earnings surprises.`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -226,7 +227,7 @@ const AlphaDiscoveryPage: React.FC = () => {
       setBistScanned(bistRes.scanned_count || 0);
       setKapContracts(kapRes.items || []);
       setNotice(
-        `BIST taraması (${bistRes.scanned_count} hisse) ve KAP sözleşme akışı güncellendi.`
+        tl(`BIST taraması (${bistRes.scanned_count} hisse) ve KAP sözleşme akışı güncellendi.`, `BIST scan (${bistRes.scanned_count} stocks) and KAP contract feed updated.`)
       );
     } catch (err) {
       setError(getParsedApiError(err));
@@ -244,7 +245,7 @@ const AlphaDiscoveryPage: React.FC = () => {
         stockCodes: selectedSymbols,
       });
       setBatchConfirmOpen(false);
-      setNotice(`${selectedSymbols.length} hisse için derin AI analizi kuyruğa alındı.`);
+      setNotice(tl(`${selectedSymbols.length} hisse için derin AI analizi kuyruğa alındı.`, `Deep AI analysis queued for ${selectedSymbols.length} stocks.`));
       navigate('/');
     } catch (err) {
       setError(getParsedApiError(err));
@@ -259,7 +260,7 @@ const AlphaDiscoveryPage: React.FC = () => {
     try {
       const res = await alphaApi.getCryptoTrend(true);
       setCryptoData(res);
-      setNotice('Kripto Trend sinyali, geçmiş testi ve sanal defter güncellendi.');
+      setNotice(tl('Kripto Trend sinyali, geçmiş testi ve sanal defter güncellendi.', 'Crypto Trend signal, backtest and paper book updated.'));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -270,7 +271,7 @@ const AlphaDiscoveryPage: React.FC = () => {
   const runForm4HistoricalStudy = async () => {
     setForm4StudyLoading(true);
     setError(null);
-    setNotice('SEC Form 4 geçmiş testi başlatıldı. İlk çalıştırmada fiyatlar indirildiği için birkaç dakika sürebilir...');
+    setNotice(tl('SEC Form 4 geçmiş testi başlatıldı. İlk çalıştırmada fiyatlar indirildiği için birkaç dakika sürebilir...', 'SEC Form 4 backtest started. The first run downloads prices, so it may take a few minutes...'));
     try {
       const res = await alphaApi.runForm4Study({
         quarters: form4Quarters,
@@ -278,7 +279,7 @@ const AlphaDiscoveryPage: React.FC = () => {
         limit: form4StudyLimit,
       });
       setForm4StudyRes(res);
-      setNotice(`SEC Form 4 geçmiş testi tamamlandı: ${res.evaluated_events} / ${res.total_events} olay ölçüldü.`);
+      setNotice(tl(`SEC Form 4 geçmiş testi tamamlandı: ${res.evaluated_events} / ${res.total_events} olay ölçüldü.`, `SEC Form 4 backtest finished: ${res.evaluated_events} / ${res.total_events} events measured.`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -289,14 +290,14 @@ const AlphaDiscoveryPage: React.FC = () => {
   const runPeadUnbiasedHistoricalStudy = async () => {
     setPeadUnbiasedLoading(true);
     setError(null);
-    setNotice('PEAD (S&P 400/600) geçmiş testi başlatıldı. İlk çalıştırmada fiyatlar indirildiği için birkaç dakika sürebilir...');
+    setNotice(tl('PEAD (S&P 400/600) geçmiş testi başlatıldı. İlk çalıştırmada fiyatlar indirildiği için birkaç dakika sürebilir...', 'PEAD (S&P 400/600) backtest started. The first run downloads prices, so it may take a few minutes...'));
     try {
       const res = await alphaApi.runPeadUnbiasedStudy({
         universe: peadUnbiasedUniv,
         sample: peadUnbiasedSample,
       });
       setPeadUnbiasedRes(res);
-      setNotice(`PEAD geçmiş testi tamamlandı: ${res.evaluated_events} / ${res.total_events} bilanço olayı ölçüldü.`);
+      setNotice(tl(`PEAD geçmiş testi tamamlandı: ${res.evaluated_events} / ${res.total_events} bilanço olayı ölçüldü.`, `PEAD backtest finished: ${res.evaluated_events} / ${res.total_events} earnings events measured.`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -307,9 +308,9 @@ const AlphaDiscoveryPage: React.FC = () => {
   const copyText = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice(`${label} panoya kopyalandı! Doğrudan Claude'a yapıştırabilirsiniz.`);
+      setNotice(tl(`${label} panoya kopyalandı! Doğrudan Claude'a yapıştırabilirsiniz.`, `${label} copied to the clipboard! You can paste it straight into Claude.`));
     } catch {
-      setNotice('Panoya kopyalanamadı, metin kutusundan seçip kopyalayabilirsiniz.');
+      setNotice(tl('Panoya kopyalanamadı, metin kutusundan seçip kopyalayabilirsiniz.', 'Could not copy to the clipboard; select the text in the box and copy it.'));
     }
   };
 
@@ -335,8 +336,8 @@ const AlphaDiscoveryPage: React.FC = () => {
   return (
     <AppPage>
       <PageHeader
-        title="Fırsat Bulucu & Yüksek Alfa Tarama Merkezi"
-        description="Akademik temelli ABD kantitatif faktörler, canlı SEC Form 4 yönetici alımları, PEAD 2.0 bilanço sürprizleri ve BIST/KAP taramaları tek ekranda."
+        title={tl('Fırsat Bulucu & Yüksek Alfa Tarama Merkezi', 'Opportunity finder & high-alpha scan center')}
+        description={tl('Akademik temelli ABD kantitatif faktörler, canlı SEC Form 4 yönetici alımları, PEAD 2.0 bilanço sürprizleri ve BIST/KAP taramaları tek ekranda.', 'Research-based US quantitative factors, live SEC Form 4 insider purchases, PEAD 2.0 earnings surprises and BIST/KAP scans on one screen.')}
         actions={
           selectedSymbols.length > 0 && activeTab === 'us' ? (
             <Button
@@ -345,7 +346,7 @@ const AlphaDiscoveryPage: React.FC = () => {
               onClick={() => setBatchConfirmOpen(true)}
             >
               <Play className="mr-1.5 h-3.5 w-3.5" />
-              Seçili {selectedSymbols.length} Hisseyi Analiz Et
+              {tl('Seçili', 'Selected')} {selectedSymbols.length} {tl('Hisseyi Analiz Et', 'Analyze stocks')}
             </Button>
           ) : null
         }
@@ -353,16 +354,16 @@ const AlphaDiscoveryPage: React.FC = () => {
 
       {/* Tabs */}
       <div className="mb-4 flex flex-wrap gap-2">
-        {tabButton('tournament', '🏆 Strateji Turnuvası & PAA', <Trophy className="h-4 w-4" />)}
-        {tabButton('claude', '🧪 Claude Doğrulama & Kripto Trend', <Sparkles className="h-4 w-4" />)}
-        {tabButton('us', 'ABD Yüksek Alfa (Quant)', <Compass className="h-4 w-4" />)}
-        {tabButton('form4', 'Canlı SEC Form 4', <UserCheck className="h-4 w-4" />)}
+        {tabButton('tournament', tl('🏆 Strateji Turnuvası & PAA', '🏆 Strategy tournament & PAA'), <Trophy className="h-4 w-4" />)}
+        {tabButton('claude', tl('🧪 Claude Doğrulama & Kripto Trend', '🧪 Claude validation & crypto trend'), <Sparkles className="h-4 w-4" />)}
+        {tabButton('us', tl('ABD Yüksek Alfa (Quant)', 'US high alpha (quant)'), <Compass className="h-4 w-4" />)}
+        {tabButton('form4', tl('Canlı SEC Form 4', 'Live SEC Form 4'), <UserCheck className="h-4 w-4" />)}
         {tabButton('pead', 'PEAD 2.0 & Event Study', <TrendingUp className="h-4 w-4" />)}
-        {tabButton('bist', 'BIST & KAP Sözleşmeleri', <FileText className="h-4 w-4" />)}
+        {tabButton('bist', tl('BIST & KAP Sözleşmeleri', 'BIST & KAP contracts'), <FileText className="h-4 w-4" />)}
       </div>
 
       {error ? <ApiErrorAlert error={error} /> : null}
-      {notice ? <InlineAlert variant="success" title="Bilgi" message={notice} /> : null}
+      {notice ? <InlineAlert variant="success" title={tl('Bilgi', 'Info')} message={notice} /> : null}
 
       {/* TAB: Strategy Tournament & PAA */}
       {activeTab === 'tournament' ? <TournamentTabPanel /> : null}
@@ -371,30 +372,30 @@ const AlphaDiscoveryPage: React.FC = () => {
       {activeTab === 'claude' ? (
         <div className="space-y-4">
           <SectionCard
-            title="1. Kripto Trend Stratejisi (BTC & ETH — 50/100/150/200/250 Günlük Ortalamalar)"
-            subtitle="Tahmin yapmadan büyük çöküşlerde nakitte kalmayı hedefleyen 5 hareketli ortalama topluluğu (Ensemble) ve sanal defter"
+            title={tl('1. Kripto Trend Stratejisi (BTC & ETH — 50/100/150/200/250 Günlük Ortalamalar)', '1. Crypto trend strategy (BTC & ETH — 50/100/150/200/250-day averages)')}
+            subtitle={tl('Tahmin yapmadan büyük çöküşlerde nakitte kalmayı hedefleyen 5 hareketli ortalama topluluğu (Ensemble) ve sanal defter', 'An ensemble of 5 moving averages that aims to stay in cash during major crashes without forecasting, plus its paper book')}
             actions={
               <div className="flex items-center gap-2">
                 {cryptoData?.report_text ? (
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void copyText(cryptoData.report_text, 'Kripto Trend raporu')}
+                    onClick={() => void copyText(cryptoData.report_text, tl('Kripto Trend raporu', 'The Crypto Trend report'))}
                   >
-                    📋 Raporu Kopyala
+                    {tl('📋 Raporu Kopyala', '📋 Copy report')}
                   </Button>
                 ) : null}
                 <Button variant="primary" size="sm" onClick={() => void runCryptoTrend()} disabled={cryptoLoading}>
                   <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${cryptoLoading ? 'animate-spin' : ''}`} />
-                  {cryptoLoading ? 'Hesaplanıyor...' : 'Güncel Sinyal & Backtest Çalıştır'}
+                  {cryptoLoading ? tl('Hesaplanıyor...', 'Calculating...') : tl('Güncel Sinyal & Backtest Çalıştır', 'Run current signal & backtest')}
                 </Button>
               </div>
             }
           >
             {!cryptoData ? (
               <EmptyState
-                title="Kripto Trend Motoru Hazır"
-                description="BTC ve ETH için bugünkü 50/100/150/200/250 günlük ortalama sinyallerini, 2018-bugün geçmiş testini ve sanal defteri görmek için sağ üstteki butona tıklayın."
+                title={tl('Kripto Trend Motoru Hazır', 'Crypto trend engine is ready')}
+                description={tl('BTC ve ETH için bugünkü 50/100/150/200/250 günlük ortalama sinyallerini, 2018-bugün geçmiş testini ve sanal defteri görmek için sağ üstteki butona tıklayın.', "Click the button at the top right to see today's 50/100/150/200/250-day average signals for BTC and ETH, the backtest from 2018 to today and the paper book.")}
               />
             ) : (
               <div className="space-y-3">
@@ -404,11 +405,11 @@ const AlphaDiscoveryPage: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-sm font-bold text-foreground">{asset}</span>
                         <Badge variant={(sig.weight ?? 0) > 0 ? 'success' : 'warning'} glow>
-                          Hedef: %{((sig.weight ?? 0) * 100).toFixed(0)} Coin / %{(100 - (sig.weight ?? 0) * 100).toFixed(0)} Nakit
+                          {tl('Hedef: %', 'Target: ')}{((sig.weight ?? 0) * 100).toFixed(0)}{tl('', '%')} Coin / {tl('%', '')}{(100 - (sig.weight ?? 0) * 100).toFixed(0)}{tl('', '%')} {tl('Nakit', 'Cash')}
                         </Badge>
                       </div>
                       <div className="mt-1.5 text-xs text-secondary-text">
-                        Son Kapanış ({sig.date || '--'}):{' '}
+                        {tl('Son Kapanış (', 'Last close (')}{sig.date || '--'}):{' '}
                         <strong className="text-foreground">
                           ${sig.close != null ? sig.close.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '--'}
                         </strong>
@@ -433,17 +434,17 @@ const AlphaDiscoveryPage: React.FC = () => {
           </SectionCard>
 
           <SectionCard
-            title="2. ABD Testi 1 — SEC Form 4 Yönetici Alımları Geçmiş Testi (sec_form4_study.py)"
-            subtitle="SEC EDGAR çeyreklik veri setleri · S&P 500 (SPY) ve Russell 2000 (IWM) kıyası · Aylık kümeleme & Holm çoklu test düzeltmesi"
+            title={tl('2. ABD Testi 1 — SEC Form 4 Yönetici Alımları Geçmiş Testi (sec_form4_study.py)', '2. US test 1 — SEC Form 4 insider purchase backtest (sec_form4_study.py)')}
+            subtitle={tl('SEC EDGAR çeyreklik veri setleri · S&P 500 (SPY) ve Russell 2000 (IWM) kıyası · Aylık kümeleme & Holm çoklu test düzeltmesi', 'SEC EDGAR quarterly data sets · S&P 500 (SPY) and Russell 2000 (IWM) benchmarks · Monthly clustering & Holm multiple-testing correction')}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 {form4StudyRes?.report_text ? (
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void copyText(form4StudyRes.report_text, 'SEC Form 4 test çıktısı')}
+                    onClick={() => void copyText(form4StudyRes.report_text, tl('SEC Form 4 test çıktısı', 'SEC Form 4 test output'))}
                   >
-                    📋 Çıktıyı Kopyala (Claude İçin)
+                    {tl('📋 Çıktıyı Kopyala (Claude İçin)', '📋 Copy output (for Claude)')}
                   </Button>
                 ) : null}
                 <Button
@@ -453,14 +454,14 @@ const AlphaDiscoveryPage: React.FC = () => {
                   disabled={form4StudyLoading}
                 >
                   <Play className="mr-1.5 h-3.5 w-3.5" />
-                  {form4StudyLoading ? 'SEC & Fiyatlar İndiriliyor...' : 'Form 4 Testini Çalıştır'}
+                  {form4StudyLoading ? tl('SEC & Fiyatlar İndiriliyor...', 'Downloading SEC data & prices...') : tl('Form 4 Testini Çalıştır', 'Run Form 4 test')}
                 </Button>
               </div>
             }
           >
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-3 text-xs">
               <label className="flex items-center gap-1.5">
-                <span className="text-secondary-text">Çeyrekler:</span>
+                <span className="text-secondary-text">{tl('Çeyrekler:', 'Quarters:')}</span>
                 <input
                   type="text"
                   value={form4Quarters}
@@ -469,27 +470,27 @@ const AlphaDiscoveryPage: React.FC = () => {
                 />
               </label>
               <label className="flex items-center gap-1.5">
-                <span className="text-secondary-text">Min Alım ($):</span>
+                <span className="text-secondary-text">{tl('Min Alım ($):', 'Min purchase ($):')}</span>
                 <select
                   value={form4StudyMinVal}
                   onChange={(e) => setForm4StudyMinVal(Number(e.target.value))}
                   className="rounded-lg border border-border/70 bg-card px-2 py-1 text-foreground"
                 >
                   <option value={25000}>$25,000</option>
-                  <option value={50000}>$50,000 (Claude Önerisi)</option>
+                  <option value={50000}>{tl('$50,000 (Claude Önerisi)', "$50,000 (Claude's suggestion)")}</option>
                   <option value={100000}>$100,000</option>
                 </select>
               </label>
               <label className="flex items-center gap-1.5">
-                <span className="text-secondary-text">Olay Sınırı:</span>
+                <span className="text-secondary-text">{tl('Olay Sınırı:', 'Event limit:')}</span>
                 <select
                   value={form4StudyLimit}
                   onChange={(e) => setForm4StudyLimit(Number(e.target.value))}
                   className="rounded-lg border border-border/70 bg-card px-2 py-1 text-foreground"
                 >
-                  <option value={0}>0 — Tüm Olaylar (Claude Önerisi, 10-30 dk)</option>
-                  <option value={250}>250 Olay (Hızlı Önizleme, ~2-4 dk)</option>
-                  <option value={100}>100 Olay (Çok Hızlı Test, ~1 dk)</option>
+                  <option value={0}>{tl('0 — Tüm Olaylar (Claude Önerisi, 10-30 dk)', "0 — all events (Claude's suggestion, 10-30 min)")}</option>
+                  <option value={250}>{tl('250 Olay (Hızlı Önizleme, ~2-4 dk)', '250 events (quick preview, ~2-4 min)')}</option>
+                  <option value={100}>{tl('100 Olay (Çok Hızlı Test, ~1 dk)', '100 events (very quick test, ~1 min)')}</option>
                 </select>
               </label>
             </div>
@@ -500,24 +501,24 @@ const AlphaDiscoveryPage: React.FC = () => {
               </pre>
             ) : (
               <EmptyState
-                title="SEC Form 4 Geçmiş Testi Hazır"
-                description="E-postanız (xavrail@gmail.com) .env dosyasına tanımlandı. 'Form 4 Testini Çalıştır' butonuna basarak testi başlatabilir ve bitince 'Çıktıyı Kopyala' butonuyla Claude'a gönderebilirsiniz."
+                title={tl('SEC Form 4 Geçmiş Testi Hazır', 'SEC Form 4 backtest is ready')}
+                description={tl("'Form 4 Testini Çalıştır' butonuna basarak testi başlatabilir ve bitince 'Çıktıyı Kopyala' butonuyla Claude'a gönderebilirsiniz. SEC, .env dosyasında bir iletişim e-postası ister.", "Click 'Run Form 4 test' to start, then use 'Copy output' to send the result to Claude. SEC requires a contact email in the .env file.")}
               />
             )}
           </SectionCard>
 
           <SectionCard
-            title="3. ABD Testi 2 — PEAD Bilanço Sürüklenmesi Geçmiş Testi (pead_study.py)"
-            subtitle="Seçim yanlılığını önlemek için S&P 400 (MidCap) ve S&P 600 (SmallCap) endeks bileşenleri üzerinde SPY & IWM kıyaslı test"
+            title={tl('3. ABD Testi 2 — PEAD Bilanço Sürüklenmesi Geçmiş Testi (pead_study.py)', '3. US test 2 — PEAD earnings drift backtest (pead_study.py)')}
+            subtitle={tl('Seçim yanlılığını önlemek için S&P 400 (MidCap) ve S&P 600 (SmallCap) endeks bileşenleri üzerinde SPY & IWM kıyaslı test', 'Runs on S&P 400 (MidCap) and S&P 600 (SmallCap) members to avoid selection bias, benchmarked against SPY & IWM')}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 {peadUnbiasedRes?.report_text ? (
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => void copyText(peadUnbiasedRes.report_text || '', 'PEAD test çıktısı')}
+                    onClick={() => void copyText(peadUnbiasedRes.report_text || '', tl('PEAD test çıktısı', 'PEAD test output'))}
                   >
-                    📋 Çıktıyı Kopyala (Claude İçin)
+                    {tl('📋 Çıktıyı Kopyala (Claude İçin)', '📋 Copy output (for Claude)')}
                   </Button>
                 ) : null}
                 <Button
@@ -527,35 +528,35 @@ const AlphaDiscoveryPage: React.FC = () => {
                   disabled={peadUnbiasedLoading}
                 >
                   <Play className="mr-1.5 h-3.5 w-3.5" />
-                  {peadUnbiasedLoading ? 'Bilanço & Fiyatlar Ölçülüyor...' : 'PEAD Testini Çalıştır'}
+                  {peadUnbiasedLoading ? tl('Bilanço & Fiyatlar Ölçülüyor...', 'Measuring earnings & prices...') : tl('PEAD Testini Çalıştır', 'Run PEAD test')}
                 </Button>
               </div>
             }
           >
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-3 text-xs">
               <label className="flex items-center gap-1.5">
-                <span className="text-secondary-text">Evren:</span>
+                <span className="text-secondary-text">{tl('Evren:', 'Universe:')}</span>
                 <select
                   value={peadUnbiasedUniv}
                   onChange={(e) => setPeadUnbiasedUniv(e.target.value as 'smid' | 'sp400' | 'sp600' | 'sp500')}
                   className="rounded-lg border border-border/70 bg-card px-2 py-1 text-foreground"
                 >
-                  <option value="smid">smid — S&P 400 + S&P 600 (Claude Önerisi)</option>
+                  <option value="smid">{tl('smid — S&P 400 + S&P 600 (Claude Önerisi)', "smid — S&P 400 + S&P 600 (Claude's suggestion)")}</option>
                   <option value="sp600">sp600 — S&P 600 SmallCap</option>
                   <option value="sp400">sp400 — S&P 400 MidCap</option>
                   <option value="sp500">sp500 — S&P 500 LargeCap</option>
                 </select>
               </label>
               <label className="flex items-center gap-1.5">
-                <span className="text-secondary-text">Hisse Örneklemi:</span>
+                <span className="text-secondary-text">{tl('Hisse Örneklemi:', 'Stock sample:')}</span>
                 <select
                   value={peadUnbiasedSample}
                   onChange={(e) => setPeadUnbiasedSample(Number(e.target.value))}
                   className="rounded-lg border border-border/70 bg-card px-2 py-1 text-foreground"
                 >
-                  <option value={400}>400 Hisse (Claude Önerisi, 10-25 dk)</option>
-                  <option value={100}>100 Hisse (Hızlı Önizleme, ~3-5 dk)</option>
-                  <option value={40}>40 Hisse (Çok Hızlı Test, ~1 dk)</option>
+                  <option value={400}>{tl('400 Hisse (Claude Önerisi, 10-25 dk)', "400 stocks (Claude's suggestion, 10-25 min)")}</option>
+                  <option value={100}>{tl('100 Hisse (Hızlı Önizleme, ~3-5 dk)', '100 stocks (quick preview, ~3-5 min)')}</option>
+                  <option value={40}>{tl('40 Hisse (Çok Hızlı Test, ~1 dk)', '40 stocks (very quick test, ~1 min)')}</option>
                 </select>
               </label>
             </div>
@@ -566,8 +567,8 @@ const AlphaDiscoveryPage: React.FC = () => {
               </pre>
             ) : (
               <EmptyState
-                title="PEAD Tarafsız Evren Testi Hazır"
-                description="'PEAD Testini Çalıştır' butonuna basarak S&P 400 ve S&P 600 hisseleri üzerinde geçmiş bilanço sürprizi testini çalıştırabilir, sonucu tek tıkla kopyalayabilirsiniz."
+                title={tl('PEAD Tarafsız Evren Testi Hazır', 'PEAD unbiased universe test is ready')}
+                description={tl("'PEAD Testini Çalıştır' butonuna basarak S&P 400 ve S&P 600 hisseleri üzerinde geçmiş bilanço sürprizi testini çalıştırabilir, sonucu tek tıkla kopyalayabilirsiniz.", "Click 'Run PEAD test' to backtest past earnings surprises on S&P 400 and S&P 600 stocks, then copy the result in one click.")}
               />
             )}
           </SectionCard>
@@ -577,18 +578,18 @@ const AlphaDiscoveryPage: React.FC = () => {
       {/* TAB 1: US High Alpha */}
       {activeTab === 'us' ? (
         <SectionCard
-          title="ABD Çok Faktörlü Yüksek Alfa Taraması"
-          subtitle="Residual Momentum (vs SPY) · 52W High · Frog-in-the-Pan · Nakit Kârlılık · PEAD + Form 4"
+          title={tl('ABD Çok Faktörlü Yüksek Alfa Taraması', 'US multi-factor high-alpha scan')}
+          subtitle={tl('Residual Momentum (vs SPY) · 52W High · Frog-in-the-Pan · Nakit Kârlılık · PEAD + Form 4', 'Residual Momentum (vs SPY) · 52W High · Frog-in-the-Pan · Cash Profitability · PEAD + Form 4')}
           actions={
             <Button variant="primary" size="sm" onClick={() => void runUsScreen()} disabled={loading}>
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              {loading ? 'Taranıyor...' : 'ABD Taramasını Başlat'}
+              {loading ? tl('Taranıyor...', 'Screening...') : tl('ABD Taramasını Başlat', 'Start US scan')}
             </Button>
           }
         >
           <div className="mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-border/60 bg-background/50 p-3 text-xs">
             <label className="flex items-center gap-2">
-              <span className="text-secondary-text">Aday Sayısı:</span>
+              <span className="text-secondary-text">{tl('Aday Sayısı:', 'Candidates:')}</span>
               <select
                 value={usTopN}
                 onChange={(e) => setUsTopN(Number(e.target.value))}
@@ -601,26 +602,26 @@ const AlphaDiscoveryPage: React.FC = () => {
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input type="checkbox" checked={includePead} onChange={(e) => setIncludePead(e.target.checked)} />
-              <span>PEAD 2.0 Bonusu</span>
+              <span>{tl('PEAD 2.0 Bonusu', 'PEAD 2.0 bonus')}</span>
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input type="checkbox" checked={includeForm4} onChange={(e) => setIncludeForm4(e.target.checked)} />
-              <span>Canlı Form 4 Bonusu</span>
+              <span>{tl('Canlı Form 4 Bonusu', 'Live Form 4 bonus')}</span>
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input type="checkbox" checked={useSecXbrl} onChange={(e) => setUseSecXbrl(e.target.checked)} />
-              <span>SEC XBRL Nakit Kârlılık</span>
+              <span>{tl('SEC XBRL Nakit Kârlılık', 'SEC XBRL cash profitability')}</span>
             </label>
           </div>
 
           {usItems.length === 0 ? (
             <EmptyState
-              title="ABD Yüksek Alfa Taraması Hazır"
-              description="Likidite filtreli ABD evreninde Residual Momentum, 52 Hafta Zirve, FIP, Nakit Kârlılık, PEAD ve Form 4 kümelerini birleştirerek en iyi adayları çıkarmak için taramayı başlatın."
+              title={tl('ABD Yüksek Alfa Taraması Hazır', 'US high-alpha scan is ready')}
+              description={tl('Likidite filtreli ABD evreninde Residual Momentum, 52 Hafta Zirve, FIP, Nakit Kârlılık, PEAD ve Form 4 kümelerini birleştirerek en iyi adayları çıkarmak için taramayı başlatın.', 'Start the scan to combine Residual Momentum, 52-week high, FIP, cash profitability, PEAD and Form 4 clusters across the liquidity-filtered US universe and find the best candidates.')}
               action={
                 <Button variant="primary" size="sm" onClick={() => void runUsScreen()} disabled={loading}>
                   <Sparkles className="mr-1.5 h-4 w-4" />
-                  Taramayı Başlat
+                  {tl('Taramayı Başlat', 'Start scan')}
                 </Button>
               }
             />
@@ -629,16 +630,16 @@ const AlphaDiscoveryPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-border/60 text-secondary-text">
-                    <th className="pb-2 pr-2">Seç</th>
-                    <th className="pb-2 px-2">Hisse</th>
-                    <th className="pb-2 px-2 text-right">Skor</th>
+                    <th className="pb-2 pr-2">{tl('Seç', 'Select')}</th>
+                    <th className="pb-2 px-2">{tl('Hisse', 'Stock')}</th>
+                    <th className="pb-2 px-2 text-right">{tl('Skor', 'Score')}</th>
                     <th className="pb-2 px-2 text-right">ResidMom z</th>
-                    <th className="pb-2 px-2 text-right">52W Zirve</th>
+                    <th className="pb-2 px-2 text-right">{tl('52W Zirve', '52W high')}</th>
                     <th className="pb-2 px-2 text-right">FIP (ID)</th>
-                    <th className="pb-2 px-2 text-right">Nakit Kâr.</th>
-                    <th className="pb-2 px-2 text-right">Vol Ölçek</th>
-                    <th className="pb-2 px-2">Sinyal Nedenleri</th>
-                    <th className="pb-2 pl-2 text-right">İşlem</th>
+                    <th className="pb-2 px-2 text-right">{tl('Nakit Kâr.', 'Cash prof.')}</th>
+                    <th className="pb-2 px-2 text-right">{tl('Vol Ölçek', 'Vol scale')}</th>
+                    <th className="pb-2 px-2">{tl('Sinyal Nedenleri', 'Signal reasons')}</th>
+                    <th className="pb-2 pl-2 text-right">{tl('İşlem', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -651,7 +652,7 @@ const AlphaDiscoveryPage: React.FC = () => {
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleSelect(item.symbol)}
-                            aria-label={`Seç ${item.symbol}`}
+                            aria-label={tl(`Seç ${item.symbol}`, `Select ${item.symbol}`)}
                           />
                         </td>
                         <td className="py-2.5 px-2">
@@ -669,7 +670,7 @@ const AlphaDiscoveryPage: React.FC = () => {
                           {item.residual_momentum_z != null ? item.residual_momentum_z.toFixed(2) : '--'}
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono text-foreground">
-                          {item.near_52w_high != null ? `%${(item.near_52w_high * 100).toFixed(1)}` : '--'}
+                          {item.near_52w_high != null ? tl(`%${(item.near_52w_high * 100).toFixed(1)}`, `${(item.near_52w_high * 100).toFixed(1)}%`) : '--'}
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono">
                           <span className={(item.fip_id ?? 0) < 0 ? 'text-emerald-400' : 'text-secondary-text'}>
@@ -677,7 +678,7 @@ const AlphaDiscoveryPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono text-foreground">
-                          {item.cash_op_profitability != null ? `%${(item.cash_op_profitability * 100).toFixed(1)}` : '--'}
+                          {item.cash_op_profitability != null ? tl(`%${(item.cash_op_profitability * 100).toFixed(1)}`, `${(item.cash_op_profitability * 100).toFixed(1)}%`) : '--'}
                         </td>
                         <td className="py-2.5 px-2 text-right font-mono text-secondary-text">
                           {item.vol_scale_weight != null ? `${item.vol_scale_weight.toFixed(2)}x` : '--'}
@@ -691,7 +692,7 @@ const AlphaDiscoveryPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <Button variant="secondary" size="sm" onClick={() => goAnalyze(item.symbol)}>
-                            Analiz Et
+                            {tl('Analiz Et', 'Analyze')}
                           </Button>
                         </td>
                       </tr>
@@ -707,8 +708,8 @@ const AlphaDiscoveryPage: React.FC = () => {
       {/* TAB 2: Live Form 4 */}
       {activeTab === 'form4' ? (
         <SectionCard
-          title="Canlı SEC EDGAR Form 4 Açık Piyasa Alımları"
-          subtitle="Gerçek zamanlı XML ayrıştırma · Çoklu yönetici kümelenmesi · C-Suite ve rutin dışı (CMP) filtresi"
+          title={tl('Canlı SEC EDGAR Form 4 Açık Piyasa Alımları', 'Live SEC EDGAR Form 4 open-market purchases')}
+          subtitle={tl('Gerçek zamanlı XML ayrıştırma · Çoklu yönetici kümelenmesi · C-Suite ve rutin dışı (CMP) filtresi', 'Real-time XML parsing · Multi-insider clusters · C-Suite and non-routine (CMP) filter')}
           actions={
             <div className="flex items-center gap-2">
               <select
@@ -722,15 +723,15 @@ const AlphaDiscoveryPage: React.FC = () => {
               </select>
               <Button variant="primary" size="sm" onClick={() => void runForm4Live()} disabled={loading}>
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                {loading ? 'SEC Taranıyor...' : 'Canlı Form 4 Tara'}
+                {loading ? tl('SEC Taranıyor...', 'Scanning SEC...') : tl('Canlı Form 4 Tara', 'Scan live Form 4')}
               </Button>
             </div>
           }
         >
           {form4Items.length === 0 ? (
             <EmptyState
-              title="Canlı SEC Form 4 Verisi Çekilmedi"
-              description="SEC EDGAR üzerinden son bildirilen yönetici açık piyasa alımlarını çekip küme ve C-Suite puanlaması yapmak için butona tıklayın."
+              title={tl('Canlı SEC Form 4 Verisi Çekilmedi', 'No live SEC Form 4 data yet')}
+              description={tl('SEC EDGAR üzerinden son bildirilen yönetici açık piyasa alımlarını çekip küme ve C-Suite puanlaması yapmak için butona tıklayın.', 'Click the button to fetch the latest reported open-market insider purchases from SEC EDGAR and score them for clusters and C-Suite buying.')}
             />
           ) : (
             <div className="space-y-2.5">
@@ -740,24 +741,24 @@ const AlphaDiscoveryPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm font-bold text-primary">{item.symbol}</span>
                       <span className="text-xs font-medium text-foreground">{item.company_name}</span>
-                      {item.is_cluster ? <Badge variant="success" glow>Küme ({item.insider_count} Yönetici)</Badge> : null}
+                      {item.is_cluster ? <Badge variant="success" glow>{tl('Küme (', 'Cluster (')}{item.insider_count} {tl('Yönetici)', 'insiders)')}</Badge> : null}
                       {item.has_c_level ? <Badge variant="info">C-Suite</Badge> : null}
-                      {item.has_10b51 ? <Badge variant="warning">10b5-1 Plan</Badge> : null}
+                      {item.has_10b51 ? <Badge variant="warning">{tl('10b5-1 Plan', '10b5-1 plan')}</Badge> : null}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="success">Skor: {item.score.toFixed(0)}</Badge>
+                      <Badge variant="success">{tl('Skor:', 'Score:')} {item.score.toFixed(0)}</Badge>
                       <Button variant="secondary" size="sm" onClick={() => goAnalyze(item.symbol, item.company_name)}>
-                        Analiz Et
+                        {tl('Analiz Et', 'Analyze')}
                       </Button>
                     </div>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-secondary-text">
                     <span>
-                      Toplam Alım: <strong className="text-foreground">{fmtUsd(item.total_value)}</strong> · Ort. Fiyat: ${item.avg_price.toFixed(2)} · Ünvanlar: {item.primary_titles.join(', ') || '--'}
+                      {tl('Toplam Alım:', 'Total purchases:')} <strong className="text-foreground">{fmtUsd(item.total_value)}</strong> {tl('· Ort. Fiyat: $', '· Avg. price: $')}{item.avg_price.toFixed(2)} {tl('· Ünvanlar:', '· Titles:')} {item.primary_titles.join(', ') || '--'}
                     </span>
                     {item.sec_url ? (
                       <a href={item.sec_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                        SEC Dosyası <ExternalLink className="h-3 w-3" />
+                        {tl('SEC Dosyası', 'SEC filing')} <ExternalLink className="h-3 w-3" />
                       </a>
                     ) : null}
                   </div>
@@ -772,8 +773,8 @@ const AlphaDiscoveryPage: React.FC = () => {
       {activeTab === 'pead' ? (
         <div className="space-y-4">
           <SectionCard
-            title="PEAD 2.0 — Bilanço Sürprizi Sonrası Sürüklenme Tarayıcısı"
-            subtitle="BMO/AMC seans hizalaması · SUE & gelir büyümesi · Hacim patlaması"
+            title={tl('PEAD 2.0 — Bilanço Sürprizi Sonrası Sürüklenme Tarayıcısı', 'PEAD 2.0 — post-earnings drift scanner')}
+            subtitle={tl('BMO/AMC seans hizalaması · SUE & gelir büyümesi · Hacim patlaması', 'BMO/AMC session alignment · SUE & revenue growth · Volume surge')}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -781,8 +782,8 @@ const AlphaDiscoveryPage: React.FC = () => {
                   onChange={(e) => setPeadUniverse(e.target.value as 'all' | 'midcap' | 'megacap')}
                   className="rounded-xl border border-border/70 bg-card px-2.5 py-1.5 text-xs text-foreground"
                 >
-                  <option value="all">Tümü (Midcap + Megacap)</option>
-                  <option value="midcap">Mid/Small-Cap (Güçlü PEAD)</option>
+                  <option value="all">{tl('Tümü (Midcap + Megacap)', 'All (midcap + megacap)')}</option>
+                  <option value="midcap">{tl('Mid/Small-Cap (Güçlü PEAD)', 'Mid/small-cap (strong PEAD)')}</option>
                   <option value="megacap">Mega-Cap</option>
                 </select>
                 <select
@@ -790,36 +791,36 @@ const AlphaDiscoveryPage: React.FC = () => {
                   onChange={(e) => setPeadMaxDays(Number(e.target.value))}
                   className="rounded-xl border border-border/70 bg-card px-2.5 py-1.5 text-xs text-foreground"
                 >
-                  <option value={14}>Son 14 Gün</option>
-                  <option value={21}>Son 21 Gün</option>
-                  <option value={45}>Son 45 Gün</option>
+                  <option value={14}>{tl('Son 14 Gün', 'Last 14 days')}</option>
+                  <option value={21}>{tl('Son 21 Gün', 'Last 21 days')}</option>
+                  <option value={45}>{tl('Son 45 Gün', 'Last 45 days')}</option>
                 </select>
                 <Button variant="primary" size="sm" onClick={() => void runPeadScreen()} disabled={loading}>
                   <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                  {loading ? 'Taranıyor...' : 'PEAD Tara'}
+                  {loading ? tl('Taranıyor...', 'Screening...') : tl('PEAD Tara', 'Scan PEAD')}
                 </Button>
               </div>
             }
           >
             {peadItems.length === 0 ? (
               <EmptyState
-                title="PEAD 2.0 Taraması Bekliyor"
-                description="Son bilançosunda güçlü EPS/SUE sürprizi yapıp 52 haftalık zirvesine yakın seyreden ABD hisselerini tarayın."
+                title={tl('PEAD 2.0 Taraması Bekliyor', 'PEAD 2.0 scan not run yet')}
+                description={tl('Son bilançosunda güçlü EPS/SUE sürprizi yapıp 52 haftalık zirvesine yakın seyreden ABD hisselerini tarayın.', 'Find US stocks with a strong EPS/SUE surprise in their latest earnings that trade near their 52-week high.')}
               />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-border/60 text-secondary-text">
-                      <th className="pb-2 pr-2">Hisse</th>
-                      <th className="pb-2 px-2">Bilanço</th>
-                      <th className="pb-2 px-2 text-right">EPS Sürpriz</th>
+                      <th className="pb-2 pr-2">{tl('Hisse', 'Stock')}</th>
+                      <th className="pb-2 px-2">{tl('Bilanço', 'Earnings')}</th>
+                      <th className="pb-2 px-2 text-right">{tl('EPS Sürpriz', 'EPS surprise')}</th>
                       <th className="pb-2 px-2 text-right">SUE</th>
-                      <th className="pb-2 px-2 text-right">Gün-1 %</th>
-                      <th className="pb-2 px-2 text-right">Sürüklenme %</th>
-                      <th className="pb-2 px-2 text-right">Hacim</th>
-                      <th className="pb-2 px-2 text-right">Skor</th>
-                      <th className="pb-2 pl-2 text-right">İşlem</th>
+                      <th className="pb-2 px-2 text-right">{tl('Gün-1 %', 'Day-1 %')}</th>
+                      <th className="pb-2 px-2 text-right">{tl('Sürüklenme %', 'Drift %')}</th>
+                      <th className="pb-2 px-2 text-right">{tl('Hacim', 'Volume')}</th>
+                      <th className="pb-2 px-2 text-right">{tl('Skor', 'Score')}</th>
+                      <th className="pb-2 pl-2 text-right">{tl('İşlem', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
@@ -849,7 +850,7 @@ const AlphaDiscoveryPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <Button variant="secondary" size="sm" onClick={() => goAnalyze(item.symbol, item.company_name)}>
-                            Analiz Et
+                            {tl('Analiz Et', 'Analyze')}
                           </Button>
                         </td>
                       </tr>
@@ -861,8 +862,8 @@ const AlphaDiscoveryPage: React.FC = () => {
           </SectionCard>
 
           <SectionCard
-            title="Tarihsel PEAD Event Study Doğrulayıcısı (vs SPY, Kayma Düşülmüş)"
-            subtitle="Bilanço günü kapanışından sonra 1, 5, 20 ve 40 işlem gününde SPY'a göre net fazla getiri ve t-istatistiği"
+            title={tl('Tarihsel PEAD Event Study Doğrulayıcısı (vs SPY, Kayma Düşülmüş)', 'Historical PEAD event study validator (vs SPY, net of slippage)')}
+            subtitle={tl("Bilanço günü kapanışından sonra 1, 5, 20 ve 40 işlem gününde SPY'a göre net fazla getiri ve t-istatistiği", 'Net excess return vs SPY and t-statistic 1, 5, 20 and 40 trading days after the earnings-day close')}
           >
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -874,22 +875,22 @@ const AlphaDiscoveryPage: React.FC = () => {
               />
               <Button variant="secondary" size="sm" onClick={() => void runPeadEventStudy()} disabled={studyLoading}>
                 <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
-                {studyLoading ? 'Ölçülüyor...' : 'Event Study Çalıştır'}
+                {studyLoading ? tl('Ölçülüyor...', 'Measuring...') : tl('Event Study Çalıştır', 'Run event study')}
               </Button>
             </div>
 
             {studyResult ? (
               <div className="mt-4 space-y-3">
                 <div className="text-xs text-secondary-text">
-                  Değerlendirilen Olay: <strong className="text-foreground">{studyResult.evaluated_events}</strong> / {studyResult.total_events} · Kıyas: <strong className="text-foreground">{studyResult.benchmark_symbol}</strong> · Kayma Maliyeti: %{studyResult.estimated_slippage_pct}
+                  {tl('Değerlendirilen Olay:', 'Events evaluated:')} <strong className="text-foreground">{studyResult.evaluated_events}</strong> / {studyResult.total_events} {tl('· Kıyas:', '· Benchmark:')} <strong className="text-foreground">{studyResult.benchmark_symbol}</strong> {tl('· Kayma Maliyeti: %', '· Slippage cost: ')}{studyResult.estimated_slippage_pct}{tl('', '%')}
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {Object.entries(studyResult.horizons).map(([hKey, stat]) => (
                     <StatCard
                       key={hKey}
-                      label={`${hKey} Net Fazla Getiri (vs SPY)`}
+                      label={tl(`${hKey} Net Fazla Getiri (vs SPY)`, `${hKey} net excess return (vs SPY)`)}
                       value={fmtPct(stat.net_excess_return_pct, 2)}
-                      hint={`n=${stat.count} · Kazanma: %${stat.win_rate_pct ?? '--'} · t=${stat.net_t_stat?.toFixed(2) ?? '--'}${stat.is_significant ? ' ✓ Anlamlı' : ''}`}
+                      hint={tl(`n=${stat.count} · Kazanma: %${stat.win_rate_pct ?? '--'} · t=${stat.net_t_stat?.toFixed(2) ?? '--'}${stat.is_significant ? tl(' ✓ Anlamlı', ' ✓ Significant') : ''}`, `n=${stat.count} · Win rate: ${stat.win_rate_pct ?? '--'}% · t=${stat.net_t_stat?.toFixed(2) ?? '--'}${stat.is_significant ? tl(' ✓ Anlamlı', ' ✓ Significant') : ''}`)}
                     />
                   ))}
                 </div>
@@ -903,19 +904,19 @@ const AlphaDiscoveryPage: React.FC = () => {
       {activeTab === 'bist' ? (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <SectionCard
-            title="BIST Teknik + KAP Taraması"
-            subtitle={bistScanned > 0 ? `${bistScanned} BIST hissesi tarandı` : '~800 BIST hissesi içinde hacim ve kırılım taraması'}
+            title={tl('BIST Teknik + KAP Taraması', 'BIST technical + KAP scan')}
+            subtitle={bistScanned > 0 ? tl(`${bistScanned} BIST hissesi tarandı`, `${bistScanned} BIST stocks scanned`) : tl('~800 BIST hissesi içinde hacim ve kırılım taraması', 'Volume and breakout scan across ~800 BIST stocks')}
             actions={
               <Button variant="primary" size="sm" onClick={() => void runBistAndKap()} disabled={loading}>
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                {loading ? 'Taranıyor...' : 'BIST + KAP Tara'}
+                {loading ? tl('Taranıyor...', 'Screening...') : tl('BIST + KAP Tara', 'Scan BIST + KAP')}
               </Button>
             }
           >
             {bistCandidates.length === 0 ? (
               <EmptyState
-                title="BIST Taraması Bekliyor"
-                description="Borsa İstanbul genelinde teknik kurulum, hacim artışı ve yeni KAP olaylarını taramak için butona basın."
+                title={tl('BIST Taraması Bekliyor', 'BIST scan not run yet')}
+                description={tl('Borsa İstanbul genelinde teknik kurulum, hacim artışı ve yeni KAP olaylarını taramak için butona basın.', 'Click the button to scan Borsa Istanbul for technical setups, rising volume and new KAP events.')}
               />
             ) : (
               <div className="space-y-2">
@@ -927,9 +928,9 @@ const AlphaDiscoveryPage: React.FC = () => {
                         {c.name ? <span className="ml-2 text-xs text-secondary-text">{c.name}</span> : null}
                       </div>
                       <div className="flex items-center gap-2">
-                        {c.score != null ? <Badge variant="success">Skor: {c.score}</Badge> : null}
+                        {c.score != null ? <Badge variant="success">{tl('Skor:', 'Score:')} {c.score}</Badge> : null}
                         <Button variant="secondary" size="sm" onClick={() => goAnalyze(c.code, c.name)}>
-                          Analiz Et
+                          {tl('Analiz Et', 'Analyze')}
                         </Button>
                       </div>
                     </div>
@@ -947,13 +948,13 @@ const AlphaDiscoveryPage: React.FC = () => {
           </SectionCard>
 
           <SectionCard
-            title="KAP Yeni İş İlişkisi & Sözleşme Katalizörleri"
-            subtitle="Yıllık ciroya oranlı yüksek tutarlı ihale / sözleşme bildirimleri"
+            title={tl('KAP Yeni İş İlişkisi & Sözleşme Katalizörleri', 'KAP new business & contract catalysts')}
+            subtitle={tl('Yıllık ciroya oranlı yüksek tutarlı ihale / sözleşme bildirimleri', 'Tender / contract filings that are large relative to annual revenue')}
           >
             {kapContracts.length === 0 ? (
               <EmptyState
-                title="Henüz Sözleşme Listelenmedi"
-                description="'BIST + KAP Tara' butonuna basarak son 7 günün önemli yeni iş ilişkisi bildirimlerini puanlayın."
+                title={tl('Henüz Sözleşme Listelenmedi', 'No contracts listed yet')}
+                description={tl("'BIST + KAP Tara' butonuna basarak son 7 günün önemli yeni iş ilişkisi bildirimlerini puanlayın.", "Click 'Scan BIST + KAP' to score important new-business filings from the last 7 days.")}
               />
             ) : (
               <div className="space-y-2">
@@ -967,14 +968,14 @@ const AlphaDiscoveryPage: React.FC = () => {
                         </Badge>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => goAnalyze(k.symbol, k.company_name)}>
-                        Analiz Et
+                        {tl('Analiz Et', 'Analyze')}
                       </Button>
                     </div>
                     <p className="mt-1 text-xs font-medium text-foreground">{k.title}</p>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-secondary-text">
                       <span>
                         {k.published_date}
-                        {k.contract_to_revenue_pct != null ? ` · Ciro Oranı: %${k.contract_to_revenue_pct.toFixed(1)}` : ''}
+                        {k.contract_to_revenue_pct != null ? tl(` · Ciro Oranı: %${k.contract_to_revenue_pct.toFixed(1)}`, ` · Revenue ratio: ${k.contract_to_revenue_pct.toFixed(1)}%`) : ''}
                       </span>
                       {k.url ? (
                         <a href={k.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
@@ -993,10 +994,10 @@ const AlphaDiscoveryPage: React.FC = () => {
       {/* Safety Guardrail Confirmation Modal */}
       <ConfirmDialog
         isOpen={batchConfirmOpen}
-        title="Toplu AI Analiz Onayı (Güvenli İşlem)"
-        message={`${selectedSymbols.length} hisse (${selectedSymbols.join(', ')}) için derin AI + Boğa/Ayı analizi başlatılacak. Bu işlem LLM/API kotanızdan ${selectedSymbols.length} çağrı tüketir. Onaylıyor musunuz?`}
-        confirmText={batchRunning ? 'Gönderiliyor...' : 'Analizi Başlat'}
-        cancelText="Vazgeç"
+        title={tl('Toplu AI Analiz Onayı (Güvenli İşlem)', 'Confirm bulk AI analysis (safe action)')}
+        message={tl(`${selectedSymbols.length} hisse (${selectedSymbols.join(', ')}) için derin AI + Boğa/Ayı analizi başlatılacak. Bu işlem LLM/API kotanızdan ${selectedSymbols.length} çağrı tüketir. Onaylıyor musunuz?`, `A deep AI + Bull/Bear analysis will start for ${selectedSymbols.length} stocks (${selectedSymbols.join(', ')}). It uses ${selectedSymbols.length} calls of your LLM/API quota. Do you confirm?`)}
+        confirmText={batchRunning ? tl('Gönderiliyor...', 'Submitting...') : tl('Analizi Başlat', 'Start analysis')}
+        cancelText={tl('Vazgeç', 'Cancel')}
         confirmDisabled={batchRunning}
         cancelDisabled={batchRunning}
         onConfirm={() => void executeBatchAnalyze()}

@@ -383,17 +383,17 @@ function deferredPromise<T>() {
 }
 
 function submitCurrentStock(value: string) {
-  const input = screen.getByLabelText('Current stock');
+  const input = screen.getByLabelText('Seçili hisse');
   fireEvent.change(input, { target: { value } });
-  fireEvent.click(screen.getByRole('button', { name: 'View stock' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hisseyi göster' }));
 }
 
 async function persistReassessFromFirstSignal() {
   await screen.findByText('贵州茅台');
-  fireEvent.click(screen.getAllByRole('button', { name: 'View AI signal details for 贵州茅台' })[0]);
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Generate preview' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm and save' }));
-  const confirmButtons = screen.getAllByRole('button', { name: 'Confirm and save' });
+  fireEvent.click(screen.getAllByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' })[0]);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Önizleme oluştur' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Onayla ve kaydet' }));
+  const confirmButtons = screen.getAllByRole('button', { name: 'Onayla ve kaydet' });
   fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 }
 
@@ -429,7 +429,7 @@ describe('DecisionSignalsPage', () => {
   it('loads active signals by default', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'AI signals' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'AI Sinyalleri' })).toBeInTheDocument();
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith(expect.objectContaining({
         status: 'active',
@@ -438,14 +438,14 @@ describe('DecisionSignalsPage', () => {
       }));
     });
     expect(screen.getByText('贵州茅台')).toBeInTheDocument();
-    expect(await screen.findByText('Signal performance')).toBeInTheDocument();
+    expect(await screen.findByText('Sinyal başarısı')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' })).toBeInTheDocument();
     expect(screen.getByText('贵州茅台').closest('button')).toBeNull();
     expect(screen.getByText('放量下跌风险')).toBeInTheDocument();
     expect(screen.getByText(formattedCreatedAt)).toBeInTheDocument();
-    expect(screen.getByText('These are global reviewed outcome stats. They are not the current visible signal count and do not follow the current stock filter.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Decision profile history' })).toBeInTheDocument();
+    expect(screen.getByText('Bunlar değerlendirilen tüm sinyallerin istatistikleridir. Listede görünen sinyal sayısı değildir ve seçili hisse filtresinden etkilenmez.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Karar profili geçmişi' })).toBeInTheDocument();
     expect(decisionSignalsApi.getOutcomeStats).toHaveBeenCalledTimes(1);
   });
 
@@ -457,9 +457,9 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Signal performance')).toBeInTheDocument();
+    expect(await screen.findByText('Sinyal başarısı')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Decision profile history' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Karar profili geçmişi' })).not.toBeInTheDocument();
   });
 
   it('shows a zero-sample outcome stats state instead of misleading zero metrics', async () => {
@@ -477,8 +477,8 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('No reviewed samples yet')).toBeInTheDocument();
-    expect(screen.getByText('These are global reviewed outcome stats. They are not the current visible signal count and do not follow the current stock filter.')).toBeInTheDocument();
+    expect(await screen.findByText('Henüz değerlendirilmiş örnek yok')).toBeInTheDocument();
+    expect(screen.getByText('Bunlar değerlendirilen tüm sinyallerin istatistikleridir. Listede görünen sinyal sayısı değildir ve seçili hisse filtresinden etkilenmez.')).toBeInTheDocument();
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
   });
 
@@ -487,7 +487,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'AI signals' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'AI Sinyalleri' })).toBeInTheDocument();
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith({
         sourceReportId: 3001,
@@ -496,19 +496,19 @@ describe('DecisionSignalsPage', () => {
         pageSize: 20,
       });
     });
-    expect(screen.getByLabelText('Source report ID')).toHaveValue(3001);
+    expect(screen.getByLabelText('Kaynak rapor no')).toHaveValue(3001);
   });
 
   it('renders decision signal enum filter labels in Chinese', async () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    expect(within(screen.getByLabelText('Market')).getByRole('option', { name: 'Japan' })).toHaveValue('jp');
-    expect(within(screen.getByLabelText('Market')).getByRole('option', { name: 'Korea' })).toHaveValue('kr');
-    expect(within(screen.getByLabelText('Phase')).getByRole('option', { name: 'Lunch break' })).toHaveValue('lunch_break');
-    expect(within(screen.getByLabelText('Phase')).getByRole('option', { name: 'Closing auction' })).toHaveValue('closing_auction');
-    expect(within(screen.getByLabelText('Source')).getByRole('option', { name: 'Market review' })).toHaveValue('market_review');
-    expect(screen.getByLabelText('Source report ID')).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Piyasa')).getByRole('option', { name: 'Japonya' })).toHaveValue('jp');
+    expect(within(screen.getByLabelText('Piyasa')).getByRole('option', { name: 'Kore' })).toHaveValue('kr');
+    expect(within(screen.getByLabelText('Seans evresi')).getByRole('option', { name: 'Öğle arası' })).toHaveValue('lunch_break');
+    expect(within(screen.getByLabelText('Seans evresi')).getByRole('option', { name: 'Kapanış seansı' })).toHaveValue('closing_auction');
+    expect(within(screen.getByLabelText('Kaynak')).getByRole('option', { name: 'Piyasa özeti' })).toHaveValue('market_review');
+    expect(screen.getByLabelText('Kaynak rapor no')).toBeInTheDocument();
   });
 
   it('renders decision signal filters and card value labels in English', async () => {
@@ -543,10 +543,10 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Market'), { target: { value: 'cn' } });
-    fireEvent.change(screen.getByLabelText('Stock code'), { target: { value: '600519' } });
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'hold' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByLabelText('Piyasa'), { target: { value: 'cn' } });
+    fireEvent.change(screen.getByLabelText('Hisse kodu'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('İşlem'), { target: { value: 'hold' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -564,13 +564,13 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Market'), { target: { value: 'cn' } });
-    fireEvent.change(screen.getByLabelText('Stock code'), { target: { value: '600519' } });
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'hold' } });
-    fireEvent.change(screen.getByLabelText('Source'), { target: { value: 'alert' } });
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
-    fireEvent.change(screen.getByLabelText('Source report ID'), { target: { value: '3001' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByLabelText('Piyasa'), { target: { value: 'cn' } });
+    fireEvent.change(screen.getByLabelText('Hisse kodu'), { target: { value: '600519' } });
+    fireEvent.change(screen.getByLabelText('İşlem'), { target: { value: 'hold' } });
+    fireEvent.change(screen.getByLabelText('Kaynak'), { target: { value: 'alert' } });
+    fireEvent.change(screen.getByLabelText('Durum'), { target: { value: 'closed' } });
+    fireEvent.change(screen.getByLabelText('Kaynak rapor no'), { target: { value: '3001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith({
@@ -586,11 +586,11 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
-    expect(await screen.findByText('Decision profile reassess preview')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
+    expect(await screen.findByText('Karar profiliyle yeniden değerlendirme önizlemesi')).toBeInTheDocument();
     vi.mocked(decisionSignalsApi.list).mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Generate preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Önizleme oluştur' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.reassess).toHaveBeenCalledWith({
@@ -610,10 +610,10 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.list).mockResolvedValueOnce(listResponse([], 0));
 
     renderPage();
-    expect(await screen.findByText('Decision profile reassess preview')).toBeInTheDocument();
+    expect(await screen.findByText('Karar profiliyle yeniden değerlendirme önizlemesi')).toBeInTheDocument();
     vi.mocked(decisionSignalsApi.list).mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Generate preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Önizleme oluştur' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.reassess).toHaveBeenCalledWith({
@@ -641,7 +641,7 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     submitCurrentStock('600519');
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledWith(expect.objectContaining({
@@ -650,11 +650,11 @@ describe('DecisionSignalsPage', () => {
       }));
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Generate preview' }));
-    const saveButton = await screen.findByRole('button', { name: 'Confirm and save' });
+    fireEvent.click(screen.getByRole('button', { name: 'Önizleme oluştur' }));
+    const saveButton = await screen.findByRole('button', { name: 'Onayla ve kaydet' });
     fireEvent.click(saveButton);
-    expect(screen.getByText('Save reassessed signal')).toBeInTheDocument();
-    const confirmButtons = screen.getAllByRole('button', { name: 'Confirm and save' });
+    expect(screen.getByText('Yeniden değerlendirilen sinyali kaydet')).toBeInTheDocument();
+    const confirmButtons = screen.getAllByRole('button', { name: 'Onayla ve kaydet' });
     fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
     await waitFor(() => {
@@ -664,7 +664,7 @@ describe('DecisionSignalsPage', () => {
         persist: true,
       });
     });
-    expect(await screen.findByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
+    expect(await screen.findByText('Yeni sinyal olarak kaydedildi: #88.')).toBeInTheDocument();
     expect(screen.getByText('已由风控调整为 watch。')).toBeInTheDocument();
     expect(await screen.findByTestId('timeline-click-88')).toBeInTheDocument();
     await waitFor(() => expect(
@@ -711,7 +711,7 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('600519');
     await persistReassessFromFirstSignal();
 
-    expect(await screen.findByText('Saved as a new DecisionSignal #92.')).toBeInTheDocument();
+    expect(await screen.findByText('Yeni sinyal olarak kaydedildi: #92.')).toBeInTheDocument();
     expect(await screen.findByTestId('timeline-click-92')).toBeInTheDocument();
     await waitFor(() => expect(
       vi.mocked(decisionSignalsApi.list).mock.calls.filter(([params]) => params?.pageSize === 100),
@@ -748,9 +748,9 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await persistReassessFromFirstSignal();
 
-    expect(await screen.findByText('Existing signal reused')).toBeInTheDocument();
-    expect(screen.getByText(/DecisionSignal #89 already exists for the same report/)).toBeInTheDocument();
-    expect(screen.queryByText(/Saved as a new DecisionSignal #89/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Mevcut sinyal kullanıldı')).toBeInTheDocument();
+    expect(screen.getByText(/Aynı rapor, profil ve sinyal için #89 zaten var/)).toBeInTheDocument();
+    expect(screen.queryByText(/Yeni sinyal olarak kaydedildi: #89/)).not.toBeInTheDocument();
   });
 
   it('reports an expired signal refresh separately and refreshes active views', async () => {
@@ -793,8 +793,8 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('600519');
     await persistReassessFromFirstSignal();
 
-    expect(await screen.findByText('Reassessed signal refreshed')).toBeInTheDocument();
-    expect(screen.getByText(/DecisionSignal #90 was refreshed under the storage contract/)).toBeInTheDocument();
+    expect(await screen.findByText('Yeniden değerlendirilen sinyal yenilendi')).toBeInTheDocument();
+    expect(screen.getByText(/#90 numaralı sinyal yenilendi/)).toBeInTheDocument();
     expect(await screen.findByTestId('timeline-click-90')).toBeInTheDocument();
     await waitFor(() => expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(2));
   });
@@ -833,10 +833,10 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('600519');
     await persistReassessFromFirstSignal();
 
-    expect(await screen.findByText('Existing signal remains terminal')).toBeInTheDocument();
-    expect(screen.getByText(/DecisionSignal #91 is already Closed/)).toBeInTheDocument();
+    expect(await screen.findByText('Mevcut sinyal sonlanmış durumda kaldı')).toBeInTheDocument();
+    expect(screen.getByText(/#91 numaralı sinyalin durumu zaten Kapatıldı/)).toBeInTheDocument();
     expect(screen.queryByTestId('timeline-click-91')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Saved as a new DecisionSignal #91/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Yeni sinyal olarak kaydedildi: #91/)).not.toBeInTheDocument();
     await waitFor(() => expect(
       vi.mocked(decisionSignalsApi.list).mock.calls.filter(([params]) => params?.pageSize === 20),
     ).toHaveLength(2));
@@ -874,23 +874,23 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
 
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Generate preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and save' }));
-    const confirmButtons = screen.getAllByRole('button', { name: 'Confirm and save' });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Önizleme oluştur' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Onayla ve kaydet' }));
+    const confirmButtons = screen.getAllByRole('button', { name: 'Onayla ve kaydet' });
     fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
     await waitFor(() => expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(2));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Yeni sinyal olarak kaydedildi: #88.')).toBeInTheDocument();
     expect(within(dialog).getByText('İzle')).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));
     await waitFor(() => expect(decisionSignalsApi.updateStatus).toHaveBeenCalledWith(88, { status: 'invalidated' }));
-    expect(within(screen.getByRole('dialog')).getByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByText('Invalidated')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText('Yeni sinyal olarak kaydedildi: #88.')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText('Geçersiz')).toBeInTheDocument();
   });
 
   it('keeps the authoritative persist result visible after refreshing a timeline-sourced detail', async () => {
@@ -924,16 +924,16 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('AAPL');
     fireEvent.click(await screen.findByTestId('timeline-click-8'));
 
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Generate preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and save' }));
-    const confirmButtons = screen.getAllByRole('button', { name: 'Confirm and save' });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Önizleme oluştur' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Onayla ve kaydet' }));
+    const confirmButtons = screen.getAllByRole('button', { name: 'Onayla ve kaydet' });
     fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
     await waitFor(() => expect(
       vi.mocked(decisionSignalsApi.list).mock.calls.filter(([params]) => params?.pageSize === 100),
     ).toHaveLength(2));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Saved as a new DecisionSignal #88.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Yeni sinyal olarak kaydedildi: #88.')).toBeInTheDocument();
     expect(within(dialog).getByText('İzle')).toBeInTheDocument();
   }, 15_000);
 
@@ -953,13 +953,13 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Generate preview' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and save' }));
-    const confirmButtons = screen.getAllByRole('button', { name: 'Confirm and save' });
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Önizleme oluştur' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Onayla ve kaydet' }));
+    const confirmButtons = screen.getAllByRole('button', { name: 'Onayla ve kaydet' });
     fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
-    expect(await screen.findByText('Save blocked by guardrail')).toBeInTheDocument();
+    expect(await screen.findByText('Kaydetme güvenlik kuralına takıldı')).toBeInTheDocument();
     expect(screen.getByText('invalid_price_relationships')).toBeInTheDocument();
     expect(screen.getByText('价格关系矛盾，未保存。')).toBeInTheDocument();
     expect(screen.getByText('persistable preview reason')).toBeInTheDocument();
@@ -973,12 +973,12 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
 
     await waitFor(() => {
-      expect(screen.getAllByText('This signal does not support reassess').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Bu sinyal yeniden değerlendirilemiyor').length).toBeGreaterThan(0);
     });
-    expect(screen.getByRole('button', { name: 'Generate preview' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Önizleme oluştur' })).toBeDisabled();
   });
 
   it('does not fallback to page source report id for a selected signal without source report id', async () => {
@@ -988,13 +988,13 @@ describe('DecisionSignalsPage', () => {
     ]));
 
     renderPage();
-    await screen.findByText('Decision profile reassess preview');
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    await screen.findByText('Karar profiliyle yeniden değerlendirme önizlemesi');
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
 
     await waitFor(() => {
-      expect(screen.getAllByText('This signal does not support reassess').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Bu sinyal yeniden değerlendirilemiyor').length).toBeGreaterThan(0);
     });
-    expect(screen.getByRole('button', { name: 'Generate preview' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Önizleme oluştur' })).toBeDisabled();
     expect(decisionSignalsApi.reassess).not.toHaveBeenCalled();
   });
 
@@ -1011,9 +1011,9 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
     await screen.findByText('贵州茅台');
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate preview' }));
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 平安银行' }));
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Önizleme oluştur' }));
+    fireEvent.click(screen.getByRole('button', { name: '平安银行 için AI sinyali ayrıntılarını gör' }));
 
     await act(async () => {
       pending.resolve({
@@ -1051,11 +1051,11 @@ describe('DecisionSignalsPage', () => {
       expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(1);
       expect(decisionSignalsApi.list).toHaveBeenCalledTimes(1);
     });
-    expect(screen.getByText('Current stock: AAPL')).toBeInTheDocument();
+    expect(screen.getByText('Seçili hisse: AAPL')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Current stock'), { target: { value: 'MSFT' } });
+    fireEvent.change(screen.getByLabelText('Seçili hisse'), { target: { value: 'MSFT' } });
 
-    expect(screen.getByText('Current stock: AAPL')).toBeInTheDocument();
+    expect(screen.getByText('Seçili hisse: AAPL')).toBeInTheDocument();
     expect(decisionSignalsApi.getLatest).toHaveBeenCalledTimes(1);
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(1);
   });
@@ -1064,7 +1064,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Current stock'), { target: { value: '6005' } });
+    fireEvent.change(screen.getByLabelText('Seçili hisse'), { target: { value: '6005' } });
     const listbox = await screen.findByRole('listbox');
     fireEvent.click(within(listbox).getByRole('option', { name: /贵州茅台.*600519/ }));
 
@@ -1074,14 +1074,14 @@ describe('DecisionSignalsPage', () => {
         limit: 5,
       });
     });
-    expect(screen.getByText('Current stock: 600519 / 贵州茅台 / cn')).toBeInTheDocument();
-    expect(screen.getByLabelText('Current stock')).toHaveValue('600519');
+    expect(screen.getByText('Seçili hisse: 600519 / 贵州茅台 / cn')).toBeInTheDocument();
+    expect(screen.getByLabelText('Seçili hisse')).toHaveValue('600519');
   });
 
   it('shows recent history candidates and passes normalized market when a candidate is selected', async () => {
     renderPage();
 
-    expect(await screen.findByText('Recent analyses')).toBeInTheDocument();
+    expect(await screen.findByText('Son analizler')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /600519/ }));
 
     await waitFor(() => {
@@ -1090,13 +1090,13 @@ describe('DecisionSignalsPage', () => {
         limit: 5,
       });
     });
-    expect(screen.getByText('Current stock: 600519 / cn')).toBeInTheDocument();
+    expect(screen.getByText('Seçili hisse: 600519 / cn')).toBeInTheDocument();
   });
 
   it('preserves the applied stock context metadata when the unchanged draft is submitted again', async () => {
     renderPage();
 
-    expect(await screen.findByText('Recent analyses')).toBeInTheDocument();
+    expect(await screen.findByText('Son analizler')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /600519/ }));
 
     await waitFor(() => {
@@ -1105,9 +1105,9 @@ describe('DecisionSignalsPage', () => {
         limit: 5,
       });
     });
-    expect(screen.getByLabelText('Current stock')).toHaveValue('600519');
+    expect(screen.getByLabelText('Seçili hisse')).toHaveValue('600519');
 
-    fireEvent.click(screen.getByRole('button', { name: 'View stock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hisseyi göster' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.getLatest).toHaveBeenLastCalledWith('600519', {
@@ -1149,7 +1149,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(historyApi.getStockBarList).mockResolvedValueOnce({ total: 0, items: [] });
     const { unmount } = renderPage();
 
-    expect(await screen.findByText('Popular candidates')).toBeInTheDocument();
+    expect(await screen.findByText('Sık bakılanlar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /AAPL.*Apple.*us/ })).toBeInTheDocument();
     expect(decisionSignalsApi.getLatest).not.toHaveBeenCalled();
 
@@ -1161,7 +1161,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.getOutcomeStats).mockResolvedValue(outcomeStats);
     renderPage();
 
-    expect(await screen.findByText('Popular candidates')).toBeInTheDocument();
+    expect(await screen.findByText('Sık bakılanlar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /AAPL.*Apple.*us/ })).toBeInTheDocument();
   });
 
@@ -1177,8 +1177,8 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('No candidates available. You can enter a stock code or name directly.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'AI signals' })).toBeInTheDocument();
+    expect(await screen.findByText('Önerilecek hisse yok. Kodu veya adı doğrudan yazabilirsiniz.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AI Sinyalleri' })).toBeInTheDocument();
   });
 
   it('deduplicates history candidates with market-aware keys and falls back to stock code without market', async () => {
@@ -1193,7 +1193,7 @@ describe('DecisionSignalsPage', () => {
     });
     renderPage();
 
-    expect(await screen.findByText('Recent analyses')).toBeInTheDocument();
+    expect(await screen.findByText('Son analizler')).toBeInTheDocument();
     const candidateButtons = screen.getAllByRole('button').filter((button) => (
       button.textContent?.includes('600519') || button.textContent?.includes('AAPL')
     ));
@@ -1206,9 +1206,9 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    const marketSelect = screen.getByLabelText('Market');
+    const marketSelect = screen.getByLabelText('Piyasa');
     fireEvent.change(marketSelect, { target: { value: 'cn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
         market: 'cn',
@@ -1266,7 +1266,7 @@ describe('DecisionSignalsPage', () => {
 
     submitCurrentStock('600519');
 
-    expect(await screen.findByText('No latest active signals')).toBeInTheDocument();
+    expect(await screen.findByText('Güncel etkin sinyal yok')).toBeInTheDocument();
 
     vi.mocked(decisionSignalsApi.getLatest).mockRejectedValueOnce(new Error('latest down'));
     submitCurrentStock('600519');
@@ -1278,11 +1278,11 @@ describe('DecisionSignalsPage', () => {
     renderPage();
 
     await screen.findByText('贵州茅台');
-    expect(screen.getAllByText('Choose a stock to view AI signals').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Search timeline' })).toBeDisabled();
+    expect(screen.getAllByText('AI sinyallerini görmek için hisse seçin').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Zaman çizelgesinde ara' })).toBeDisabled();
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(1);
-    expect(within(screen.getByLabelText('Timeline status')).queryByRole('option', { name: 'Closed' })).not.toBeInTheDocument();
-    expect(within(screen.getByLabelText('Timeline profile')).getByRole('option', { name: 'Unknown' })).toHaveValue('unknown');
+    expect(within(screen.getByLabelText('Zaman çizelgesi durumu')).queryByRole('option', { name: 'Kapatıldı' })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('Zaman çizelgesi profili')).getByRole('option', { name: 'Bilinmiyor' })).toHaveValue('unknown');
   });
 
   it('queries timeline with independent filters and no default status', async () => {
@@ -1292,10 +1292,10 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('600519');
     await waitFor(() => expect(decisionSignalsApi.list).toHaveBeenCalledTimes(2));
 
-    fireEvent.change(screen.getByLabelText('Timeline market'), { target: { value: 'cn' } });
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '30d' } });
-    fireEvent.change(screen.getByLabelText('Timeline profile'), { target: { value: 'unknown' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Search timeline' }));
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi piyasası'), { target: { value: 'cn' } });
+    fireEvent.change(screen.getByLabelText('Aralık'), { target: { value: '30d' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi profili'), { target: { value: 'unknown' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zaman çizelgesinde ara' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledTimes(3);
@@ -1327,20 +1327,20 @@ describe('DecisionSignalsPage', () => {
     }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Timeline market')).toHaveValue('cn');
+      expect(screen.getByLabelText('Zaman çizelgesi piyasası')).toHaveValue('cn');
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
         stockCode: '600519',
         market: 'cn',
       }));
     });
 
-    fireEvent.change(screen.getByLabelText('Timeline market'), { target: { value: 'hk' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi piyasası'), { target: { value: 'hk' } });
     const sameCandidateButton = getHistoryCandidateButton();
     expect(sameCandidateButton).toBeTruthy();
     fireEvent.click(sameCandidateButton as HTMLButtonElement);
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Timeline market')).toHaveValue('hk');
+      expect(screen.getByLabelText('Zaman çizelgesi piyasası')).toHaveValue('hk');
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
         stockCode: '600519',
         market: 'hk',
@@ -1362,16 +1362,16 @@ describe('DecisionSignalsPage', () => {
     fireEvent.click(historyCandidateButton);
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Timeline market')).toHaveValue('cn');
+      expect(screen.getByLabelText('Zaman çizelgesi piyasası')).toHaveValue('cn');
       expect(decisionSignalsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({
         stockCode: '600519',
         market: 'cn',
       }));
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear current stock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçili hisseyi temizle' }));
     await waitFor(() => {
-      expect(screen.getByLabelText('Timeline market')).toHaveValue('');
+      expect(screen.getByLabelText('Zaman çizelgesi piyasası')).toHaveValue('');
     });
 
     submitCurrentStock('AAPL');
@@ -1392,11 +1392,11 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Timeline market'), { target: { value: 'us' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi piyasası'), { target: { value: 'us' } });
     submitCurrentStock('AAPL');
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Timeline market')).toHaveValue('us');
+      expect(screen.getByLabelText('Zaman çizelgesi piyasası')).toHaveValue('us');
       expect(decisionSignalsApi.getLatest).toHaveBeenLastCalledWith('AAPL', {
         market: undefined,
         limit: 5,
@@ -1415,14 +1415,14 @@ describe('DecisionSignalsPage', () => {
     submitCurrentStock('AAPL');
     await waitFor(() => expect(decisionSignalsApi.list).toHaveBeenCalledTimes(2));
 
-    fireEvent.change(screen.getByLabelText('Timeline market'), { target: { value: 'us' } });
-    fireEvent.change(screen.getByLabelText('Range'), { target: { value: '30d' } });
-    fireEvent.change(screen.getByLabelText('Timeline status'), { target: { value: 'active' } });
-    fireEvent.change(screen.getByLabelText('Timeline profile'), { target: { value: 'conservative' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi piyasası'), { target: { value: 'us' } });
+    fireEvent.change(screen.getByLabelText('Aralık'), { target: { value: '30d' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi durumu'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi profili'), { target: { value: 'conservative' } });
 
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Search timeline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zaman çizelgesinde ara' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.list).toHaveBeenCalledTimes(3);
@@ -1450,7 +1450,7 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Timeline status'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi durumu'), { target: { value: 'active' } });
     submitCurrentStock('AAPL');
 
     await waitFor(() => {
@@ -1460,7 +1460,7 @@ describe('DecisionSignalsPage', () => {
         pageSize: 100,
       }));
     });
-    expect(await screen.findByText('Only the latest 100 signals are shown. Narrow the time range.')).toBeInTheDocument();
+    expect(await screen.findByText('Yalnızca en son 100 sinyal gösteriliyor. Zaman aralığını daraltın.')).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId('timeline-click-8'));
 
     const dialog = await screen.findByRole('dialog');
@@ -1485,10 +1485,10 @@ describe('DecisionSignalsPage', () => {
     fireEvent.click(await screen.findByTestId('timeline-click-8'));
     expect(within(await screen.findByRole('dialog')).getByText('Timeline stale risk')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear current stock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçili hisseyi temizle' }));
 
-    expect(screen.getAllByText('Choose a stock to view AI signals').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Search timeline' })).toBeDisabled();
+    expect(screen.getAllByText('AI sinyallerini görmek için hisse seçin').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Zaman çizelgesinde ara' })).toBeDisabled();
     expect(screen.queryByTestId('timeline-click-8')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(decisionSignalsApi.list).toHaveBeenCalledTimes(2);
@@ -1496,17 +1496,17 @@ describe('DecisionSignalsPage', () => {
 
   it('clears current stock derived state without closing a list-sourced drawer', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     expect(within(await screen.findByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
 
     submitCurrentStock('AAPL');
-    expect(await screen.findByText('Current stock: AAPL')).toBeInTheDocument();
+    expect(await screen.findByText('Seçili hisse: AAPL')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear current stock' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seçili hisseyi temizle' }));
 
-    expect(screen.getByLabelText('Current stock')).toHaveValue('');
-    expect(screen.getAllByText('Choose a stock to view AI signals').length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Search timeline' })).toBeDisabled();
+    expect(screen.getByLabelText('Seçili hisse')).toHaveValue('');
+    expect(screen.getAllByText('AI sinyallerini görmek için hisse seçin').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Zaman çizelgesinde ara' })).toBeDisabled();
     expect(within(screen.getByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
   });
 
@@ -1526,18 +1526,18 @@ describe('DecisionSignalsPage', () => {
     renderPage();
     await screen.findByText('贵州茅台');
 
-    fireEvent.change(screen.getByLabelText('Timeline status'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi durumu'), { target: { value: 'active' } });
     submitCurrentStock('AAPL');
     fireEvent.click(await screen.findByTestId('timeline-click-8'));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.updateStatus).toHaveBeenCalledWith(8, { status: 'invalidated' });
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('No timeline signals')).toBeInTheDocument();
+    expect(screen.getByText('Zaman çizelgesinde sinyal yok')).toBeInTheDocument();
   });
 
   it('uses applied timeline filters instead of draft filters after status updates', async () => {
@@ -1557,19 +1557,19 @@ describe('DecisionSignalsPage', () => {
     await screen.findByText('贵州茅台');
 
     submitCurrentStock('AAPL');
-    fireEvent.change(screen.getByLabelText('Timeline status'), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText('Zaman çizelgesi durumu'), { target: { value: 'active' } });
     fireEvent.click(await screen.findByTestId('timeline-click-8'));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.updateStatus).toHaveBeenCalledWith(8, { status: 'invalidated' });
     });
     await waitFor(() => {
-      expect(within(screen.getByRole('dialog')).getByText('Invalidated')).toBeInTheDocument();
+      expect(within(screen.getByRole('dialog')).getByText('Geçersiz')).toBeInTheDocument();
     });
-    expect(screen.queryByText('No timeline signals')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zaman çizelgesinde sinyal yok')).not.toBeInTheDocument();
   });
 
   it('renders empty and error states', async () => {
@@ -1577,9 +1577,9 @@ describe('DecisionSignalsPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('No decision signals')).toBeInTheDocument();
+    expect(await screen.findByText('Sinyal yok')).toBeInTheDocument();
     vi.mocked(decisionSignalsApi.list).mockRejectedValueOnce(new Error('boom'));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yenile' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
   });
@@ -1590,16 +1590,16 @@ describe('DecisionSignalsPage', () => {
       .mockRejectedValueOnce(new Error('filter failed'));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Stock code'), { target: { value: 'AAPL' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByLabelText('Hisse kodu'), { target: { value: 'AAPL' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('filter failed');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'View AI signal details for 贵州茅台' })).not.toBeInTheDocument();
-    expect(screen.getByText('0 signals')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' })).not.toBeInTheDocument();
+    expect(screen.getByText('0 sinyal')).toBeInTheDocument();
   });
 
   it('opens details and confirms terminal status updates', async () => {
@@ -1608,32 +1608,32 @@ describe('DecisionSignalsPage', () => {
       .mockResolvedValueOnce(listResponse([], 0));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
     expect(screen.getAllByText('贵州茅台')).toHaveLength(2);
     expect(within(dialog).getByText('趋势保持')).toBeInTheDocument();
     expect(within(dialog).getByText('#3001')).toBeInTheDocument();
-    expect(await within(dialog).findByText('Hit')).toBeInTheDocument();
-    expect(within(dialog).getByText('No feedback yet')).toBeInTheDocument();
+    expect(await within(dialog).findByText('İsabet')).toBeInTheDocument();
+    expect(within(dialog).getByText('Henüz geri bildirim yok')).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
-    expect(await screen.findByRole('heading', { name: 'Update signal status' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
+    expect(await screen.findByRole('heading', { name: 'Sinyal durumunu güncelle' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.updateStatus).toHaveBeenCalledWith(7, { status: 'invalidated' });
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('0 signals')).toBeInTheDocument();
-    expect(screen.getByText('No decision signals')).toBeInTheDocument();
+    expect(screen.getByText('0 sinyal')).toBeInTheDocument();
+    expect(screen.getByText('Sinyal yok')).toBeInTheDocument();
   });
 
   it('submits useful feedback from the details drawer', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Useful' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Yararlı' }));
 
     await waitFor(() => {
       expect(decisionSignalsApi.putFeedback).toHaveBeenCalledWith(7, {
@@ -1642,7 +1642,7 @@ describe('DecisionSignalsPage', () => {
       });
     });
     await waitFor(() => {
-      expect(within(dialog).getAllByText('Useful').length).toBeGreaterThan(1);
+      expect(within(dialog).getAllByText('Yararlı').length).toBeGreaterThan(1);
     });
   });
 
@@ -1663,10 +1663,10 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.putFeedback).mockReturnValueOnce(feedbackSave.promise);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     let dialog = await screen.findByRole('dialog');
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Useful' }));
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Yararlı' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
     dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Second signal reason')).toBeInTheDocument();
 
@@ -1680,8 +1680,8 @@ describe('DecisionSignalsPage', () => {
     });
 
     await waitFor(() => {
-      expect(within(dialog).getByText('No feedback yet')).toBeInTheDocument();
-      expect(within(dialog).getAllByText('Useful')).toHaveLength(1);
+      expect(within(dialog).getByText('Henüz geri bildirim yok')).toBeInTheDocument();
+      expect(within(dialog).getAllByText('Yararlı')).toHaveLength(1);
     });
   });
 
@@ -1691,14 +1691,14 @@ describe('DecisionSignalsPage', () => {
       .mockResolvedValueOnce(listResponse([], 0));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Stock code'), { target: { value: 'AAPL' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByLabelText('Hisse kodu'), { target: { value: 'AAPL' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('No decision signals')).toBeInTheDocument();
+    expect(screen.getByText('Sinyal yok')).toBeInTheDocument();
   });
 
   it('keeps a latest-sourced drawer open when the main list refreshes', async () => {
@@ -1717,12 +1717,12 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Latest risk')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Stock code'), { target: { value: '600519' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByLabelText('Hisse kodu'), { target: { value: '600519' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrele' }));
 
     await waitFor(() => {
       expect(within(screen.getByRole('dialog')).getByText('Latest risk')).toBeInTheDocument();
@@ -1751,7 +1751,7 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
     expect(within(await screen.findByRole('dialog')).getByText('Latest A risk')).toBeInTheDocument();
 
     submitCurrentStock('MSFT');
@@ -1775,7 +1775,7 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     submitCurrentStock('AAPL');
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
     expect(within(await screen.findByRole('dialog')).getByText('Latest risk before failure')).toBeInTheDocument();
 
     submitCurrentStock('MSFT');
@@ -1795,7 +1795,7 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.getLatest).mockResolvedValueOnce(listResponse([latestSignal]));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     expect(within(await screen.findByRole('dialog')).getByText('趋势保持')).toBeInTheDocument();
 
     submitCurrentStock('AAPL');
@@ -1809,9 +1809,9 @@ describe('DecisionSignalsPage', () => {
     vi.mocked(decisionSignalsApi.updateStatus).mockReturnValueOnce(statusUpdate.promise);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
     const confirmButton = await screen.findByRole('button', { name: 'Onayla' });
 
     fireEvent.click(confirmButton);
@@ -1838,9 +1838,9 @@ describe('DecisionSignalsPage', () => {
 
     await screen.findByText('贵州茅台');
     fireEvent.click(screen.getByRole('button', { name: '2' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for Apple' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apple için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));
 
     await waitFor(() => {
@@ -1849,44 +1849,44 @@ describe('DecisionSignalsPage', () => {
         pageSize: 20,
       }));
     });
-    expect(screen.getByText('20 signals')).toBeInTheDocument();
-    expect(screen.queryByText('No decision signals')).not.toBeInTheDocument();
+    expect(screen.getByText('20 sinyal')).toBeInTheDocument();
+    expect(screen.queryByText('Sinyal yok')).not.toBeInTheDocument();
   });
 
   it('closes the status confirmation dialog and shows an error when status update fails', async () => {
     vi.mocked(decisionSignalsApi.updateStatus).mockRejectedValueOnce(new Error('status update failed'));
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark invalid' }));
-    expect(await screen.findByRole('heading', { name: 'Update signal status' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Geçersiz say' }));
+    expect(await screen.findByRole('heading', { name: 'Sinyal durumunu güncelle' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
 
     const errorMessage = await screen.findByText('status update failed');
     expect(errorMessage.closest('[role="alert"]')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Update signal status' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Sinyal durumunu güncelle' })).not.toBeInTheDocument();
     });
-    expect(within(dialog).getByText('Active')).toBeInTheDocument();
+    expect(within(dialog).getByText('Etkin')).toBeInTheDocument();
   });
 
   it.each([
-    ['Close signal', 'closed'],
-    ['Archive', 'archived'],
+    ['Sinyali kapat', 'closed'],
+    ['Arşivle', 'archived'],
   ] as const)('confirms %s without exposing active recovery', async (buttonName, status) => {
     vi.mocked(decisionSignalsApi.updateStatus).mockResolvedValueOnce({ ...signal, status });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(within(dialog).getByRole('button', { name: 'Close signal' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Mark invalid' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Active' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Expired' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Sinyali kapat' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Geçersiz say' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Arşivle' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Etkin' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Süresi doldu' })).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: buttonName }));
     fireEvent.click(await screen.findByRole('button', { name: 'Onayla' }));

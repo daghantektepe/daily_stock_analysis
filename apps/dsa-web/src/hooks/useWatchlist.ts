@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { systemConfigApi } from '../api/systemConfig';
 import { findMatchingStockCode, includesStockCode } from '../utils/stockCode';
+import { tl } from '../i18n/inline';
 
 export interface UseWatchlistReturn {
   watchlistCodes: string[];
@@ -76,10 +77,10 @@ export function useWatchlist(): UseWatchlistReturn {
       const result = await systemConfigApi.addToWatchlist(stockCode);
       if (mountedRef.current) {
         setCodes(result);
-        showMessage(`İzleme listesine eklendi: ${stockCode}`);
+        showMessage(tl(`İzleme listesine eklendi: ${stockCode}`, `Added to watchlist: ${stockCode}`));
       }
     } catch {
-      if (mountedRef.current) showMessage('İşlem başarısız');
+      if (mountedRef.current) showMessage(tl('İşlem başarısız', 'The action failed'));
     } finally {
       if (mountedRef.current) setIsActioning(false);
     }
@@ -92,10 +93,10 @@ export function useWatchlist(): UseWatchlistReturn {
       const result = await systemConfigApi.removeFromWatchlist(stockCode);
       if (mountedRef.current) {
         setCodes(result);
-        showMessage(`İzleme listesinden kaldırıldı: ${stockCode}`);
+        showMessage(tl(`İzleme listesinden kaldırıldı: ${stockCode}`, `Removed from watchlist: ${stockCode}`));
       }
     } catch {
-      if (mountedRef.current) showMessage('İşlem başarısız');
+      if (mountedRef.current) showMessage(tl('İşlem başarısız', 'The action failed'));
     } finally {
       if (mountedRef.current) setIsActioning(false);
     }

@@ -33,6 +33,36 @@ const COMPONENT_ORDER = [
 ];
 
 const TEXT = {
+  tr: {
+    eyebrow: 'ÇALIŞMA TANISI',
+    title: 'Çalışma durumu',
+    loading: 'Tanı bilgileri yükleniyor...',
+    unavailable: 'Tanı bilgileri alınamıyor',
+    noComponents: 'Bileşen tanısı yok',
+    components: 'Ana adımlar',
+    advanced: 'Gelişmiş alanlar',
+    copy: 'Tanı bilgilerini kopyala',
+    copied: 'Kopyalandı',
+    scope: 'Veri alma / LLM / kaydetme / bildirim adımları',
+    trace: 'İzleme no',
+    task: 'Görev',
+    query: 'Sorgu',
+    trigger: 'Tetikleyen',
+    overall: {
+      normal: 'Normal',
+      degraded: 'Kısmen aksadı',
+      failed: 'Başarısız',
+      unknown: 'Bilinmiyor',
+    },
+    component: {
+      ok: 'Normal',
+      degraded: 'Yakın zamanda hata',
+      failed: 'Başarısız',
+      unknown: 'Bilinmiyor',
+      not_configured: 'Ayarlanmamış',
+      skipped: 'Atlandı',
+    },
+  },
   zh: {
     eyebrow: '运行诊断',
     title: '运行状态',
@@ -169,9 +199,8 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
   onOpenRunFlow,
 }) => {
   const reportLanguage = normalizeReportLanguage(language);
-  // Turkish reuses the English diagnostics chrome.
-  const text = TEXT[reportLanguage === 'tr' ? 'en' : reportLanguage];
-  const runFlowText = UI_TEXT[reportLanguage === 'ko' || reportLanguage === 'tr' ? 'en' : reportLanguage];
+  const text = TEXT[reportLanguage];
+  const runFlowText = UI_TEXT[reportLanguage === 'ko' ? 'en' : reportLanguage];
   const [fetchState, setFetchState] = useState<{
     recordId?: number;
     summary: RunDiagnosticSummary | null;

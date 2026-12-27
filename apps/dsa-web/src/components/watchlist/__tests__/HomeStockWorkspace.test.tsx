@@ -96,7 +96,7 @@ describe('HomeStockWorkspace', () => {
       selectedRecordId: 21,
     });
 
-    const row = screen.getByRole('button', { name: 'Open the latest analysis details for 600519' });
+    const row = screen.getByRole('button', { name: '600519 için en son analiz ayrıntılarını aç' });
     fireEvent.click(row);
 
     expect(onHistoryItemClick).toHaveBeenCalledWith(21);
@@ -112,10 +112,10 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    const row = screen.getByRole('button', { name: 'No analysis details for AAPL yet. Run an analysis first.' });
+    const row = screen.getByRole('button', { name: 'AAPL için henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.' });
     fireEvent.click(row);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No analysis details yet. Run an analysis first.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
   });
 
@@ -128,12 +128,12 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    const row = screen.getByRole('button', { name: 'Looking up the latest analysis details for AAPL' });
+    const row = screen.getByRole('button', { name: 'AAPL için en son analiz ayrıntıları aranıyor' });
     fireEvent.click(row);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
-    expect(screen.getByText('Looking up details...')).toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılar aranıyor...')).toBeInTheDocument();
   });
 
   it('shows retry feedback instead of no-detail copy when the latest detail lookup failed', async () => {
@@ -145,12 +145,12 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    const row = screen.getByRole('button', { name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.' });
+    const row = screen.getByRole('button', { name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.' });
     fireEvent.click(row);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The latest analysis details could not be confirmed. Please try again later.');
-    expect(screen.queryByText('No analysis details yet. Run an analysis first.')).not.toBeInTheDocument();
-    expect(screen.getByText('Details unavailable')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.');
+    expect(screen.queryByText('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.')).not.toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılara ulaşılamıyor')).toBeInTheDocument();
     expect(onHistoryItemClick).not.toHaveBeenCalled();
   });
 
@@ -173,8 +173,8 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Looking up the latest analysis details for AAPL' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
+    fireEvent.click(screen.getByRole('button', { name: 'AAPL için en son analiz ayrıntıları aranıyor' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
 
     rerenderWatchlistRows([{
@@ -183,9 +183,9 @@ describe('HomeStockWorkspace', () => {
       latestItem: cachedItem,
       isTodayStatusUnknown: true,
     }]);
-    fireEvent.click(screen.getByRole('button', { name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.' }));
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('The latest analysis details could not be confirmed. Please try again later.');
+      expect(screen.getByRole('alert')).toHaveTextContent('En son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.');
     });
     expect(onHistoryItemClick).not.toHaveBeenCalled();
   });
@@ -229,8 +229,8 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'No analysis details for AAPL yet. Run an analysis first.' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('No analysis details yet. Run an analysis first.');
+    fireEvent.click(screen.getByRole('button', { name: 'AAPL için henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.');
 
     rerenderWatchlistRows([{
       code: 'AAPL',
@@ -247,7 +247,7 @@ describe('HomeStockWorkspace', () => {
     }]);
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Open the latest analysis details for AAPL' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).toBeInTheDocument();
   });
 
   it('derives an opened notice from the latest row state instead of retaining stale copy', async () => {
@@ -260,7 +260,7 @@ describe('HomeStockWorkspace', () => {
 
     const row = screen.getByTestId('watchlist-row-AAPL');
     fireEvent.click(row.querySelector('button[aria-pressed]') as HTMLButtonElement);
-    expect(await screen.findByRole('alert')).toHaveTextContent('No analysis details yet. Run an analysis first.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.');
 
     rerenderWatchlistRows([{
       code: 'AAPL',
@@ -268,7 +268,7 @@ describe('HomeStockWorkspace', () => {
       isTodayStatusLoading: true,
     }]);
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
+      expect(screen.getByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
     });
 
     rerenderWatchlistRows([{
@@ -277,7 +277,7 @@ describe('HomeStockWorkspace', () => {
       isTodayStatusUnknown: true,
     }]);
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('The latest analysis details could not be confirmed. Please try again later.');
+      expect(screen.getByRole('alert')).toHaveTextContent('En son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.');
     });
   });
 
@@ -298,7 +298,7 @@ describe('HomeStockWorkspace', () => {
       }],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove 600519 from watchlist' }));
+    fireEvent.click(screen.getByRole('button', { name: '600519 hissesini izleme listesinden çıkar' }));
 
     expect(onRemoveFromWatchlist).toHaveBeenCalledWith('600519');
     expect(onHistoryItemClick).not.toHaveBeenCalled();
@@ -322,6 +322,6 @@ describe('HomeStockWorkspace', () => {
       selectedStockCode: '00700.HK',
     });
 
-    expect(screen.getByRole('button', { name: 'Open the latest analysis details for HK700' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'HK700 için en son analiz ayrıntılarını aç' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

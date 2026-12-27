@@ -174,16 +174,16 @@ describe('App routing behavior', () => {
     try {
       render(<App />);
 
-      expect(await screen.findByRole('heading', { name: 'Page failed to load' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Sayfa yüklenemedi' })).toBeInTheDocument();
       expect(screen.getByRole('navigation', { name: 'Ana menü' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Back home' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Sayfayı yenile' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ana sayfaya dön' })).toBeInTheDocument();
 
       chatPageShouldThrow.value = false;
       fireEvent.click(screen.getByRole('link', { name: 'Portföy' }));
 
       expect(await screen.findByTestId('portfolio-page')).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'Page failed to load' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Sayfa yüklenemedi' })).not.toBeInTheDocument();
     } finally {
       consoleError.mockRestore();
     }

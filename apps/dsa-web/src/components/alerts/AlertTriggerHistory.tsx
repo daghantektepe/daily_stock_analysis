@@ -4,12 +4,13 @@ import { Badge, Card, EmptyState, Loading } from '../common';
 import type { AlertTriggerItem } from '../../types/alerts';
 import { formatDateTime } from '../../utils/format';
 import { getMarketPhaseSummaryLabel } from '../../utils/marketPhase';
+import { tl } from '../../i18n/inline';
 
 const statusLabel: Record<string, string> = {
-  triggered: 'Tetiklendi',
-  skipped: 'Atlandı',
-  degraded: 'Yedek',
-  failed: 'Başarısız',
+  triggered: tl('Tetiklendi', 'Triggered'),
+  skipped: tl('Atlandı', 'Skipped'),
+  degraded: tl('Yedek', 'Fallback'),
+  failed: tl('Başarısız', 'Failed'),
 };
 
 function statusVariant(status: string): 'success' | 'warning' | 'danger' | 'default' {
@@ -34,7 +35,7 @@ function renderPhaseQuality(trigger: AlertTriggerItem): React.ReactNode {
   return (
     <div className="space-y-1">
       {phase ? <Badge variant="default">{phase.replace('市场阶段: ', '').replace('市场阶段：', '')}</Badge> : null}
-      {quality ? <div className="text-xs text-secondary-text">Kalite: {quality}</div> : null}
+      {quality ? <div className="text-xs text-secondary-text">{tl('Kalite:', 'Quality:')} {quality}</div> : null}
       {limitations.length ? (
         <div className="max-w-[180px] text-xs text-muted-text">{limitations.join('；')}</div>
       ) : null}
@@ -49,13 +50,13 @@ interface AlertTriggerHistoryProps {
 
 export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ triggers, isLoading = false }) => {
   return (
-    <Card title="Tetiklenme Geçmişi" subtitle="Değerlendirme Kayıtları" variant="bordered" padding="md">
-      {isLoading ? <Loading label="Tetiklenme geçmişi yükleniyor" /> : null}
+    <Card title={tl('Tetiklenme Geçmişi', 'Trigger history')} subtitle={tl('Değerlendirme Kayıtları', 'Evaluation records')} variant="bordered" padding="md">
+      {isLoading ? <Loading label={tl('Tetiklenme geçmişi yükleniyor', 'Loading the trigger history')} /> : null}
       {!isLoading && triggers.length === 0 ? (
         <EmptyState
           icon={<Activity className="h-6 w-6" />}
-          title="Henüz tetiklenme geçmişi yok"
-          description="Arka plan değerlendirmesi tetiklenen, atlanan, yedek ve başarısız durumları kaydeder; normal tetiklenmeyen durumlar kaydedilmez."
+          title={tl('Henüz tetiklenme geçmişi yok', 'No trigger history yet')}
+          description={tl('Arka plan değerlendirmesi tetiklenen, atlanan, yedek ve başarısız durumları kaydeder; normal tetiklenmeyen durumlar kaydedilmez.', 'Background evaluation records triggered, skipped, fallback and failed states; normal non-triggered states are not recorded.')}
         />
       ) : null}
       {!isLoading && triggers.length > 0 ? (
@@ -63,14 +64,14 @@ export const AlertTriggerHistory: React.FC<AlertTriggerHistoryProps> = ({ trigge
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b border-border/60 text-xs uppercase text-muted-text">
               <tr>
-                <th className="px-3 py-2 font-medium">Durum</th>
-                <th className="px-3 py-2 font-medium">Seans / Kalite</th>
-                <th className="px-3 py-2 font-medium">Hedef</th>
-                <th className="px-3 py-2 font-medium">Gözlenen</th>
-                <th className="px-3 py-2 font-medium">Eşik</th>
-                <th className="px-3 py-2 font-medium">Veri Kaynağı</th>
-                <th className="px-3 py-2 font-medium">Veri Zamanı</th>
-                <th className="px-3 py-2 font-medium">Neden</th>
+                <th className="px-3 py-2 font-medium">{tl('Durum', 'Status')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Seans / Kalite', 'Session / quality')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Hedef', 'Target')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Gözlenen', 'Observed')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Eşik', 'Threshold')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Veri Kaynağı', 'Data source')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Veri Zamanı', 'Data time')}</th>
+                <th className="px-3 py-2 font-medium">{tl('Neden', 'Reason')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">

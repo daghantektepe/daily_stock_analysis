@@ -1,4 +1,5 @@
 import apiClient from './index';
+import { tl } from '../i18n/inline';
 
 export type ExtractItem = {
   code?: string | null;
@@ -49,6 +50,6 @@ export const stocksApi = {
       const data = response.data as { codes?: string[]; items?: ExtractItem[] };
       return { codes: data.codes ?? [], items: data.items };
     }
-    throw new Error('Lütfen bir dosya yükleyin veya metin yapıştırın');
+    throw new Error(tl('Lütfen bir dosya yükleyin veya metin yapıştırın', 'Upload a file or paste text'));
   },
 };

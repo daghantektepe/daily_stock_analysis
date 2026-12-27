@@ -5,7 +5,7 @@ import type {
   AnalysisContextPackOverview,
   ReportLanguage,
 } from '../../types/analysis';
-import { normalizeReportLanguage, toChromeLanguage, type ChromeLanguage } from '../../utils/reportLanguage';
+import { normalizeReportLanguage } from '../../utils/reportLanguage';
 import { Badge, Card, StatusDot } from '../common';
 import { DashboardPanelHeader } from '../dashboard';
 
@@ -35,7 +35,15 @@ const QUALITY_STYLE = {
   poor: { variant: 'danger', tone: 'danger' },
 } as const satisfies Record<string, { variant: BadgeVariant; tone: StatusTone }>;
 
-const BLOCK_LABELS: Record<ChromeLanguage, Record<string, string>> = {
+const BLOCK_LABELS: Record<ReportLanguage, Record<string, string>> = {
+  tr: {
+    quote: 'fiyat',
+    daily_bars: 'günlük barlar',
+    technical: 'teknik',
+    news: 'haber',
+    fundamentals: 'temel veriler',
+    chip: 'maliyet dağılımı',
+  },
   zh: {
     quote: '行情',
     daily_bars: '日线',
@@ -63,6 +71,38 @@ const BLOCK_LABELS: Record<ChromeLanguage, Record<string, string>> = {
 };
 
 const TEXT = {
+  tr: {
+    eyebrow: 'VERİ BAĞLAMI',
+    title: 'Girdi verileri',
+    counts: 'Durum sayıları',
+    source: 'Kaynak',
+    sourceUnavailable: 'Girdi kaynağı kaydedilmemiş',
+    warnings: 'Uyarılar',
+    missingReasons: 'Ayrıntılar',
+    diagnosticCode: 'Tanı kodu',
+    inputScope: 'Analiz girdisi',
+    evidenceScope: 'Yalnızca bu yapay zekâ analizine giren verileri gösterir; veri kaynağının sorunsuz çalıştığı anlamına gelmez',
+    qualityScore: 'Kalite',
+    limitations: 'Veri sınırlamaları',
+    newsResultCount: 'Haber sayısı',
+    triggerSource: 'Tetikleyen',
+    qualityLevel: {
+      good: 'İyi',
+      usable: 'Yeterli',
+      limited: 'Sınırlı',
+      poor: 'Zayıf',
+    },
+    status: {
+      available: 'Var',
+      missing: 'Eksik',
+      not_supported: 'Desteklenmiyor',
+      fallback: 'Yedek kaynak',
+      stale: 'Güncel değil',
+      estimated: 'Tahmini',
+      partial: 'Kısmi',
+      fetch_failed: 'Alınamadı',
+    },
+  },
   zh: {
     eyebrow: '数据上下文',
     title: '输入数据块',
@@ -161,7 +201,22 @@ const TEXT = {
   },
 } as const;
 
-const MISSING_REASON_LABELS: Record<ChromeLanguage, Record<string, string>> = {
+const MISSING_REASON_LABELS: Record<ReportLanguage, Record<string, string>> = {
+  tr: {
+    daily_bars_missing: 'Günlük barlar analize girmedi, teknik göstergeler eksik olabilir; günlük veri kaynağını, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    news_context_missing: 'Haberler bu analize girmedi, sonuçta haber bilgisi kullanılmadı. Rapor sayfasındaki ilgili haberler ayrıca yüklenir; görünmeleri analizde kullanıldıklarını göstermez. Arama ayarlarını, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    realtime_quote_missing: 'Anlık fiyat analize girmedi, fiyatla ilgili sonuçlar sınırlı olabilir; fiyat kaynağını, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    trend_result_missing: 'Teknik analiz sonucu girmedi, teknik görünüm eksik olabilir; günlük barların tam olduğunu kontrol edip yeniden analiz edin',
+    fundamental_context_missing: 'Temel veriler analize girmedi, sonuçta kullanılmadı; veri kaynağını, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    fundamental_pipeline_failed: 'Temel veriler alınamadı ve bu analizde kullanılmadı; veri kaynağı ayarlarını, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    fundamentals_not_supported: 'Bu piyasa veya hisse için temel veri desteklenmiyor, analizde kullanılmadı; diğer göstergelerle birlikte değerlendirin',
+    fundamental_coverage_missing: 'Temel verilerin kapsam bilgisi girmedi, bazı finansal bilgiler eksik olabilir; kaynağın kapsamını kontrol edip yeniden analiz edin',
+    fundamental_source_chain_missing: 'Temel verilerin kaynak zinciri kaydedilmemiş; verilerin analize girip girmediğini geçerli durumdan anlayın, kaynağı ve uyarıları gözden geçirin',
+    chip_distribution_missing: 'Maliyet dağılımı analize girmedi ve sonuçta kullanılmadı; bu piyasa veya hisse için desteklendiğini doğrulayın',
+    chip_not_supported: 'Bu piyasa veya hisse için maliyet dağılımı desteklenmiyor, analizde kullanılmadı; diğer göstergelerle birlikte değerlendirin',
+    today_missing: 'Bugünün verisi analize girmedi, seans içi sonuçlar sınırlı olabilir; anlık fiyatla karşılaştırıp yeniden analiz edin',
+    yesterday_missing: 'Dünün verisi analize girmedi, günlük karşılaştırmalar eksik olabilir; kaynağın güncellenmesini bekleyip yeniden analiz edin',
+  },
   zh: {
     daily_bars_missing: '日线数据未进入本次分析，技术指标可能不完整；请检查日线数据源、网络或限流后重新分析',
     news_context_missing: '新闻未进入本次 LLM 分析，结论未使用新闻上下文；报告页相关资讯由独立接口补充，显示与否不代表已进入本次分析。请检查搜索配置、网络或限流后重新分析',
@@ -209,16 +264,26 @@ const MISSING_REASON_LABELS: Record<ChromeLanguage, Record<string, string>> = {
   },
 };
 
-const UNKNOWN_REASON_DETAILS: Record<ChromeLanguage, string> = {
+const UNKNOWN_REASON_DETAILS: Record<ReportLanguage, string> = {
+  tr: 'Belirli bir neden kaydedilmemiş; durumu, kaynağı ve uyarıları gözden geçirin',
   zh: '未记录明确原因；请结合状态、来源和告警排查',
   en: 'No specific reason was recorded; review the status, source, and warnings',
   ko: '명확한 원인이 기록되지 않았습니다. 상태, 출처 및 경고를 함께 확인하세요',
 };
 
 const STATUS_FALLBACK_GUIDANCE: Record<
-  ChromeLanguage,
+  ReportLanguage,
   Partial<Record<AnalysisContextPackBlockStatus, string>>
 > = {
+  tr: {
+    missing: 'Veri analize girmedi, ilgili sonuçlar eksik olabilir; veri kaynağını, ayarları veya ağı kontrol edip yeniden analiz edin',
+    fetch_failed: 'Veri alınamadı ve bu analizde kullanılmadı; kaynağı, ağı veya kullanım sınırlarını kontrol edip yeniden analiz edin',
+    not_supported: 'Bu veri, piyasa veya hisse için desteklenmiyor ve kullanılmadı; diğer göstergelerle birlikte değerlendirin',
+    fallback: 'Bu analizde yedek veri kaynağı kullanıldı; sonucu kaynağı ve uyarılarıyla birlikte değerlendirin',
+    stale: 'Bu analizde güncel olmayabilecek veri kullanıldı; veri zamanını kontrol edin, gerekirse yeniden analiz edin',
+    estimated: 'Bu analizde tahmini veri kullanıldı; sonucu asıl veriyle karşılaştırın',
+    partial: 'Verinin yalnızca bir kısmı analize girdi, ilgili sonuçlar eksik olabilir; uyarıları ve veri kaynağını kontrol edip yeniden analiz edin',
+  },
   zh: {
     missing: '数据未进入本次分析，相关结论可能不完整；请检查数据源、配置或网络后重新分析',
     fetch_failed: '数据抓取失败，本次分析未使用该数据；请检查数据源、网络或限流后重新分析',
@@ -274,8 +339,8 @@ const getCount = (
 
 const formatLimitation = (
   value: string,
-  language: ChromeLanguage,
-  text: (typeof TEXT)[ChromeLanguage],
+  language: ReportLanguage,
+  text: (typeof TEXT)[ReportLanguage],
 ): string => {
   const [rawKey, ...statusParts] = value.split(':');
   if (!rawKey || statusParts.length === 0) {
@@ -295,7 +360,7 @@ const formatLimitation = (
 
 const formatMissingReason = (
   reason: string,
-  language: ChromeLanguage,
+  language: ReportLanguage,
   status: AnalysisContextPackBlockStatus,
 ): string => {
   const detail = MISSING_REASON_LABELS[language][reason]
@@ -308,7 +373,7 @@ export const AnalysisContextSummary: React.FC<AnalysisContextSummaryProps> = ({
   overview,
   language = 'tr',
 }) => {
-  const reportLanguage = toChromeLanguage(normalizeReportLanguage(language));
+  const reportLanguage = normalizeReportLanguage(language);
   const text = TEXT[reportLanguage];
 
   if (!overview || !overview.blocks?.length) {

@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import apiClient from '../../api';
 import { Card } from '../common';
+import { tl } from '../../i18n/inline';
 
 interface KLineItem {
   date: string;
@@ -103,9 +104,9 @@ export const ReportPriceChart: React.FC<ReportPriceChartProps> = ({
     <Card variant="bordered" padding="sm" className="home-panel-card">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="label-uppercase">TEKNİK FİYAT GRAFİĞİ</span>
+          <span className="label-uppercase">{tl('TEKNİK FİYAT GRAFİĞİ', 'TECHNICAL PRICE CHART')}</span>
           <h3 className="text-sm font-semibold text-foreground">
-            {stockCode} — Son {days} Gün Kapanış &amp; Kritik Seviyeler
+            {stockCode} {tl('— Son', '— last')} {days} {tl('Gün Kapanış & Kritik Seviyeler', "days' closes & key levels")}
           </h3>
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-base/40 p-0.5 text-[11px]">
@@ -169,7 +170,7 @@ export const ReportPriceChart: React.FC<ReportPriceChartProps> = ({
                 y={idealBuy}
                 stroke="#38bdf8"
                 strokeDasharray="3 3"
-                label={{ value: `Alım ${idealBuy}`, position: 'insideTopLeft', fill: '#7dd3fc', fontSize: 10 }}
+                label={{ value: tl(`Alım ${idealBuy}`, `Buy ${idealBuy}`), position: 'insideTopLeft', fill: '#7dd3fc', fontSize: 10 }}
               />
             ) : null}
             {takeProfit && Number.isFinite(takeProfit) ? (
@@ -183,7 +184,7 @@ export const ReportPriceChart: React.FC<ReportPriceChartProps> = ({
             <Area
               type="monotone"
               dataKey="close"
-              name="Kapanış"
+              name={tl('Kapanış', 'Close')}
               stroke="#38bdf8"
               strokeWidth={2}
               fill="url(#reportPriceFill)"

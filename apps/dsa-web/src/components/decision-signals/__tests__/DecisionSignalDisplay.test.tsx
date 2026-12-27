@@ -54,16 +54,16 @@ describe('DecisionSignalCard', () => {
 
     expect(screen.getByText('贵州茅台').closest('button')).toBeNull();
     expect(screen.getByText('72%')).toBeInTheDocument();
-    expect(screen.getByText('Profile: Aggressive')).toBeInTheDocument();
+    expect(screen.getByText('Profil: Atak')).toBeInTheDocument();
     expect(screen.getByText('1600 - 1620')).toBeInTheDocument();
     expect(screen.getByText('业绩窗口')).toBeInTheDocument();
     expect(screen.getByText('跌破 1550')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'View AI signal details for 贵州茅台' }));
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' }));
 
     expect(onSelect).toHaveBeenCalledWith(signal);
-    expect(screen.getByText('3 days')).toBeInTheDocument();
-    expect(screen.getByText('Plan quality: Complete')).toBeInTheDocument();
-    expect(screen.getByText('Phase: Intraday')).toBeInTheDocument();
+    expect(screen.getByText('3 gün')).toBeInTheDocument();
+    expect(screen.getByText('Plan kalitesi: Tam')).toBeInTheDocument();
+    expect(screen.getByText('Seans evresi: Seans içi')).toBeInTheDocument();
     expect(screen.queryByText('3d')).not.toBeInTheDocument();
     expect(screen.queryByText('complete')).not.toBeInTheDocument();
     expect(screen.queryByText('intraday')).not.toBeInTheDocument();
@@ -73,7 +73,7 @@ describe('DecisionSignalCard', () => {
     renderCard();
 
     expect(screen.getByText('贵州茅台')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'View AI signal details for 贵州茅台' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '贵州茅台 için AI sinyali ayrıntılarını gör' })).not.toBeInTheDocument();
   });
 
   it('hides missing optional plan text for sparse legacy signals', () => {
@@ -98,15 +98,15 @@ describe('DecisionSignalCard', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getByText('Score')).toBeInTheDocument();
-    expect(screen.getByText('Confidence')).toBeInTheDocument();
-    expect(screen.getByText('Horizon')).toBeInTheDocument();
+    expect(screen.getByText('Puan')).toBeInTheDocument();
+    expect(screen.getByText('Güven')).toBeInTheDocument();
+    expect(screen.getByText('Vade')).toBeInTheDocument();
     expect(screen.getAllByText('-').length).toBeGreaterThanOrEqual(3);
-    expect(screen.queryByText('Entry range')).not.toBeInTheDocument();
-    expect(screen.queryByText('Stop loss')).not.toBeInTheDocument();
-    expect(screen.queryByText('Target price')).not.toBeInTheDocument();
-    expect(screen.queryByText('Catalyst')).not.toBeInTheDocument();
-    expect(screen.queryByText('Invalidation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Giriş aralığı')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zarar kes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Hedef fiyat')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tetikleyici')).not.toBeInTheDocument();
+    expect(screen.queryByText('Geçersizlik koşulu')).not.toBeInTheDocument();
   });
 });
 
@@ -119,14 +119,14 @@ describe('DecisionSignalDetails', () => {
       </UiLanguageProvider>,
     );
 
-    const entryRange = screen.getByText('Entry range').closest('div');
+    const entryRange = screen.getByText('Giriş aralığı').closest('div');
     expect(entryRange).not.toBeNull();
     expect(entryRange as HTMLElement).toHaveTextContent('1680');
-    expect(screen.getByText('3 days')).toBeInTheDocument();
-    expect(screen.getByText('Complete')).toBeInTheDocument();
-    expect(screen.getByText('Intraday')).toBeInTheDocument();
-    expect(screen.getByText('Profile')).toBeInTheDocument();
-    expect(screen.getAllByText('Aggressive').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('3 gün')).toBeInTheDocument();
+    expect(screen.getByText('Tam')).toBeInTheDocument();
+    expect(screen.getByText('Seans içi')).toBeInTheDocument();
+    expect(screen.getByText('Profil')).toBeInTheDocument();
+    expect(screen.getAllByText('Atak').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('3d')).not.toBeInTheDocument();
   });
 
@@ -141,9 +141,9 @@ describe('DecisionSignalDetails', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getAllByText('Profile: Unknown').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('Profile').closest('div')).toHaveTextContent('Unknown');
-    expect(screen.queryByText('Balanced')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Profil: Bilinmiyor').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Profil').closest('div')).toHaveTextContent('Bilinmiyor');
+    expect(screen.queryByText('Dengeli')).not.toBeInTheDocument();
   });
 
   it('renders opaque JSON fields without creating html nodes from their string values', () => {
@@ -212,15 +212,15 @@ describe('DecisionSignalDetails', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getByText('Outcome results')).toBeInTheDocument();
-    expect(screen.getAllByText('3 days').length).toBeGreaterThan(1);
-    expect(screen.getByText('Hit')).toBeInTheDocument();
+    expect(screen.getByText('Sonuçlar')).toBeInTheDocument();
+    expect(screen.getAllByText('3 gün').length).toBeGreaterThan(1);
+    expect(screen.getByText('İsabet')).toBeInTheDocument();
     expect(screen.getByText('5%')).toBeInTheDocument();
-    expect(screen.getByText('Catalyst')).toBeInTheDocument();
+    expect(screen.getByText('Tetikleyici')).toBeInTheDocument();
     expect(screen.getByText('业绩窗口')).toBeInTheDocument();
-    expect(screen.getByText('Invalidation')).toBeInTheDocument();
+    expect(screen.getByText('Geçersizlik koşulu')).toBeInTheDocument();
     expect(screen.getByText('跌破 1550')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Not useful' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yararlı değil' }));
     expect(onFeedbackSubmit).toHaveBeenCalledWith('not_useful');
   });
 

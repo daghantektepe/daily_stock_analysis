@@ -1,6 +1,7 @@
 import type React from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { formatUiText, UI_TEXT, type UiLanguage, type UiTextKey, type UiTextParams } from '../i18n/uiText';
+import { setInlineLanguage } from '../i18n/inline';
 import { getRuntimeInitialLanguage, getUiLanguageStorage, persistUiLanguage } from '../utils/uiLanguage';
 
 type UiLanguageContextValue = {
@@ -18,10 +19,15 @@ const fallbackContext: UiLanguageContextValue = {
 const UiLanguageContext = createContext<UiLanguageContextValue | null>(null);
 
 export const UiLanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<UiLanguage>(getRuntimeInitialLanguage);
+  const [language, setLanguageState] = useState<UiLanguage>(() => {
+    const initial = getRuntimeInitialLanguage();
+    setInlineLanguage(initial);
+    return initial;
+  });
 
   const setLanguage = useCallback((nextLanguage: UiLanguage) => {
     const safeLang: UiLanguage = nextLanguage === 'en' ? 'en' : 'tr';
+    setInlineLanguage(safeLang);
     setLanguageState(safeLang);
     persistUiLanguage(getUiLanguageStorage(), safeLang);
   }, []);

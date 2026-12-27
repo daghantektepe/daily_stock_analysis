@@ -143,7 +143,7 @@ describe('DecisionSignalTimeline', () => {
   it('shows truncated warning and opens a selected point', () => {
     const { onSelect } = renderTimeline({ truncated: true });
 
-    expect(screen.getByText('Only the latest 100 signals are shown. Narrow the time range.')).toBeInTheDocument();
+    expect(screen.getByText('Yalnızca en son 100 sinyal gösteriliyor. Zaman aralığını daraltın.')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('timeline-click-1'));
 
     expect(onSelect).toHaveBeenCalledWith(baseSignal);
@@ -156,7 +156,7 @@ describe('DecisionSignalTimeline', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getByText('No timeline signals')).toBeInTheDocument();
+    expect(screen.getByText('Zaman çizelgesinde sinyal yok')).toBeInTheDocument();
 
     rerender(
       <UiLanguageProvider>
@@ -186,7 +186,7 @@ describe('DecisionSignalTimeline', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getByText('Profile: Aggressive')).toBeInTheDocument();
+    expect(screen.getByText('Profil: Atak')).toBeInTheDocument();
   });
 
   it('renders explicit null profile as unknown instead of falling back to metadata', () => {
@@ -208,6 +208,6 @@ describe('DecisionSignalTimeline', () => {
       </UiLanguageProvider>,
     );
 
-    expect(screen.getByText('Profile: Unknown')).toBeInTheDocument();
+    expect(screen.getByText('Profil: Bilinmiyor')).toBeInTheDocument();
   });
 });

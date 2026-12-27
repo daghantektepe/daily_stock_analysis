@@ -28,6 +28,7 @@ import type {
   ValidateSystemConfigRequest,
   ValidateSystemConfigResponse,
 } from '../types/systemConfig';
+import { tl } from '../i18n/inline';
 
 export class SystemConfigValidationError extends Error {
   issues: SystemConfigValidationErrorResponse['issues'];
@@ -38,7 +39,7 @@ export class SystemConfigValidationError extends Error {
     this.name = 'SystemConfigValidationError';
     this.issues = issues;
     this.parsedError = parsedError ?? createParsedApiError({
-      title: 'Yapılandırma Doğrulama Hatası',
+      title: tl('Yapılandırma Doğrulama Hatası', 'Configuration validation error'),
       message,
       rawMessage: message,
       status: 400,
@@ -56,7 +57,7 @@ export class SystemConfigConflictError extends Error {
     this.name = 'SystemConfigConflictError';
     this.currentConfigVersion = currentConfigVersion;
     this.parsedError = parsedError ?? createParsedApiError({
-      title: 'Yapılandırma Sürüm Çakışması',
+      title: tl('Yapılandırma Sürüm Çakışması', 'Configuration version conflict'),
       message,
       rawMessage: message,
       status: 409,
@@ -120,8 +121,8 @@ function toSnakeNotificationTestPayload(payload: TestNotificationChannelRequest)
       value: item.value,
     })),
     mask_token: payload.maskToken ?? '******',
-    title: payload.title ?? 'DSA Bildirim Testi',
-    content: payload.content ?? 'Bu, DSA Ayarlar sayfasından gönderilen bir test bildirimidir.',
+    title: payload.title ?? tl('DSA Bildirim Testi', 'DSA notification test'),
+    content: payload.content ?? tl('Bu, DSA Ayarlar sayfasından gönderilen bir test bildirimidir.', 'This is a test notification sent from the DSA settings page.'),
     timeout_seconds: payload.timeoutSeconds ?? 20,
   };
 }
@@ -318,7 +319,7 @@ export const systemConfigApi = {
         if (status === 400) {
           const validationError = toCamelCase<SystemConfigValidationErrorResponse>(payloadData ?? {});
           throw new SystemConfigValidationError(
-            parsed.message || validationError.message || 'Yapılandırma doğrulama hatası',
+            parsed.message || validationError.message || tl('Yapılandırma doğrulama hatası', 'Configuration validation error'),
             validationError.issues || [],
             parsed,
           );
@@ -327,7 +328,7 @@ export const systemConfigApi = {
         if (status === 409) {
           const conflict = toCamelCase<SystemConfigConflictResponse>(payloadData ?? {});
           throw new SystemConfigConflictError(
-            parsed.message || conflict.message || 'Yapılandırma sürüm çakışması',
+            parsed.message || conflict.message || tl('Yapılandırma sürüm çakışması', 'Configuration version conflict'),
             conflict.currentConfigVersion,
             parsed,
           );

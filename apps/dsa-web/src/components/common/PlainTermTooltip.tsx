@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
 import { INVESTOR_GLOSSARY } from '../../i18n/investorGlossary';
 import { cn } from '../../utils/cn';
+import { tl } from '../../i18n/inline';
 
 interface PlainTermTooltipProps {
   termKey: string;
@@ -60,7 +61,7 @@ export const PlainTermTooltip: React.FC<PlainTermTooltipProps> = ({
       {open ? (
         <div
           role="dialog"
-          aria-label={`${entry.term} açıklaması`}
+          aria-label={tl(`${entry.term} açıklaması`, `What is ${entry.term}?`)}
           onClick={(e) => e.stopPropagation()}
           className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[85vw] rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-xl sm:w-80"
         >
@@ -72,7 +73,7 @@ export const PlainTermTooltip: React.FC<PlainTermTooltipProps> = ({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Açıklamayı kapat"
+              aria-label={tl('Açıklamayı kapat', 'Close the explanation')}
               className="rounded-lg p-1 text-secondary-text hover:bg-hover hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
@@ -80,7 +81,7 @@ export const PlainTermTooltip: React.FC<PlainTermTooltipProps> = ({
           </div>
           <p className="mt-2 text-xs leading-relaxed text-foreground/90">{entry.plainDefinition}</p>
           <div className="mt-2 rounded-xl border border-border/50 bg-background/60 p-2 text-[11px] leading-relaxed text-secondary-text">
-            <span className="font-semibold text-foreground">Günlük örnek: </span>
+            <span className="font-semibold text-foreground">{tl('Günlük örnek:', 'Everyday example:')} </span>
             {entry.everydayExample}
           </div>
         </div>

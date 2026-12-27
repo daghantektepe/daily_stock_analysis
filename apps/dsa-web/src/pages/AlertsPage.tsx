@@ -22,6 +22,7 @@ import type {
   AlertType,
 } from '../types/alerts';
 import { formatDateTime } from '../utils/format';
+import { tl } from '../i18n/inline';
 
 const PAGE_SIZE = 20;
 
@@ -46,16 +47,16 @@ function renderTestResultMessage(result: AlertRuleTestResponse): React.ReactNode
     <div className="space-y-2">
       <div>
         {result.message}
-        {' · Durum: '}
+        {tl(' · Durum: ', ' · Status: ')}
         {result.status}
-        {' · Tetiklendi: '}
-        {result.triggered ? 'Evet' : 'Hayır'}
-        {' · Gözlenen Değer: '}
+        {tl(' · Tetiklendi: ', ' · Triggered: ')}
+        {result.triggered ? tl('Evet', 'Yes') : tl('Hayır', 'No')}
+        {tl(' · Gözlenen Değer: ', ' · Observed value: ')}
         {result.observedValue == null ? '--' : String(result.observedValue)}
       </div>
       {result.evaluatedCount != null && result.evaluatedCount > 1 ? (
         <div className="text-xs">
-          Değerlendirilen {result.evaluatedCount} · Tetiklenen {result.triggeredCount ?? 0} · Yedek {result.degradedCount ?? 0} · Atlanan {result.skippedCount ?? 0}
+          {tl('Değerlendirilen', 'Evaluated')} {result.evaluatedCount} {tl('· Tetiklenen', '· Triggered')} {result.triggeredCount ?? 0} {tl('· Yedek', '· Fallback')} {result.degradedCount ?? 0} {tl('· Atlanan', '· Skipped')} {result.skippedCount ?? 0}
         </div>
       ) : null}
       {targetResults.length > 1 ? (
@@ -76,12 +77,12 @@ function renderTestResultMessage(result: AlertRuleTestResponse): React.ReactNode
 }
 
 const notificationChannelLabel: Record<string, string> = {
-  __cooldown__: 'Bekleme Süresi',
-  __cooldown_read_failed__: 'Bekleme Okuma Hatası',
-  __noise_suppressed__: 'Gürültü Bastırma',
-  __no_channel__: 'Kanal Yok',
-  __dispatch__: 'Bildirim Dağıtımı',
-  __context__: 'Oturum Kanalı',
+  __cooldown__: tl('Bekleme Süresi', 'Cooldown'),
+  __cooldown_read_failed__: tl('Bekleme Okuma Hatası', 'Cooldown read error'),
+  __noise_suppressed__: tl('Gürültü Bastırma', 'Noise suppression'),
+  __no_channel__: tl('Kanal Yok', 'No channel'),
+  __dispatch__: tl('Bildirim Dağıtımı', 'Notification delivery'),
+  __context__: tl('Oturum Kanalı', 'Session channel'),
 };
 
 function formatNotificationChannel(channel: string): string {
@@ -89,17 +90,17 @@ function formatNotificationChannel(channel: string): string {
 }
 
 function formatNotificationStatus(notification: AlertNotificationItem): string {
-  if (notification.success) return 'Başarılı';
-  if (notification.errorCode === 'cooldown_active') return 'Bekleme Süresinde';
-  if (notification.errorCode === 'cooldown_read_failed') return 'Bekleme Okuma Hatası';
-  if (notification.errorCode === 'noise_suppressed') return 'Bastırıldı';
-  if (notification.errorCode === 'no_channel') return 'Kanal Yok';
-  return 'Başarısız';
+  if (notification.success) return tl('Başarılı', 'Passed');
+  if (notification.errorCode === 'cooldown_active') return tl('Bekleme Süresinde', 'In cooldown');
+  if (notification.errorCode === 'cooldown_read_failed') return tl('Bekleme Okuma Hatası', 'Cooldown read error');
+  if (notification.errorCode === 'noise_suppressed') return tl('Bastırıldı', 'Suppressed');
+  if (notification.errorCode === 'no_channel') return tl('Kanal Yok', 'No channel');
+  return tl('Başarısız', 'Failed');
 }
 
 const AlertsPage: React.FC = () => {
   useEffect(() => {
-    document.title = 'Uyarı Merkezi - DSA';
+    document.title = tl('Uyarı Merkezi - DSA', 'Alert center - DSA');
   }, []);
 
   const [rules, setRules] = useState<AlertRuleItem[]>([]);
@@ -206,7 +207,7 @@ const AlertsPage: React.FC = () => {
     setCreateSuccess(null);
     try {
       const created = await alertsApi.createRule(payload);
-      setCreateSuccess(`Uyarı kuralı oluşturuldu: "${created.name}"`);
+      setCreateSuccess(tl(`Uyarı kuralı oluşturuldu: "${created.name}"`, `Alert rule created: "${created.name}"`));
       await loadRules(1);
       return true;
     } catch (error) {
@@ -261,20 +262,20 @@ const AlertsPage: React.FC = () => {
   return (
     <AppPage className="space-y-5">
       <PageHeader
-        eyebrow="Alert Center"
-        title="Uyarı Merkezi"
-        description="Olay uyarılarını, günlük teknik göstergeleri, izleme listesi ve portföy kurallarını yönetin, tek seferlik testler çalıştırın ve tetiklenme geçmişini inceleyin."
+        eyebrow={tl('Fiyat ve olay uyarıları', 'Price and event alerts')}
+        title={tl('Uyarı Merkezi', 'Alert center')}
+        description={tl('Olay uyarılarını, günlük teknik göstergeleri, izleme listesi ve portföy kurallarını yönetin, tek seferlik testler çalıştırın ve tetiklenme geçmişini inceleyin.', 'Manage event alerts, daily technical indicators, watchlist and portfolio rules, run one-off tests and review the trigger history.')}
       />
 
       {createError ? <ApiErrorAlert error={createError} onDismiss={() => setCreateError(null)} /> : null}
       {createSuccess ? (
         <InlineAlert
-          title="Başarıyla Oluşturuldu"
+          title={tl('Başarıyla Oluşturuldu', 'Created')}
           message={createSuccess}
           variant="success"
           action={(
             <button type="button" className="text-sm underline" onClick={() => setCreateSuccess(null)}>
-              Kapat
+              {tl('Kapat', 'Close')}
             </button>
           )}
         />
@@ -309,7 +310,7 @@ const AlertsPage: React.FC = () => {
           />
           {testResult ? (
             <InlineAlert
-              title="Test Sonucu"
+              title={tl('Test Sonucu', 'Test result')}
               variant={testVariant(testResult)}
               message={renderTestResultMessage(testResult)}
             />
@@ -321,13 +322,13 @@ const AlertsPage: React.FC = () => {
       <AlertTriggerHistory triggers={triggers} isLoading={triggersLoading} />
 
       {notificationsError ? <ApiErrorAlert error={notificationsError} onDismiss={() => setNotificationsError(null)} /> : null}
-      <Card title="Bildirim Gönderim Kayıtları" subtitle="Bildirim Sonuçları" variant="bordered" padding="md">
-        {notificationsLoading ? <Loading label="Bildirim kayıtları yükleniyor" /> : null}
+      <Card title={tl('Bildirim Gönderim Kayıtları', 'Notification delivery log')} subtitle={tl('Bildirim Sonuçları', 'Notification results')} variant="bordered" padding="md">
+        {notificationsLoading ? <Loading label={tl('Bildirim kayıtları yükleniyor', 'Loading notification records')} /> : null}
         {!notificationsLoading && notifications.length === 0 ? (
           <EmptyState
             icon={<BellRing className="h-6 w-6" />}
-            title="Henüz bildirim kaydı yok"
-            description="Henüz gösterilecek bildirim denemesi yok; uyarı tetiklendiğinde yapılandırılmış kanallara gönderilecektir."
+            title={tl('Henüz bildirim kaydı yok', 'No notification records yet')}
+            description={tl('Henüz gösterilecek bildirim denemesi yok; uyarı tetiklendiğinde yapılandırılmış kanallara gönderilecektir.', 'There are no notification attempts to show yet; when an alert triggers it is sent to the configured channels.')}
           />
         ) : null}
         {!notificationsLoading && notifications.length > 0 ? (
@@ -335,12 +336,12 @@ const AlertsPage: React.FC = () => {
             <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="border-b border-border/60 text-xs uppercase text-muted-text">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Kanal</th>
-                  <th className="px-3 py-2 font-medium">Durum</th>
-                  <th className="px-3 py-2 font-medium">Hata Kodu</th>
-                  <th className="px-3 py-2 font-medium">Süre</th>
-                  <th className="px-3 py-2 font-medium">Zaman</th>
-                  <th className="px-3 py-2 font-medium">Tanı</th>
+                  <th className="px-3 py-2 font-medium">{tl('Kanal', 'Channel')}</th>
+                  <th className="px-3 py-2 font-medium">{tl('Durum', 'Status')}</th>
+                  <th className="px-3 py-2 font-medium">{tl('Hata Kodu', 'Error code')}</th>
+                  <th className="px-3 py-2 font-medium">{tl('Süre', 'Duration')}</th>
+                  <th className="px-3 py-2 font-medium">{tl('Zaman', 'Time')}</th>
+                  <th className="px-3 py-2 font-medium">{tl('Tanı', 'Diagnosis')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">

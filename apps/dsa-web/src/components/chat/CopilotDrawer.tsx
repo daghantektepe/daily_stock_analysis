@@ -25,18 +25,19 @@ import { cn } from '../../utils/cn';
 import { useAgentChatStore, type ProgressStep } from '../../stores/agentChatStore';
 import { BackendSwitcher } from './BackendSwitcher';
 import { OPEN_COPILOT_EVENT } from './copilotEvents';
+import { tl } from '../../i18n/inline';
 
 const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Ana Kokpit',
-  '/discover': 'Fırsat Bulucu (Alpha & Quant)',
-  '/paper-trading': 'Sanal İşlem Defteri & KAP',
-  '/portfolio': 'Portföy & Risk',
-  '/decision-signals': 'AI Karar Sinyalleri',
-  '/screening': 'Hisse Tarama',
-  '/backtest': 'Backtest Doğrulama',
-  '/alerts': 'Uyarı Kuralları',
-  '/chat': 'Tam Ekran Chat',
-  '/settings': 'Ayarlar',
+  '/': tl('Ana Kokpit', 'Main cockpit'),
+  '/discover': tl('Fırsat Bulucu (Alpha & Quant)', 'Opportunity finder (alpha & quant)'),
+  '/paper-trading': tl('Sanal İşlem Defteri & KAP', 'Paper trading book & KAP'),
+  '/portfolio': tl('Portföy & Risk', 'Portfolio & risk'),
+  '/decision-signals': tl('AI Karar Sinyalleri', 'AI decision signals'),
+  '/screening': tl('Hisse Tarama', 'Stock screening'),
+  '/backtest': tl('Backtest Doğrulama', 'Backtest validation'),
+  '/alerts': tl('Uyarı Kuralları', 'Alert rules'),
+  '/chat': tl('Tam Ekran Chat', 'Full-screen chat'),
+  '/settings': tl('Ayarlar', 'Settings'),
 };
 
 const STRATEGIC_PROMPTS: Array<{
@@ -47,31 +48,31 @@ const STRATEGIC_PROMPTS: Array<{
 }> = [
   {
     id: 'safest-strategic',
-    tag: 'Stratejik Öneri',
-    title: 'En güvenli yüksek olasılıklı trading önerisi',
+    tag: tl('Stratejik Öneri', 'Strategic suggestion'),
+    title: tl('En güvenli yüksek olasılıklı trading önerisi', 'The safest high-probability trading suggestion'),
     prompt:
-      'Para kazandırma ihtimali yüksek, şu an piyasa rejimine göre en güvenli stratejik trading önerini istiyorum. Canlı piyasa rejimini (SPY/VIX), Kripto 5-SMA trendini, sanal portföy durumunu ve canlı ABD/BIST tarama fırsatlarını MCP araçlarıyla kontrol edip nakit oranı, pozisyon dağılımı ve stop-loss seviyeleriyle somut bir aksiyon planı çıkar.',
+      tl('Para kazandırma ihtimali yüksek, şu an piyasa rejimine göre en güvenli stratejik trading önerini istiyorum. Canlı piyasa rejimini (SPY/VIX), Kripto 5-SMA trendini, sanal portföy durumunu ve canlı ABD/BIST tarama fırsatlarını MCP araçlarıyla kontrol edip nakit oranı, pozisyon dağılımı ve stop-loss seviyeleriyle somut bir aksiyon planı çıkar.', 'I want your safest strategic trading suggestion with a good chance of profit under the current market regime. Use the MCP tools to check the live market regime (SPY/VIX), the crypto 5-SMA trend, my paper portfolio and the live US/BIST scan opportunities, then give me a concrete action plan with the cash share, position sizes and stop-loss levels. Answer in English.'),
   },
   {
     id: 'risk-crypto-paper',
-    tag: 'Rejim & Kripto',
-    title: 'Piyasa rejimi + Kripto 5-SMA + Sanal portföy özeti',
+    tag: tl('Rejim & Kripto', 'Regime & crypto'),
+    title: tl('Piyasa rejimi + Kripto 5-SMA + Sanal portföy özeti', 'Market regime + crypto 5-SMA + paper portfolio summary'),
     prompt:
-      'Canlı piyasa rejimini (SPY SMA50/200 & VIX), Kripto 5-SMA Trend (BTC-USD / ETH-USD) güncel sinyallerini ve sanal portföyümdeki açık pozisyonların risk durumunu MCP üzerinden kontrol edip özetle.',
+      tl('Canlı piyasa rejimini (SPY SMA50/200 & VIX), Kripto 5-SMA Trend (BTC-USD / ETH-USD) güncel sinyallerini ve sanal portföyümdeki açık pozisyonların risk durumunu MCP üzerinden kontrol edip özetle.', 'Use MCP to check and summarize the live market regime (SPY SMA50/200 & VIX), the current crypto 5-SMA trend signals (BTC-USD / ETH-USD) and the risk of the open positions in my paper portfolio. Answer in English.'),
   },
   {
     id: 'us-alpha-form4-pead',
-    tag: 'ABD Alfa',
-    title: 'ABD Yüksek Alfa + SEC Form 4 + PEAD taraması',
+    tag: tl('ABD Alfa', 'US alpha'),
+    title: tl('ABD Yüksek Alfa + SEC Form 4 + PEAD taraması', 'US high alpha + SEC Form 4 + PEAD scan'),
     prompt:
-      'ABD Yüksek Alfa çok faktörlü taramasını, canlı SEC Form 4 yönetici alımlarını ve PEAD bilanço sürprizi adaylarını MCP ile tara; risk/ödül açısından en güçlü 3 adayı gerekçeleriyle sırala.',
+      tl('ABD Yüksek Alfa çok faktörlü taramasını, canlı SEC Form 4 yönetici alımlarını ve PEAD bilanço sürprizi adaylarını MCP ile tara; risk/ödül açısından en güçlü 3 adayı gerekçeleriyle sırala.', 'Use MCP to run the US high-alpha multi-factor scan, the live SEC Form 4 insider purchases and the PEAD earnings-surprise candidates; rank the 3 strongest candidates by risk/reward with reasons. Answer in English.'),
   },
   {
     id: 'bist-kap',
     tag: 'BIST & KAP',
-    title: 'BIST teknik kırılım ve KAP ihale fırsatları',
+    title: tl('BIST teknik kırılım ve KAP ihale fırsatları', 'BIST technical breakouts and KAP tender opportunities'),
     prompt:
-      'BIST hisse tarayıcısını ve son 7 günlük KAP ihale/sözleşme bildirimlerini MCP üzerinden çalıştır; hacim ve katalizör destekli en güçlü BIST adaylarını listele.',
+      tl('BIST hisse tarayıcısını ve son 7 günlük KAP ihale/sözleşme bildirimlerini MCP üzerinden çalıştır; hacim ve katalizör destekli en güçlü BIST adaylarını listele.', 'Use MCP to run the BIST stock screener and the KAP tender/contract filings of the last 7 days; list the strongest BIST candidates backed by volume and catalysts. Answer in English.'),
   },
 ];
 
@@ -100,7 +101,7 @@ const ToolStepsTimeline: React.FC<{
   for (let i = 0; i < toolSteps.length; i += 1) {
     const step = toolSteps[i];
     if (step.type === 'tool_start') {
-      const label = step.display_name || step.tool || 'MCP Aracı';
+      const label = step.display_name || step.tool || tl('MCP Aracı', 'MCP tool');
       toolRows.push({
         key: `tool-${step.tool || i}-${i}`,
         label,
@@ -108,7 +109,7 @@ const ToolStepsTimeline: React.FC<{
         state: 'running',
       });
     } else if (step.type === 'tool_done') {
-      const label = step.display_name || step.tool || 'MCP Aracı';
+      const label = step.display_name || step.tool || tl('MCP Aracı', 'MCP tool');
       const existing = [...toolRows].reverse().find((r) => r.tool === step.tool && r.state === 'running');
       if (existing) {
         existing.state = step.success === false ? 'error' : 'done';
@@ -148,8 +149,8 @@ const ToolStepsTimeline: React.FC<{
           )}
           <span>
             {live
-              ? 'Canlı MCP Araç Akışı'
-              : `Kullanılan DSA MCP Araçları (${completedToolCount || toolRows.length})`}
+              ? tl('Canlı MCP Araç Akışı', 'Live MCP tool feed')
+              : tl(`Kullanılan DSA MCP Araçları (${completedToolCount || toolRows.length})`, `DSA MCP tools used (${completedToolCount || toolRows.length})`)}
           </span>
         </span>
         {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -314,7 +315,7 @@ export const CopilotDrawer: React.FC = () => {
       type="button"
       onClick={() => openCopilot()}
       className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-2xl border border-primary/40 bg-card/92 px-3.5 py-2.5 text-xs font-semibold text-foreground shadow-xl backdrop-blur-xl transition-all hover:scale-[1.02] hover:border-primary hover:bg-card"
-      aria-label="DSA AI Copilot aç"
+      aria-label={tl('DSA AI Copilot aç', 'Open DSA AI Copilot')}
     >
       <span className="relative flex h-2.5 w-2.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -326,7 +327,7 @@ export const CopilotDrawer: React.FC = () => {
         Ctrl+J
       </kbd>
       {completionBadge ? (
-        <span className="ml-0.5 h-2 w-2 rounded-full bg-primary" aria-label="Yeni yanıt" />
+        <span className="ml-0.5 h-2 w-2 rounded-full bg-primary" aria-label={tl('Yeni yanıt', 'New reply')} />
       ) : null}
     </button>
   ) : null;
@@ -358,7 +359,7 @@ export const CopilotDrawer: React.FC = () => {
                 </span>
               </div>
               <p className="truncate text-[11px] text-secondary-text">
-                Claude / Gemini CLI ile canlı quant araçlarına doğrudan bağlı
+                {tl('Claude / Gemini CLI ile canlı quant araçlarına doğrudan bağlı', 'Connected directly to the live quant tools through the Claude / Gemini CLI')}
               </p>
             </div>
           </div>
@@ -367,7 +368,7 @@ export const CopilotDrawer: React.FC = () => {
             <button
               type="button"
               onClick={() => startNewChat?.()}
-              aria-label="Yeni sohbet başlat"
+              aria-label={tl('Yeni sohbet başlat', 'Start a new chat')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -378,7 +379,7 @@ export const CopilotDrawer: React.FC = () => {
                 closeCopilot?.();
                 navigate('/chat');
               }}
-              aria-label="Tam ekran Chat sayfasına geç"
+              aria-label={tl('Tam ekran Chat sayfasına geç', 'Open the full-screen chat page')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -386,7 +387,7 @@ export const CopilotDrawer: React.FC = () => {
             <button
               type="button"
               onClick={() => closeCopilot?.()}
-              aria-label="Copilot panelini kapat"
+              aria-label={tl('Copilot panelini kapat', 'Close the Copilot panel')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
             >
               <X className="h-4 w-4" />
@@ -400,14 +401,14 @@ export const CopilotDrawer: React.FC = () => {
           <div className="flex items-center justify-between gap-2 text-[11px] text-secondary-text">
             <span className="inline-flex items-center gap-1.5 truncate">
               <Compass className="h-3 w-3 shrink-0 text-primary" />
-              <span className="truncate">Aktif sayfa bağlamı: {pageLabel}</span>
+              <span className="truncate">{tl('Aktif sayfa bağlamı:', 'Current page context:')} {pageLabel}</span>
             </span>
             <button
               type="button"
               onClick={() => setShowTemplates((v) => !v)}
               className="shrink-0 font-medium text-primary hover:underline"
             >
-              {showTemplates ? 'Şablonları gizle' : 'Hazır strateji soruları'}
+              {showTemplates ? tl('Şablonları gizle', 'Hide templates') : tl('Hazır strateji soruları', 'Ready-made strategy questions')}
             </button>
           </div>
         </div>
@@ -441,16 +442,16 @@ export const CopilotDrawer: React.FC = () => {
               <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
                 <div className="flex items-center gap-2 text-xs font-semibold text-primary">
                   <Sparkles className="h-4 w-4" />
-                  <span>Programa Doğrudan Bağlı CLI-Native Asistan</span>
+                  <span>{tl('Programa Doğrudan Bağlı CLI-Native Asistan', 'CLI-native assistant connected directly to the program')}</span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-secondary-text">
-                  Claude Code CLI veya Gemini CLI, arka planda <code className="rounded bg-background/80 px-1 py-0.5 font-mono text-[11px] text-foreground">dsa</code> MCP sunucusuyla canlı tarayıcıları, piyasa rejimini, Kripto 5-SMA trendini ve sanal portföyünü doğrudan çalıştırır.
+                  {tl('Claude Code CLI veya Gemini CLI, arka planda', 'Claude Code CLI or Gemini CLI uses the')} <code className="rounded bg-background/80 px-1 py-0.5 font-mono text-[11px] text-foreground">dsa</code> {tl('MCP sunucusuyla canlı tarayıcıları, piyasa rejimini, Kripto 5-SMA trendini ve sanal portföyünü doğrudan çalıştırır.', 'MCP server in the background to run the live scanners, market regime, crypto 5-SMA trend and your paper portfolio directly.')}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-secondary-text">
-                  Tek Tık Stratejik Komutlar
+                  {tl('Tek Tık Stratejik Komutlar', 'One-click strategic commands')}
                 </div>
                 {STRATEGIC_PROMPTS.map((item) => (
                   <button
@@ -519,7 +520,7 @@ export const CopilotDrawer: React.FC = () => {
               {progressSteps.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs text-secondary-text">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                  <span>{activeBackendMeta?.label || 'Copilot'} MCP köprüsü başlatılıyor…</span>
+                  <span>{activeBackendMeta?.label || 'Copilot'} {tl('MCP köprüsü başlatılıyor…', 'Starting the MCP bridge…')}</span>
                 </div>
               ) : null}
             </div>
@@ -527,19 +528,19 @@ export const CopilotDrawer: React.FC = () => {
 
           {terminalStatus === 'cancelled' ? (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-              İstek kullanıcı tarafından durduruldu.
+              {tl('İstek kullanıcı tarafından durduruldu.', 'You stopped the request.')}
             </div>
           ) : null}
 
           {terminalStatus === 'timeout' ? (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-              İstek zaman aşımına uğradı; daha dar bir tarama isteğiyle tekrar deneyebilirsin.
+              {tl('İstek zaman aşımına uğradı; daha dar bir tarama isteğiyle tekrar deneyebilirsin.', 'The request timed out; try again with a narrower scan request.')}
             </div>
           ) : null}
 
           {chatError ? (
             <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-              <div className="font-semibold">{chatError.title || 'Bağlantı / Motor Hatası'}</div>
+              <div className="font-semibold">{chatError.title || tl('Bağlantı / Motor Hatası', 'Connection / engine error')}</div>
               <div className="mt-0.5 text-[11px] opacity-90">{chatError.message}</div>
             </div>
           ) : null}
@@ -554,7 +555,7 @@ export const CopilotDrawer: React.FC = () => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder="Örn: Şu an en güvenli stratejik trading önerini ver, NVDA analiz et veya BIST tara..."
+              placeholder={tl('Örn: Şu an en güvenli stratejik trading önerini ver, NVDA analiz et veya BIST tara...', 'E.g. Give me your safest strategic trading suggestion, analyze NVDA or scan BIST...')}
               disabled={loading}
               className="max-h-32 min-h-[44px] flex-1 resize-none rounded-xl border border-border/70 bg-card/90 px-3 py-2 text-xs text-foreground placeholder:text-secondary-text/70 focus:border-primary focus:outline-none disabled:opacity-60"
             />
@@ -566,7 +567,7 @@ export const CopilotDrawer: React.FC = () => {
                 className="inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-50"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
-                <span>{stopping ? 'Duruyor' : 'Durdur'}</span>
+                <span>{stopping ? tl('Duruyor', 'Stopping') : tl('Durdur', 'Stop')}</span>
               </button>
             ) : (
               <button
@@ -576,16 +577,16 @@ export const CopilotDrawer: React.FC = () => {
                 className="inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>Gönder</span>
+                <span>{tl('Gönder', 'Send')}</span>
               </button>
             )}
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-secondary-text/80">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3 w-3 text-emerald-400" />
-              <span>Yalnızca analiz & sanal defter · Gerçek emir göndermez</span>
+              <span>{tl('Yalnızca analiz & sanal defter · Gerçek emir göndermez', 'Analysis & paper book only · Sends no real orders')}</span>
             </span>
-            <span className="font-mono">Enter Gönder · Esc Kapat</span>
+            <span className="font-mono">{tl('Enter Gönder · Esc Kapat', 'Enter to send · Esc to close')}</span>
           </div>
         </div>
       </aside>

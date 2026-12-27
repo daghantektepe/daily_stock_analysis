@@ -1,6 +1,7 @@
 import type { AnalysisReport } from '../types/analysis';
 import { historyApi } from '../api/history';
 import { validateStockCode } from './validation';
+import { tl } from '../i18n/inline';
 
 export interface ChatFollowUpContext {
   stock_code: string;
@@ -104,7 +105,7 @@ export function parseFollowUpRecordId(recordId: string | null): number | undefin
 
 export function buildFollowUpPrompt(stockCode: string, stockName: string | null): string {
   const displayName = stockName ? `${stockName}(${stockCode})` : stockCode;
-  return `${displayName} için detaylı analiz yap`;
+  return tl(`${displayName} için detaylı analiz yap`, `Analyze ${displayName} in detail`);
 }
 
 export function buildChatFollowUpContext(

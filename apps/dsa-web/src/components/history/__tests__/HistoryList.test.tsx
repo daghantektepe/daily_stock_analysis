@@ -46,9 +46,9 @@ describe('HistoryList', () => {
   it('shows the empty state copy when no history exists', () => {
     const { container } = render(<HistoryList {...baseProps} items={[]} />);
 
-    expect(screen.getByText('No analysis history')).toBeInTheDocument();
-    expect(screen.getByText('Recent results will be saved here after the first analysis.')).toBeInTheDocument();
-    expect(screen.getByText('Analysis history')).toBeInTheDocument();
+    expect(screen.getByText('Analiz geçmişi yok')).toBeInTheDocument();
+    expect(screen.getByText('İlk analizden sonra son sonuçlar burada saklanır.')).toBeInTheDocument();
+    expect(screen.getByText('Analiz geçmişi')).toBeInTheDocument();
     expect(container.querySelector('.glass-card')).toBeTruthy();
   });
 
@@ -134,7 +134,7 @@ describe('HistoryList', () => {
     );
 
     expect(screen.getByText('Tut 48')).toBeInTheDocument();
-    expect(screen.queryByText('Sentiment 48')).not.toBeInTheDocument();
+    expect(screen.queryByText('Duyarlılık 48')).not.toBeInTheDocument();
   });
 
   it('does not render ambiguous English legacy advice as a buy action', () => {
@@ -153,7 +153,7 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Sentiment 28')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 28')).toBeInTheDocument();
     expect(screen.queryByText('buy 28')).not.toBeInTheDocument();
   });
 
@@ -191,9 +191,9 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Sentiment 28')).toBeInTheDocument();
-    expect(screen.getByText('Sentiment 31')).toBeInTheDocument();
-    expect(screen.getByText('Sentiment 33')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 28')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 31')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 33')).toBeInTheDocument();
     expect(screen.queryByText('Uzak dur 28')).not.toBeInTheDocument();
     expect(screen.queryByText('Tut 31')).not.toBeInTheDocument();
     expect(screen.queryByText('Sat 33')).not.toBeInTheDocument();
@@ -224,8 +224,8 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Sentiment 32')).toBeInTheDocument();
-    expect(screen.getByText('Sentiment 34')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 32')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 34')).toBeInTheDocument();
     expect(screen.queryByText('Al 32')).not.toBeInTheDocument();
     expect(screen.queryByText('Sat 34')).not.toBeInTheDocument();
   });
@@ -246,7 +246,7 @@ describe('HistoryList', () => {
       />,
     );
 
-    expect(screen.getByText('Sentiment 28')).toBeInTheDocument();
+    expect(screen.getByText('Duyarlılık 28')).toBeInTheDocument();
     expect(screen.queryByText('Uzak dur 28')).not.toBeInTheDocument();
     expect(screen.queryByText('Uyarı 28')).not.toBeInTheDocument();
   });
@@ -286,7 +286,7 @@ describe('HistoryList', () => {
     expect(screen.queryByText('贵州茅台股票股份有限公司')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: /^贵州茅台股票股份有限公司 600519 history record$/,
+        name: /^贵州茅台股票股份有限公司 600519 geçmiş kaydı$/,
       }),
     ).toBeInTheDocument();
 

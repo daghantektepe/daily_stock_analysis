@@ -9,14 +9,15 @@ import {
   type TefasFundsResponse,
 } from '../../api/bridges';
 import { Card } from '../common';
+import { tl } from '../../i18n/inline';
 
 const TEFAS_BUCKETS: Array<{ id: string; label: string }> = [
-  { id: 'all', label: 'Tümü' },
-  { id: 'ppf', label: 'Para Piyasası (PPF)' },
-  { id: 'altin', label: 'Altın Fonları' },
-  { id: 'bist', label: 'BIST Hisse' },
-  { id: 'yabanci', label: 'Yabancı / Teknoloji' },
-  { id: 'degisken_doviz', label: 'Döviz / Değişken' },
+  { id: 'all', label: tl('Tümü', 'All') },
+  { id: 'ppf', label: tl('Para Piyasası (PPF)', 'Money market (PPF)') },
+  { id: 'altin', label: tl('Altın Fonları', 'Gold funds') },
+  { id: 'bist', label: tl('BIST Hisse', 'BIST stocks') },
+  { id: 'yabanci', label: tl('Yabancı / Teknoloji', 'Foreign / technology') },
+  { id: 'degisken_doviz', label: tl('Döviz / Değişken', 'Currency / variable') },
 ];
 
 const fmtTry = (v: number | null | undefined, digits = 2): string => {
@@ -105,16 +106,16 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
   }, [tefasData, bucket]);
 
   return (
-    <section aria-label="Türkiye & Kripto Veri Köprüleri" className="space-y-3">
+    <section aria-label={tl('Türkiye & Kripto Veri Köprüleri', 'Turkey & crypto data bridges')} className="space-y-3">
       <Card padding="md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span>Türkiye & Kripto Veri Köprüleri (TEFAS · TCMB EVDS · Binance · Midas)</span>
+              <span>{tl('Türkiye & Kripto Veri Köprüleri (TEFAS · TCMB EVDS · Binance · Midas)', 'Turkey & crypto data bridges (TEFAS · TCMB EVDS · Binance · Midas)')}</span>
             </h3>
             <p className="mt-0.5 text-xs text-secondary">
-              Tüm aracı kurum yazma uçları sanal / manuel onay kilitlidir; veriler yerel önbellek desteklidir.
+              {tl('Tüm aracı kurum yazma uçları sanal / manuel onay kilitlidir; veriler yerel önbellek desteklidir.', 'All broker write endpoints are paper / locked behind manual approval; data is backed by a local cache.')}
             </p>
           </div>
           <button
@@ -124,7 +125,7 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
             onClick={() => void handleTestLive()}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading || testingLive ? 'animate-spin' : ''}`} />
-            {testingLive ? 'Test Ediliyor...' : 'Canlı Veriyi Yenile'}
+            {testingLive ? tl('Test Ediliyor...', 'Testing...') : tl('Canlı Veriyi Yenile', 'Refresh live data')}
           </button>
         </div>
 
@@ -162,10 +163,10 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
         <Card padding="md">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h4 className="text-sm font-semibold text-foreground">Gerçek Kazanç Kartı (TL vs USD vs TÜFE)</h4>
+              <h4 className="text-sm font-semibold text-foreground">{tl('Gerçek Kazanç Kartı (TL vs USD vs TÜFE)', 'Real return card (TRY vs USD vs CPI)')}</h4>
               <p className="text-[11px] text-secondary">
-                Kaynak: {macroData?.usdTrySource === 'tcmb_evds2' ? 'TCMB EVDS2 Resmi' : 'Yahoo TRY=X Yedek'}
-                {!macroData?.evdsConfigured ? ' · EVDS_API_KEY tanımlanırsa yıllık TÜFE otomatik gelir' : ''}
+                {tl('Kaynak:', 'Source:')} {macroData?.usdTrySource === 'tcmb_evds2' ? tl('TCMB EVDS2 Resmi', 'TCMB EVDS2 official') : tl('Yahoo TRY=X Yedek', 'Yahoo TRY=X fallback')}
+                {!macroData?.evdsConfigured ? tl(' · EVDS_API_KEY tanımlanırsa yıllık TÜFE otomatik gelir', ' · Yearly CPI is filled in automatically once EVDS_API_KEY is set') : ''}
               </p>
             </div>
             <div className="text-right font-mono text-xs">
@@ -173,14 +174,14 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
                 1 $ = {macroData?.usdTry ? `${macroData.usdTry.toFixed(2)} ₺` : '—'}
               </div>
               <div className="text-[11px] text-secondary">
-                1Y Kur: {fmtSignedPct(macroData?.usdTry1yChangePct)} · TÜFE: {macroData?.cpiYoyPct !== null && macroData?.cpiYoyPct !== undefined ? `%${macroData.cpiYoyPct.toFixed(1)}` : '—'}
+                {tl('1Y Kur:', '1Y rate:')} {fmtSignedPct(macroData?.usdTry1yChangePct)} {tl('· TÜFE:', '· CPI:')} {macroData?.cpiYoyPct !== null && macroData?.cpiYoyPct !== undefined ? tl(`%${macroData.cpiYoyPct.toFixed(1)}`, `${macroData.cpiYoyPct.toFixed(1)}%`) : '—'}
               </div>
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="text-xs text-secondary" htmlFor="evds-nominal-input">
-              Yıllık TL Getirin (%):
+              {tl('Yıllık TL Getirin (%):', 'Your yearly TRY return (%):')}
             </label>
             <input
               id="evds-nominal-input"
@@ -195,20 +196,20 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
               onClick={() => void handleRecalcPower()}
               className="btn-secondary !px-2.5 !py-1 !text-xs"
             >
-              Hesapla
+              {tl('Hesapla', 'Calculate')}
             </button>
           </div>
 
           {macroData?.purchasingPower ? (
             <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-xl border border-border/50 bg-background/40 p-2">
-                <div className="text-[11px] text-secondary">Nominal TL</div>
+                <div className="text-[11px] text-secondary">{tl('Nominal TL', 'Nominal TRY')}</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-foreground">
                   {fmtSignedPct(macroData.purchasingPower.nominalReturnPct)}
                 </div>
               </div>
               <div className="rounded-xl border border-border/50 bg-background/40 p-2">
-                <div className="text-[11px] text-secondary">Dolar Bazlı Net</div>
+                <div className="text-[11px] text-secondary">{tl('Dolar Bazlı Net', 'Net in dollars')}</div>
                 <div
                   className={`mt-0.5 font-mono text-sm font-bold ${
                     (macroData.purchasingPower.usdBasedReturnPct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -218,7 +219,7 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
                 </div>
               </div>
               <div className="rounded-xl border border-border/50 bg-background/40 p-2">
-                <div className="text-[11px] text-secondary">TÜFE Reel Güç</div>
+                <div className="text-[11px] text-secondary">{tl('TÜFE Reel Güç', 'Real (after CPI)')}</div>
                 <div
                   className={`mt-0.5 font-mono text-sm font-bold ${
                     macroData.purchasingPower.realTufeReturnPct === null
@@ -238,16 +239,16 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
         <Card padding="md">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h4 className="text-sm font-semibold text-foreground">Binance Spot Canlı Veri & Testnet Kilidi</h4>
+              <h4 className="text-sm font-semibold text-foreground">{tl('Binance Spot Canlı Veri & Testnet Kilidi', 'Binance Spot live data & testnet lock')}</h4>
               <p className="text-[11px] text-secondary">
-                Kripto 5-SMA stratejisi birincil kaynağı · Mod:{' '}
+                {tl('Kripto 5-SMA stratejisi birincil kaynağı · Mod:', 'Primary source of the crypto 5-SMA strategy · Mode:')}{' '}
                 <strong className="text-foreground">
-                  {binanceData?.testnet !== false ? 'Testnet Sanal Ortam' : 'Canlı Salt-Okunur'}
+                  {binanceData?.testnet !== false ? tl('Testnet Sanal Ortam', 'Testnet paper environment') : tl('Canlı Salt-Okunur', 'Live read-only')}
                 </strong>
               </p>
             </div>
             <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-              Otomatik Emir Kapalı
+              {tl('Otomatik Emir Kapalı', 'Automatic orders off')}
             </span>
           </div>
 
@@ -288,9 +289,9 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
         <Card padding="md">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-semibold text-foreground">Canlı TEFAS Benchmark Fonları</h4>
+              <h4 className="text-sm font-semibold text-foreground">{tl('Canlı TEFAS Benchmark Fonları', 'Live TEFAS benchmark funds')}</h4>
               <p className="text-[11px] text-secondary">
-                Global ETF sepetinin (BIL / GLD / QQQ / SPY / BIST) Türkiye banka & Midas TEFAS karşılıkları · 6 saat önbellek
+                {tl('Global ETF sepetinin (BIL / GLD / QQQ / SPY / BIST) Türkiye banka & Midas TEFAS karşılıkları · 6 saat önbellek', 'TEFAS equivalents at Turkish banks & Midas for the global ETF basket (BIL / GLD / QQQ / SPY / BIST) · 6-hour cache')}
               </p>
             </div>
             <div className="flex flex-wrap gap-1">
@@ -315,13 +316,13 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-border/60 text-[11px] text-secondary">
-                  <th className="py-1.5 pr-3">Kod</th>
-                  <th className="py-1.5 pr-3">Fon Adı</th>
-                  <th className="py-1.5 pr-3">Küresel Eşdeğer</th>
-                  <th className="py-1.5 pr-3 text-right">Birim Fiyat</th>
-                  <th className="py-1.5 pr-3 text-right">Günlük %</th>
-                  <th className="py-1.5 pr-3 text-right">Fon Büyüklüğü</th>
-                  <th className="py-1.5 text-right">Kaynak</th>
+                  <th className="py-1.5 pr-3">{tl('Kod', 'Code')}</th>
+                  <th className="py-1.5 pr-3">{tl('Fon Adı', 'Fund name')}</th>
+                  <th className="py-1.5 pr-3">{tl('Küresel Eşdeğer', 'Global equivalent')}</th>
+                  <th className="py-1.5 pr-3 text-right">{tl('Birim Fiyat', 'Unit price')}</th>
+                  <th className="py-1.5 pr-3 text-right">{tl('Günlük %', 'Daily %')}</th>
+                  <th className="py-1.5 pr-3 text-right">{tl('Fon Büyüklüğü', 'Fund size')}</th>
+                  <th className="py-1.5 text-right">{tl('Kaynak', 'Source')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -341,10 +342,10 @@ export const TurkishCryptoBridgesPanel: React.FC<TurkishCryptoBridgesPanelProps>
                     <td className="py-2 pr-3 text-right font-mono text-secondary">{fmtCompactTry(f.fundSizeTry)}</td>
                     <td className="py-2 text-right text-[11px] text-secondary">
                       {f.source === 'tefas_live'
-                        ? 'TEFAS Canlı'
+                        ? tl('TEFAS Canlı', 'TEFAS live')
                         : f.source === 'tefas_cached'
-                          ? 'Önbellek'
-                          : 'Katalog Yedeği'}
+                          ? tl('Önbellek', 'Cache')
+                          : tl('Katalog Yedeği', 'Catalog fallback')}
                     </td>
                   </tr>
                 ))}

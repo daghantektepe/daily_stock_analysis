@@ -14,6 +14,7 @@ import { useAutocomplete } from '../../hooks/useAutocomplete';
 import { SuggestionsList } from './SuggestionsList';
 import { cn } from '../../utils/cn';
 import type { Market } from '../../types/stockIndex';
+import { tl } from '../../i18n/inline';
 
 const AUTOCOMPLETE_INPUT_CLASS =
   'input-surface input-focus-glow h-11 w-full rounded-xl border bg-transparent px-4 text-sm transition-all focus:outline-none disabled:cursor-not-allowed disabled:opacity-60';
@@ -45,7 +46,7 @@ function FallbackInput({
   onChange,
   onSubmit,
   disabled = false,
-  placeholder = 'Hisse kodu veya adı girin',
+  placeholder = tl('Hisse kodu veya adı girin', 'Enter a stock code or name'),
   ariaLabel,
   className,
 }: StockAutocompleteProps) {
@@ -107,7 +108,7 @@ function StockAutocompleteInner({
   onChange,
   onSubmit,
   disabled = false,
-  placeholder = 'Hisse kodu veya adı girin',
+  placeholder = tl('Hisse kodu veya adı girin', 'Enter a stock code or name'),
   ariaLabel,
   className,
 }: StockAutocompleteProps) {

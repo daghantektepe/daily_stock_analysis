@@ -103,10 +103,10 @@ describe('TokenUsagePage', () => {
   it('renders token summary, model breakdowns, and recent calls from the dashboard API shape', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Token usage' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Token kullanımı' })).toBeInTheDocument();
     expect(await screen.findByText('400')).toBeInTheDocument();
     expect(screen.getAllByText('openai/gpt-test')).toHaveLength(2);
-    expect(screen.getAllByText('Stock analysis')).toHaveLength(2);
+    expect(screen.getAllByText('Hisse analizi')).toHaveLength(2);
     expect(screen.getByText(/600519/)).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/api/v1/usage/dashboard', {
       params: { period: 'month', limit: 50 },
@@ -176,7 +176,7 @@ describe('TokenUsagePage', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bugün' }));
 
     await waitFor(() => {
       expect(get).toHaveBeenLastCalledWith('/api/v1/usage/dashboard', {
@@ -203,8 +203,8 @@ describe('TokenUsagePage', () => {
   it('reloads dashboard when period changes', async () => {
     renderPage();
 
-    await screen.findByRole('heading', { name: 'Token usage' });
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await screen.findByRole('heading', { name: 'Token kullanımı' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bugün' }));
 
     await waitFor(() => {
       expect(get).toHaveBeenLastCalledWith('/api/v1/usage/dashboard', {

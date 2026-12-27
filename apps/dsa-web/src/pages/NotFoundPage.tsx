@@ -1,13 +1,14 @@
 import type React from 'react';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { tl } from '../i18n/inline';
 
 const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
 
   // Set page title
   useEffect(() => {
-    document.title = 'Sayfa Bulunamadı - DSA';
+    document.title = tl('Sayfa Bulunamadı - DSA', 'Page not found - DSA');
   }, []);
 
   return (
@@ -24,8 +25,8 @@ const NotFoundPage: React.FC = () => {
         </span>
       </div>
 
-      <h1 className="text-2xl font-bold text-foreground mb-2">Sayfa Bulunamadı</h1>
-      <p className="text-muted-text mb-8">Aradığınız sayfa bulunamadı veya taşınmış olabilir.</p>
+      <h1 className="text-2xl font-bold text-foreground mb-2">{tl('Sayfa Bulunamadı', 'Page not found')}</h1>
+      <p className="text-muted-text mb-8">{tl('Aradığınız sayfa bulunamadı veya taşınmış olabilir.', 'The page you are looking for does not exist or has moved.')}</p>
 
       <button 
         type="button"
@@ -35,7 +36,7 @@ const NotFoundPage: React.FC = () => {
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
         </svg>
-        Ana Sayfaya Dön
+        {tl('Ana Sayfaya Dön', 'Back to home')}
       </button>
     </div>
   );

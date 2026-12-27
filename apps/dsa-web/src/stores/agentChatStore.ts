@@ -9,6 +9,7 @@ import {
   type ParsedApiError,
 } from '../api/error';
 import { generateUUID } from '../utils/uuid';
+import { tl } from '../i18n/inline';
 
 const STORAGE_KEY_SESSION = 'dsa_chat_session_id';
 const STORAGE_KEY_BACKEND = 'dsa_chat_backend';
@@ -77,13 +78,13 @@ type StreamFailureEvent = {
 
 function streamFailureFallback(event: StreamFailureEvent, defaultMessage: string): string {
   if (event.backend === 'codex_app_server') {
-    return 'Codex Ajan şu anda bu soruyu yanıtlayamıyor; lütfen Ajan ayarlarındaki çalışma durumunu kontrol edin.';
+    return tl('Codex Ajan şu anda bu soruyu yanıtlayamıyor; lütfen Ajan ayarlarındaki çalışma durumunu kontrol edin.', 'The Codex agent cannot answer this question right now; check its run status in the agent settings.');
   }
   if (event.backend === 'claude_cli') {
-    return 'Claude CLI (MCP) yanıt üretemedi. Yerel `claude` oturumunuzu kontrol edip tekrar deneyin.';
+    return tl('Claude CLI (MCP) yanıt üretemedi. Yerel `claude` oturumunuzu kontrol edip tekrar deneyin.', 'The Claude CLI (MCP) could not produce a reply. Check your local `claude` session and try again.');
   }
   if (event.backend === 'gemini_cli') {
-    return 'Gemini CLI (MCP) yanıt üretemedi. Yerel `gemini` oturumunuzu kontrol edip tekrar deneyin.';
+    return tl('Gemini CLI (MCP) yanıt üretemedi. Yerel `gemini` oturumunuzu kontrol edip tekrar deneyin.', 'The Gemini CLI (MCP) could not produce a reply. Check your local `gemini` session and try again.');
   }
   return defaultMessage;
 }
@@ -428,7 +429,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
     };
     const skillNames = meta?.skillNames?.length
       ? meta.skillNames
-      : [meta?.skillName ?? 'Genel'];
+      : [meta?.skillName ?? tl('Genel', 'General')];
     const skillName = skillNames.join(', ');
 
     const userMessage: Message = {
@@ -466,8 +467,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
       let acceptedEvent: StreamAcceptedEvent | null = null;
       const currentProgressSteps: ProgressStep[] = [];
       const protocolError = (message: string) => createParsedApiError({
-        title: 'İstek Kabul Edilmedi',
-        message: 'Ajan bu soruyu onaylamadı; lütfen mesajınızı koruyup tekrar deneyin.',
+        title: tl('İstek Kabul Edilmedi', 'Request not accepted'),
+        message: tl('Ajan bu soruyu onaylamadı; lütfen mesajınızı koruyup tekrar deneyin.', 'The agent did not accept this question; keep your message and try again.'),
         rawMessage: message,
         category: 'upstream_network',
       });
@@ -526,7 +527,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
           if (doneEvent.success === false) {
             throw getStreamFailureError(
               doneEvent,
-              streamFailureFallback(doneEvent, 'LLM çağrısı başarısız oldu, lütfen API anahtarı veya CLI yapılandırmasını kontrol edin'),
+              streamFailureFallback(doneEvent, tl('LLM çağrısı başarısız oldu, lütfen API anahtarı veya CLI yapılandırmasını kontrol edin', 'The LLM call failed; check the API key or CLI configuration')),
             );
           }
           finalContent = doneEvent.content ?? '';
@@ -538,7 +539,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
           const failureEvent = event as unknown as StreamFailureEvent;
           throw getStreamFailureError(
             failureEvent,
-            streamFailureFallback(failureEvent, 'Analiz hatası'),
+            streamFailureFallback(failureEvent, tl('Analiz hatası', 'Analysis error')),
           );
         }
 
@@ -580,8 +581,8 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
 
       if (!receivedDoneEvent && !ac.signal.aborted) {
         throw createParsedApiError({
-          title: 'Yanıt Tamamlanamadı',
-          message: 'Ajan akış yanıtı tamamlanmadan kesildi, lütfen tekrar deneyin.',
+          title: tl('Yanıt Tamamlanamadı', 'Reply could not be completed'),
+          message: tl('Ajan akış yanıtı tamamlanmadan kesildi, lütfen tekrar deneyin.', "The agent's reply was cut off before it finished. Please try again."),
           rawMessage: 'Agent stream ended before a done event was received.',
           category: 'upstream_network',
         });
@@ -597,7 +598,7 @@ export const useAgentChatStore = create<AgentChatState & AgentChatActions>((set,
             {
               id: (Date.now() + 1).toString(),
               role: 'assistant',
-              content: finalContent || '(İçerik yok)',
+              content: finalContent || tl('(İçerik yok)', '(No content)'),
               skills: payload.skills,
               skill: payload.skills?.[0],
               skillNames,

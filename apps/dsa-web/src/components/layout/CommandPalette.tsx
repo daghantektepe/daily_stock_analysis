@@ -24,6 +24,7 @@ import type { Market, StockSuggestion } from '../../types/stockIndex';
 import { searchStocks } from '../../utils/searchStocks';
 import { cn } from '../../utils/cn';
 import { OPEN_COMMAND_PALETTE_EVENT } from './commandPaletteEvents';
+import { tl } from '../../i18n/inline';
 
 type MarketFilter = 'ALL' | 'US' | 'TR' | 'HK' | 'CN';
 
@@ -39,96 +40,96 @@ type QuickActionItem = {
 const QUICK_ROUTES: QuickActionItem[] = [
   {
     id: 'route-automation',
-    label: 'Otomasyon Merkezi',
-    description: 'Tarayıcı, günlük sanal defter adımı ve motor sağlamasını tek yerden aç/kapat ve çalıştır',
+    label: tl('Otomasyon Merkezi', 'Automation center'),
+    description: tl('Tarayıcı, günlük sanal defter adımı ve motor sağlamasını tek yerden aç/kapat ve çalıştır', 'Turn the scanner, the daily paper book step and the engine check on/off and run them from one place'),
     to: '/automation',
     keywords: 'otomasyon automation görev job zamanlayıcı scheduler log başlat',
     icon: Bot,
   },
   {
     id: 'route-scanner',
-    label: 'Canlı Kural Tarayıcı (Kripto, sanal)',
-    description: 'Canlı Binance fiyatıyla doğrulanmış trend kuralı, elenme gerekçeleri ve kanıt kapıları',
+    label: tl('Canlı Kural Tarayıcı (Kripto, sanal)', 'Live rule scanner (crypto, paper)'),
+    description: tl('Canlı Binance fiyatıyla doğrulanmış trend kuralı, elenme gerekçeleri ve kanıt kapıları', 'Validated trend rule at live Binance prices, filter reasons and evidence gates'),
     to: '/scanner',
     keywords: 'scanner terminal tarayıcı canlı websocket kripto binance filter kanıt',
     icon: Radar,
   },
   {
     id: 'route-discover',
-    label: 'Fırsat Bulucu (ABD Yüksek Alfa + PEAD + Form 4 + BIST)',
-    description: 'Çok faktörlü taramalar, canlı Form 4 küme alımları ve bilanço sürprizleri',
+    label: tl('Fırsat Bulucu (ABD Yüksek Alfa + PEAD + Form 4 + BIST)', 'Opportunity finder (US high alpha + PEAD + Form 4 + BIST)'),
+    description: tl('Çok faktörlü taramalar, canlı Form 4 küme alımları ve bilanço sürprizleri', 'Multi-factor scans, live Form 4 cluster purchases and earnings surprises'),
     to: '/discover',
     keywords: 'discover tarama abd us bist form4 pead quant kap',
     icon: Compass,
   },
   {
     id: 'route-home',
-    label: 'Ana Kokpit ve Hisse Analizi',
-    description: 'Tekil hisse analizi başlat ve son AI karar raporlarını incele',
+    label: tl('Ana Kokpit ve Hisse Analizi', 'Main cockpit and stock analysis'),
+    description: tl('Tekil hisse analizi başlat ve son AI karar raporlarını incele', 'Start a stock analysis and review the latest AI decision reports'),
     to: '/',
     keywords: 'home ana sayfa analiz kokpit',
     icon: Home,
   },
   {
     id: 'route-paper',
-    label: 'Sanal İşlem, BIST/SPY Kıyasları ve KAP Akışı',
-    description: 'ATR zarar kes/kâr al takibi, sanal P&L ve çok kaynaklı haber uyarıları',
+    label: tl('Sanal İşlem, BIST/SPY Kıyasları ve KAP Akışı', 'Paper trading, BIST/SPY benchmarks and KAP feed'),
+    description: tl('ATR zarar kes/kâr al takibi, sanal P&L ve çok kaynaklı haber uyarıları', 'ATR stop-loss/take-profit tracking, paper P&L and multi-source news alerts'),
     to: '/paper-trading',
     keywords: 'paper trading sanal işlem kap kıyas benchmark',
     icon: TrendingUp,
   },
   {
     id: 'route-signals',
-    label: 'AI Karar Sinyalleri',
-    description: 'Üretilen AL/SAT sinyalleri ve sonuç kalibrasyonu',
+    label: tl('AI Karar Sinyalleri', 'AI decision signals'),
+    description: tl('Üretilen AL/SAT sinyalleri ve sonuç kalibrasyonu', 'Generated BUY/SELL signals and outcome calibration'),
     to: '/decision-signals',
     keywords: 'signals sinyaller karar ai',
     icon: Activity,
   },
   {
     id: 'route-portfolio',
-    label: 'Portföy ve Risk Analizi',
-    description: 'Gerçek portföy dağılımı, sektör yoğunluğu ve nakit defteri',
+    label: tl('Portföy ve Risk Analizi', 'Portfolio and risk analysis'),
+    description: tl('Gerçek portföy dağılımı, sektör yoğunluğu ve nakit defteri', 'Real portfolio allocation, sector concentration and cash ledger'),
     to: '/portfolio',
     keywords: 'portfolio portföy risk sektör',
     icon: BriefcaseBusiness,
   },
   {
     id: 'route-backtest',
-    label: 'Strateji Geriye Dönük Testi (Backtest)',
-    description: 'Geçmiş AI tahminlerinin doğruluk ve getiri doğrulaması',
+    label: tl('Strateji Geriye Dönük Testi (Backtest)', 'Strategy backtest'),
+    description: tl('Geçmiş AI tahminlerinin doğruluk ve getiri doğrulaması', 'Accuracy and return checks of past AI predictions'),
     to: '/backtest',
     keywords: 'backtest doğrulama geçmiş test',
     icon: BarChart3,
   },
   {
     id: 'route-alerts',
-    label: 'Fiyat ve Teknik Uyarı Kuralları',
-    description: 'Fiyat, RSI, MACD ve portföy alarm kuralları',
+    label: tl('Fiyat ve Teknik Uyarı Kuralları', 'Price and technical alert rules'),
+    description: tl('Fiyat, RSI, MACD ve portföy alarm kuralları', 'Price, RSI, MACD and portfolio alert rules'),
     to: '/alerts',
     keywords: 'alerts uyarı alarm bildirim',
     icon: Bell,
   },
   {
     id: 'route-chat',
-    label: 'AI Hisse Sohbet Asistanı',
-    description: 'Doğal dilde hisse ve strateji soruları sor',
+    label: tl('AI Hisse Sohbet Asistanı', 'AI stock chat assistant'),
+    description: tl('Doğal dilde hisse ve strateji soruları sor', 'Ask questions about stocks and strategies in plain language'),
     to: '/chat',
     keywords: 'chat sohbet ask ai',
     icon: MessageSquareQuote,
   },
   {
     id: 'route-usage',
-    label: 'API ve Token Kullanımı',
-    description: 'LLM model çağrıları ve kota takibi',
+    label: tl('API ve Token Kullanımı', 'API and token usage'),
+    description: tl('LLM model çağrıları ve kota takibi', 'LLM model calls and quota tracking'),
     to: '/usage',
     keywords: 'usage token kota api',
     icon: Gauge,
   },
   {
     id: 'route-settings',
-    label: 'Sistem Ayarları ve Güvenlik',
-    description: 'API anahtarları, Telegram bildirimleri, yetki koruması ve tarayıcılar',
+    label: tl('Sistem Ayarları ve Güvenlik', 'System settings and security'),
+    description: tl('API anahtarları, Telegram bildirimleri, yetki koruması ve tarayıcılar', 'API keys, Telegram notifications, access protection and scanners'),
     to: '/settings',
     keywords: 'settings ayarlar config güvenlik auth telegram',
     icon: Settings2,
@@ -136,8 +137,8 @@ const QUICK_ROUTES: QuickActionItem[] = [
 ];
 
 const MARKET_PILLS: Array<{ id: MarketFilter; label: string }> = [
-  { id: 'ALL', label: 'Tümü' },
-  { id: 'US', label: 'ABD (US)' },
+  { id: 'ALL', label: tl('Tümü', 'All') },
+  { id: 'US', label: tl('ABD (US)', 'US') },
   { id: 'TR', label: 'BIST (TR)' },
   { id: 'HK', label: 'HK' },
   { id: 'CN', label: 'CN' },
@@ -235,7 +236,7 @@ export const CommandPalette: React.FC = () => {
         key: `stock-${s.canonicalCode}`,
         code: s.canonicalCode,
         title: s.canonicalCode,
-        subtitle: s.nameZh && s.nameZh !== s.canonicalCode ? s.nameZh : `${s.market} hissesi`,
+        subtitle: s.nameZh && s.nameZh !== s.canonicalCode ? s.nameZh : tl(`${s.market} hissesi`, `${s.market} stock`),
         market: s.market,
       });
     }
@@ -244,8 +245,8 @@ export const CommandPalette: React.FC = () => {
         kind: 'manual',
         key: `manual-${manualSymbol}`,
         code: manualSymbol,
-        title: `${manualSymbol} kodunu doğrudan analiz et`,
-        subtitle: 'Kokpite git ve AI analizini başlat',
+        title: tl(`${manualSymbol} kodunu doğrudan analiz et`, `Analyze ${manualSymbol} directly`),
+        subtitle: tl('Kokpite git ve AI analizini başlat', 'Go to the cockpit and start the AI analysis'),
       });
     }
     for (const r of filteredRoutes) {
@@ -304,7 +305,7 @@ export const CommandPalette: React.FC = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Hızlı Arama ve Komut Paleti"
+        aria-label={tl('Hızlı Arama ve Komut Paleti', 'Quick search and command palette')}
         className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -319,14 +320,14 @@ export const CommandPalette: React.FC = () => {
               setActiveIndex(0);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Hisse kodu / şirket adı yazın (örn. NVDA, AAPL, THYAO) veya sayfa arayın..."
+            placeholder={tl('Hisse kodu / şirket adı yazın (örn. NVDA, AAPL, THYAO) veya sayfa arayın...', 'Type a stock code / company name (e.g. NVDA, AAPL, THYAO) or search for a page...')}
             className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-text focus:outline-none"
           />
           <button
             type="button"
             onClick={closePalette}
             className="rounded-lg p-1 text-secondary-text hover:bg-hover hover:text-foreground"
-            aria-label="Kapat"
+            aria-label={tl('Kapat', 'Close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -353,13 +354,13 @@ export const CommandPalette: React.FC = () => {
               </button>
             ))}
           </div>
-          {loading ? <span className="text-[11px] text-secondary-text">Hisse indeksi yükleniyor...</span> : null}
+          {loading ? <span className="text-[11px] text-secondary-text">{tl('Hisse indeksi yükleniyor...', 'Loading the stock index...')}</span> : null}
         </div>
 
         <div className="max-h-[55vh] overflow-y-auto p-2">
           {entries.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-secondary-text">
-              Eşleşen hisse veya komut bulunamadı.
+              {tl('Eşleşen hisse veya komut bulunamadı.', 'No matching stock or command found.')}
             </div>
           ) : (
             <div className="space-y-1">
@@ -387,7 +388,7 @@ export const CommandPalette: React.FC = () => {
                         </div>
                       </div>
                       <span className="shrink-0 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 text-[11px] font-medium text-primary">
-                        {entry.kind === 'stock' ? `${entry.market} · Analiz Et` : 'Analiz Et'}
+                        {entry.kind === 'stock' ? tl(`${entry.market} · Analiz Et`, `${entry.market} · Analyze`) : tl('Analiz Et', 'Analyze')}
                       </span>
                     </button>
                   );
@@ -414,7 +415,7 @@ export const CommandPalette: React.FC = () => {
                         <div className="truncate text-xs text-secondary-text">{entry.route.description}</div>
                       </div>
                     </div>
-                    <span className="shrink-0 text-[11px] text-secondary-text">Git →</span>
+                    <span className="shrink-0 text-[11px] text-secondary-text">{tl('Git →', 'Go →')}</span>
                   </button>
                 );
               })}
@@ -423,8 +424,8 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between border-t border-border/50 bg-background/40 px-4 py-2 text-[11px] text-secondary-text">
-          <span>↑↓ Gezin · Enter Seç · Esc Kapat</span>
-          <span>ABD · BIST · HK · CN</span>
+          <span>{tl('↑↓ Gezin · Enter Seç · Esc Kapat', '↑↓ Navigate · Enter Select · Esc Close')}</span>
+          <span>{tl('ABD · BIST · HK · CN', 'US · BIST · HK · CN')}</span>
         </div>
       </div>
     </div>

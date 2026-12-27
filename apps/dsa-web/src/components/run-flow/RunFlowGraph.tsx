@@ -13,6 +13,7 @@ import {
   getRunFlowStatusLabel,
   RUN_FLOW_STATUS_STYLE,
 } from './utils';
+import { tl } from '../../i18n/inline';
 
 type RunFlowT = ReturnType<typeof useUiLanguage>['t'];
 
@@ -152,11 +153,11 @@ const getEdgeLabel = (label: string | null | undefined, t: RunFlowT): string | n
   if (!label) return null;
   if (label === '调用' || label === 'Çağır') return t('runFlow.edgeLabel.invoke');
   if (label === '详情' || label === 'Detay') return t('runFlow.edgeLabel.details');
-  if (label === '降级') return 'Yedek';
-  if (label === '重试') return 'Tekrar';
-  if (label === '生成') return 'Üret';
-  if (label === '保存') return 'Kaydet';
-  if (label === '通知') return 'Bildirim';
+  if (label === '降级') return tl('Yedek', 'Fallback');
+  if (label === '重试') return tl('Tekrar', 'Retry');
+  if (label === '生成') return tl('Üret', 'Generate');
+  if (label === '保存') return tl('Kaydet', 'Save');
+  if (label === '通知') return tl('Bildirim', 'Notify');
   return label;
 };
 

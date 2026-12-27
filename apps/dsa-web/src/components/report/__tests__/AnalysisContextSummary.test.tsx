@@ -127,37 +127,37 @@ describe('AnalysisContextSummary', () => {
 
     const panel = screen.getByTestId('analysis-context-summary');
     expect(panel).not.toHaveAttribute('open');
-    expect(within(panel).getAllByText('Input Blocks')[0]).toBeVisible();
-    expect(screen.getAllByText('Available 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Missing 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Fetch failed 1')[0]).toBeVisible();
-    expect(screen.getAllByText('Quality 82/100 Usable')[0]).toBeVisible();
-    expect(screen.getByText('Trigger: api')).toBeVisible();
-    expect(screen.getByText('Source: mock_quote')).not.toBeVisible();
+    expect(within(panel).getAllByText('Girdi verileri')[0]).toBeVisible();
+    expect(screen.getAllByText('Var 1')[0]).toBeVisible();
+    expect(screen.getAllByText('Eksik 1')[0]).toBeVisible();
+    expect(screen.getAllByText('Alınamadı 1')[0]).toBeVisible();
+    expect(screen.getAllByText('Kalite 82/100 Yeterli')[0]).toBeVisible();
+    expect(screen.getByText('Tetikleyen: api')).toBeVisible();
+    expect(screen.getByText('Kaynak: mock_quote')).not.toBeVisible();
 
-    fireEvent.click(within(panel).getAllByText('Input Blocks')[0]);
+    fireEvent.click(within(panel).getAllByText('Girdi verileri')[0]);
 
     expect(panel).toHaveAttribute('open');
     expect(screen.getByText('行情')).toBeInTheDocument();
-    expect(screen.getByText('Source: mock_quote')).toBeVisible();
-    expect(screen.getByText('Warnings:')).toBeInTheDocument();
+    expect(screen.getByText('Kaynak: mock_quote')).toBeVisible();
+    expect(screen.getByText('Uyarılar:')).toBeInTheDocument();
     expect(screen.getByText(/intraday_realtime_overlay/)).toBeInTheDocument();
-    expect(screen.getByText('Data Limitations:')).toBeInTheDocument();
-    expect(screen.getByText(/fundamentals: Fetch failed/)).toBeInTheDocument();
+    expect(screen.getByText('Veri sınırlamaları:')).toBeInTheDocument();
+    expect(screen.getByText(/temel veriler: Alınamadı/)).toBeInTheDocument();
     expect(screen.getByText(/news_provider_timeout/)).toBeInTheDocument();
-    expect(screen.getByText(/Details: News was not included in this LLM run, so the conclusion did not use news context/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnostic code: news_context_missing/)).toBeInTheDocument();
-    expect(screen.getByText(/related news on the report page is loaded separately and does not indicate that it was used in this analysis/)).toBeInTheDocument();
-    expect(screen.getByText('Source: Input source not recorded')).toBeInTheDocument();
+    expect(screen.getByText(/Ayrıntılar: Haberler bu analize girmedi, sonuçta haber bilgisi kullanılmadı/)).toBeInTheDocument();
+    expect(screen.getByText(/Tanı kodu: news_context_missing/)).toBeInTheDocument();
+    expect(screen.getByText(/ilgili haberler ayrıca yüklenir; görünmeleri analizde kullanıldıklarını göstermez/)).toBeInTheDocument();
+    expect(screen.getByText('Kaynak: Girdi kaynağı kaydedilmemiş')).toBeInTheDocument();
     expect(screen.queryByText(/^Action:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Scope:/)).not.toBeInTheDocument();
     const fundamentalsBlock = screen.getByText('基本面').closest('.home-subpanel');
     expect(fundamentalsBlock).not.toBeNull();
     const fundamentals = within(fundamentalsBlock as HTMLElement);
-    expect(fundamentals.getByText(/Details: Fundamental retrieval failed and this analysis did not use fundamental data/)).toBeInTheDocument();
-    expect(fundamentals.getByText(/Diagnostic code: fundamental_pipeline_failed/)).toBeInTheDocument();
-    expect(screen.getAllByText('News Results: 3').some((item) => item.textContent === 'News Results: 3')).toBe(true);
-    expect(screen.getAllByText('Analysis Input')[0]).toBeVisible();
+    expect(fundamentals.getByText(/Ayrıntılar: Temel veriler alınamadı ve bu analizde kullanılmadı/)).toBeInTheDocument();
+    expect(fundamentals.getByText(/Tanı kodu: fundamental_pipeline_failed/)).toBeInTheDocument();
+    expect(screen.getAllByText('Haber sayısı: 3').some((item) => item.textContent === 'Haber sayısı: 3')).toBe(true);
+    expect(screen.getAllByText('Analiz girdisi')[0]).toBeVisible();
   });
 
   it('localizes the collapsed summary for english reports', () => {
@@ -208,12 +208,12 @@ describe('AnalysisContextSummary', () => {
 
     render(<AnalysisContextSummary overview={availableFundamentalsOverview} />);
 
-    fireEvent.click(screen.getAllByText('Input Blocks')[0]);
+    fireEvent.click(screen.getAllByText('Girdi verileri')[0]);
 
-    expect(screen.getByText(/Details: Fundamental source-chain metadata was not recorded/)).toBeInTheDocument();
-    expect(screen.getByText(/use the current status to determine whether fundamentals were included/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnostic code: fundamental_source_chain_missing/)).toBeInTheDocument();
-    expect(screen.queryByText(/did not use fundamental data/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Ayrıntılar: Temel verilerin kaynak zinciri kaydedilmemiş/)).toBeInTheDocument();
+    expect(screen.getByText(/verilerin analize girip girmediğini geçerli durumdan anlayın/)).toBeInTheDocument();
+    expect(screen.getByText(/Tanı kodu: fundamental_source_chain_missing/)).toBeInTheDocument();
+    expect(screen.queryByText(/bu analizde kullanılmadı/)).not.toBeInTheDocument();
   });
 
   it('uses status guidance for unknown reason codes without adding another field', () => {
@@ -241,10 +241,10 @@ describe('AnalysisContextSummary', () => {
 
     render(<AnalysisContextSummary overview={unknownReasonOverview} />);
 
-    fireEvent.click(screen.getAllByText('Input Blocks')[0]);
+    fireEvent.click(screen.getAllByText('Girdi verileri')[0]);
 
-    expect(screen.getByText(/Details: Data retrieval failed and this analysis did not use the data/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnostic code: brand_new_internal_code/)).toBeInTheDocument();
+    expect(screen.getByText(/Ayrıntılar: Veri alınamadı ve bu analizde kullanılmadı/)).toBeInTheDocument();
+    expect(screen.getByText(/Tanı kodu: brand_new_internal_code/)).toBeInTheDocument();
     expect(screen.queryByText(/^Action:/)).not.toBeInTheDocument();
   });
 
@@ -273,10 +273,10 @@ describe('AnalysisContextSummary', () => {
 
     render(<AnalysisContextSummary overview={unsupportedChipOverview} />);
 
-    fireEvent.click(screen.getAllByText('Input Blocks')[0]);
+    fireEvent.click(screen.getAllByText('Girdi verileri')[0]);
 
-    expect(screen.getByText(/Details: Chip data is not supported for this market or symbol and was not used/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnostic code: chip_not_supported/)).toBeInTheDocument();
+    expect(screen.getByText(/Ayrıntılar: Bu piyasa veya hisse için maliyet dağılımı desteklenmiyor, analizde kullanılmadı/)).toBeInTheDocument();
+    expect(screen.getByText(/Tanı kodu: chip_not_supported/)).toBeInTheDocument();
     expect(screen.queryByText(/^Action:/)).not.toBeInTheDocument();
   });
 
@@ -341,25 +341,25 @@ describe('AnalysisContextSummary', () => {
 
     const panel = screen.getByTestId('analysis-context-summary');
     expect(panel).not.toHaveAttribute('open');
-    expect(within(panel).getByText('Available 0')).toBeVisible();
-    expect(within(panel).getByText('Missing 0')).toBeVisible();
-    expect(within(panel).getAllByText('Fallback 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('Stale 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('Estimated 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('Partial 1')[0]).toBeVisible();
-    expect(within(panel).getAllByText('Not supported 1')[0]).toBeVisible();
+    expect(within(panel).getByText('Var 0')).toBeVisible();
+    expect(within(panel).getByText('Eksik 0')).toBeVisible();
+    expect(within(panel).getAllByText('Yedek kaynak 1')[0]).toBeVisible();
+    expect(within(panel).getAllByText('Güncel değil 1')[0]).toBeVisible();
+    expect(within(panel).getAllByText('Tahmini 1')[0]).toBeVisible();
+    expect(within(panel).getAllByText('Kısmi 1')[0]).toBeVisible();
+    expect(within(panel).getAllByText('Desteklenmiyor 1')[0]).toBeVisible();
 
-    fireEvent.click(within(panel).getAllByText('Input Blocks')[0]);
+    fireEvent.click(within(panel).getAllByText('Girdi verileri')[0]);
 
     const quoteBlock = screen.getByText('行情').closest('.home-subpanel');
     expect(quoteBlock).not.toBeNull();
-    expect(within(quoteBlock as HTMLElement).getByText('Details: This analysis used a fallback data path; review the result against its source and warnings')).toBeInTheDocument();
+    expect(within(quoteBlock as HTMLElement).getByText('Ayrıntılar: Bu analizde yedek veri kaynağı kullanıldı; sonucu kaynağı ve uyarılarıyla birlikte değerlendirin')).toBeInTheDocument();
     expect(within(quoteBlock as HTMLElement).queryByText(/^Action:/)).not.toBeInTheDocument();
 
-    expect(screen.getByText('Details: This analysis used data that may not be current; check the timestamp and rerun if needed')).toBeInTheDocument();
-    expect(screen.getByText('Details: Only part of the data was included, so related conclusions may be incomplete; check warnings and the data source and rerun')).toBeInTheDocument();
-    expect(screen.getByText('Details: This analysis used estimated data; cross-check the result against source data')).toBeInTheDocument();
-    expect(screen.getByText('Details: This data is not supported for the current market or symbol and was not used; cross-check other indicators')).toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılar: Bu analizde güncel olmayabilecek veri kullanıldı; veri zamanını kontrol edin, gerekirse yeniden analiz edin')).toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılar: Verinin yalnızca bir kısmı analize girdi, ilgili sonuçlar eksik olabilir; uyarıları ve veri kaynağını kontrol edip yeniden analiz edin')).toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılar: Bu analizde tahmini veri kullanıldı; sonucu asıl veriyle karşılaştırın')).toBeInTheDocument();
+    expect(screen.getByText('Ayrıntılar: Bu veri, piyasa veya hisse için desteklenmiyor ve kullanılmadı; diğer göstergelerle birlikte değerlendirin')).toBeInTheDocument();
   });
 
   it('does not render without an overview', () => {
@@ -388,7 +388,7 @@ describe('AnalysisContextSummary', () => {
 
     render(<AnalysisContextSummary overview={unsafeOverview} />);
 
-    fireEvent.click(screen.getAllByText('Input Blocks')[0]);
+    fireEvent.click(screen.getAllByText('Girdi verileri')[0]);
 
     expect(screen.queryByText('raw trend payload')).not.toBeInTheDocument();
     expect(screen.queryByText('完整新闻正文不应出现')).not.toBeInTheDocument();

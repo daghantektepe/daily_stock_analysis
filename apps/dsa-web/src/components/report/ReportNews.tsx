@@ -7,6 +7,7 @@ import { DashboardPanelHeader, DashboardStateBlock } from '../dashboard';
 import { historyApi } from '../../api/history';
 import type { NewsIntelItem, ReportLanguage } from '../../types/analysis';
 import { getReportText, normalizeReportLanguage } from '../../utils/reportLanguage';
+import { tl } from '../../i18n/inline';
 
 interface ReportNewsProps {
   recordId?: number;  // 分析历史记录主键 ID
@@ -28,8 +29,8 @@ const NEWS_SOURCE_TEXT = {
     sourceHint: '출처: 리포트 페이지 보충 뉴스이며, 분석 사용 여부는 입력 데이터 블록 기준입니다.',
   },
   tr: {
-    sourceLabel: 'İlgili haberler / ek arama',
-    sourceHint: 'Kaynak: rapor sayfası ek haberleri; analizde kullanılıp kullanılmadığı Girdi Blokları bölümünde gösterilir.',
+    sourceLabel: tl('İlgili haberler / ek arama', 'Related news / extra search'),
+    sourceHint: tl('Kaynak: rapor sayfası ek haberleri; analizde kullanılıp kullanılmadığı Girdi Blokları bölümünde gösterilir.', 'Source: extra news of the report page; the Input blocks section shows whether it was used in the analysis.'),
   },
 } as const;
 

@@ -8,6 +8,7 @@ import type {
   SystemConfigUpdateItem,
 } from '../types/systemConfig';
 import { serializeStockListValue } from '../utils/stockList';
+import { tl } from '../i18n/inline';
 
 type ToastState = {
   type: 'success';
@@ -301,13 +302,13 @@ export function useSystemConfig() {
     const resolvedChangedItems = explicitItems.length > 0 ? explicitItems : getChangedItems();
 
     if (!explicitItems.length && !hasDirty) {
-      setToast({ type: 'success', message: 'Kaydedilecek bir değişiklik yok.' });
-      return { success: true, message: 'Kaydedilecek değişiklik yok' };
+      setToast({ type: 'success', message: tl('Kaydedilecek bir değişiklik yok.', 'There are no changes to save.') });
+      return { success: true, message: tl('Kaydedilecek değişiklik yok', 'No changes to save') };
     }
 
     if (!resolvedChangedItems.length) {
-      setToast({ type: 'success', message: 'Kaydedilecek bir değişiklik yok.' });
-      return { success: true, message: 'Kaydedilecek değişiklik yok' };
+      setToast({ type: 'success', message: tl('Kaydedilecek bir değişiklik yok.', 'There are no changes to save.') });
+      return { success: true, message: tl('Kaydedilecek değişiklik yok', 'No changes to save') };
     }
 
     setIsSaving(true);
@@ -320,15 +321,15 @@ export function useSystemConfig() {
 
       if (!validateResult.valid) {
         setSaveError(createParsedApiError({
-          title: 'Yapılandırma Doğrulanamadı',
-          message: 'Lütfen kaydetmeden önce formdaki hataları düzeltin.',
-          rawMessage: 'Yapılandırma doğrulanamadı, lütfen form hatalarını düzeltin.',
+          title: tl('Yapılandırma Doğrulanamadı', 'Configuration could not be validated'),
+          message: tl('Lütfen kaydetmeden önce formdaki hataları düzeltin.', 'Fix the errors in the form before saving.'),
+          rawMessage: tl('Yapılandırma doğrulanamadı, lütfen form hatalarını düzeltin.', 'The configuration could not be validated; fix the form errors.'),
           category: 'http_error',
         }));
         setRetryAction('save');
         return {
           success: false,
-          message: 'Yapılandırma doğrulanamadı',
+          message: tl('Yapılandırma doğrulanamadı', 'The configuration could not be validated'),
           issues: validateResult.issues,
         };
       }
@@ -345,9 +346,9 @@ export function useSystemConfig() {
       applyServerPayload(refreshed.items, refreshed.configVersion, refreshed.maskToken);
 
       const warningText = updateResult.warnings?.length
-        ? `; Uyarılar: ${updateResult.warnings.join('; ')}`
+        ? tl(`; Uyarılar: ${updateResult.warnings.join('; ')}`, `; Warnings: ${updateResult.warnings.join('; ')}`)
         : '';
-      setToast({ type: 'success', message: `Ayarlar güncellendi${warningText}` });
+      setToast({ type: 'success', message: tl(`Ayarlar güncellendi${warningText}`, `Settings updated${warningText}`) });
       return { success: true };
     } catch (error: unknown) {
       if (error instanceof SystemConfigValidationError) {
@@ -355,8 +356,8 @@ export function useSystemConfig() {
         setSaveError(error.parsedError);
       } else if (error instanceof SystemConfigConflictError) {
         setSaveError(createParsedApiError({
-          title: 'Yapılandırma Sürüm Çakışması',
-          message: `${error.message}. Lütfen önce ayarları yeniden yükleyin.`,
+          title: tl('Yapılandırma Sürüm Çakışması', 'Configuration version conflict'),
+          message: tl(`${error.message}. Lütfen önce ayarları yeniden yükleyin.`, `${error.message}. Reload the settings first.`),
           rawMessage: error.parsedError.rawMessage,
           status: error.parsedError.status,
           category: error.parsedError.category,
@@ -367,7 +368,7 @@ export function useSystemConfig() {
 
       setToast({ type: 'error', error: getParsedApiError(error) });
       setRetryAction('save');
-      return { success: false, message: 'Kaydetme başarısız' };
+      return { success: false, message: tl('Kaydetme başarısız', 'Saving failed') };
     } finally {
       setIsSaving(false);
     }

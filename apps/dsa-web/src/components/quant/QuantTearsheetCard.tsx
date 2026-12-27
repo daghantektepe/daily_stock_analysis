@@ -14,14 +14,15 @@ import {
 import { BarChart3 } from 'lucide-react';
 import { alphaApi, type QuantTearsheetResponse } from '../../api/alpha';
 import { Badge, SectionCard } from '../common';
+import { tl } from '../../i18n/inline';
 
-const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const MONTHS_TR = [tl('Oca', 'Jan'), tl('Şub', 'Feb'), 'Mar', tl('Nis', 'Apr'), 'May', tl('Haz', 'Jun'), tl('Tem', 'Jul'), tl('Ağu', 'Aug'), tl('Eyl', 'Sep'), tl('Eki', 'Oct'), tl('Kas', 'Nov'), tl('Ara', 'Dec')];
 
 const STRATEGY_OPTS = [
-  { key: 'meta_a', label: 'Meta-Portföy A v2' },
-  { key: 'v3_trp', label: 'v3 Risk Paritesi (19Y)' },
-  { key: 'v6_tri', label: 'v6 3-Bölgeli Çekirdek' },
-  { key: 'paa', label: 'PAA Çöküş Kalkanı' },
+  { key: 'meta_a', label: tl('Meta-Portföy A v2', 'Meta-Portfolio A v2') },
+  { key: 'v3_trp', label: tl('v3 Risk Paritesi (19Y)', 'v3 Risk Parity (19Y)') },
+  { key: 'v6_tri', label: tl('v6 3-Bölgeli Çekirdek', 'v6 3-region core') },
+  { key: 'paa', label: tl('PAA Çöküş Kalkanı', 'PAA Crash Shield') },
 ];
 
 const heatCellClass = (val: number | null | undefined): string => {
@@ -70,12 +71,12 @@ export const QuantTearsheetCard: React.FC = () => {
 
   return (
     <SectionCard
-      title="QuantStats Görsel Tearsheet (Aylık Isı Haritası & Düşüş Grafiği)"
-      subtitle="Gerçek örneklem + 2008–2026 takvim tutarlılığı · Düşüş (Underwater) eğrisi ve TL vs USD vs TÜFE karşılaştırması"
+      title={tl('QuantStats Görsel Tearsheet (Aylık Isı Haritası & Düşüş Grafiği)', 'QuantStats visual tearsheet (monthly heatmap & drawdown chart)')}
+      subtitle={tl('Gerçek örneklem + 2008–2026 takvim tutarlılığı · Düşüş (Underwater) eğrisi ve TL vs USD vs TÜFE karşılaştırması', 'Real sample + 2008–2026 calendar consistency · Drawdown (underwater) curve and TRY vs USD vs CPI comparison')}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Tearsheet Stratejisi"
+            aria-label={tl('Tearsheet Stratejisi', 'Tearsheet strategy')}
             value={strategy}
             onChange={(e) => setStrategy(e.target.value)}
             className="rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-foreground"
@@ -87,55 +88,55 @@ export const QuantTearsheetCard: React.FC = () => {
             ))}
           </select>
           <select
-            aria-label="Tearsheet Kaynak Modu"
+            aria-label={tl('Tearsheet Kaynak Modu', 'Tearsheet source mode')}
             value={mode}
             onChange={(e) => setMode(e.target.value as 'backtest' | 'paper')}
             className="rounded-lg border border-border/70 bg-card px-2.5 py-1 text-xs text-foreground"
           >
-            <option value="backtest">Tam Tarihsel Test</option>
-            <option value="paper">Canlı Sanal Kasa</option>
+            <option value="backtest">{tl('Tam Tarihsel Test', 'Full backtest')}</option>
+            <option value="paper">{tl('Canlı Sanal Kasa', 'Live paper account')}</option>
           </select>
         </div>
       }
     >
       {loading && !data ? (
-        <div className="py-6 text-center text-xs text-secondary-text">QuantStats görsel raporu hesaplanıyor...</div>
+        <div className="py-6 text-center text-xs text-secondary-text">{tl('QuantStats görsel raporu hesaplanıyor...', 'Calculating the QuantStats visual report...')}</div>
       ) : data ? (
         <div className="space-y-4">
           {/* Top KPI Summary Strip */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 text-xs">
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">Yıllık Getiri (CAGR)</div>
+              <div className="text-[11px] text-secondary-text">{tl('Yıllık Getiri (CAGR)', 'Yearly return (CAGR)')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-foreground">
                 {fmtSigned(m.cagr_pct as number | undefined)}
               </div>
             </div>
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">BIL Üstü Sharpe</div>
+              <div className="text-[11px] text-secondary-text">{tl('BIL Üstü Sharpe', 'Sharpe over BIL')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-emerald-400">
                 {typeof m.excess_sharpe === 'number' ? m.excess_sharpe.toFixed(2) : '—'}
               </div>
             </div>
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">En Kötü Düşüş (MaxDD)</div>
+              <div className="text-[11px] text-secondary-text">{tl('En Kötü Düşüş (MaxDD)', 'Worst drawdown (MaxDD)')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-rose-400">
                 {fmtSigned(m.max_drawdown_pct as number | undefined)}
               </div>
             </div>
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">Kârlı Aylar Oranı</div>
+              <div className="text-[11px] text-secondary-text">{tl('Kârlı Aylar Oranı', 'Profitable months')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-foreground">
-                {typeof m.win_months_pct === 'number' ? `%${m.win_months_pct.toFixed(1)}` : '—'}
+                {typeof m.win_months_pct === 'number' ? tl(`%${m.win_months_pct.toFixed(1)}`, `${m.win_months_pct.toFixed(1)}%`) : '—'}
               </div>
             </div>
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">En İyi Ay</div>
+              <div className="text-[11px] text-secondary-text">{tl('En İyi Ay', 'Best month')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-emerald-400">
                 {fmtSigned(m.best_month_pct as number | undefined)}
               </div>
             </div>
             <div className="rounded-xl border border-border/50 bg-background/40 p-2.5">
-              <div className="text-[11px] text-secondary-text">En Kötü Ay</div>
+              <div className="text-[11px] text-secondary-text">{tl('En Kötü Ay', 'Worst month')}</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-rose-400">
                 {fmtSigned(m.worst_month_pct as number | undefined)}
               </div>
@@ -147,17 +148,17 @@ export const QuantTearsheetCard: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2 text-xs">
               <div className="flex items-center gap-2 font-medium text-foreground">
                 <BarChart3 className="h-4 w-4 text-sky-400" />
-                <span>Son 1 Yıl Kur & Alım Gücü Özeti:</span>
+                <span>{tl('Son 1 Yıl Kur & Alım Gücü Özeti:', 'Last 1 year currency & purchasing power summary:')}</span>
               </div>
               <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
-                <span>USD Getiri: <strong>{fmtSigned(cc.usd_1y_return_pct)}</strong></span>
-                <span>TL Karşılığı: <strong>{fmtSigned(cc.try_equivalent_1y_return_pct)}</strong></span>
+                <span>{tl('USD Getiri:', 'USD return:')} <strong>{fmtSigned(cc.usd_1y_return_pct)}</strong></span>
+                <span>{tl('TL Karşılığı:', 'In TRY:')} <strong>{fmtSigned(cc.try_equivalent_1y_return_pct)}</strong></span>
                 {cc.cpi_yoy_pct != null ? (
                   <Badge variant={(cc.real_tufe_1y_return_pct ?? 0) >= 0 ? 'success' : 'warning'}>
-                    TÜFE Reel: {fmtSigned(cc.real_tufe_1y_return_pct)}
+                    {tl('TÜFE Reel:', 'Real (CPI):')} {fmtSigned(cc.real_tufe_1y_return_pct)}
                   </Badge>
                 ) : (
-                  <span className="text-secondary-text">TÜFE için EVDS_API_KEY isteğe bağlı</span>
+                  <span className="text-secondary-text">{tl('TÜFE için EVDS_API_KEY isteğe bağlı', 'EVDS_API_KEY is optional, for CPI')}</span>
                 )}
               </div>
             </div>
@@ -167,7 +168,7 @@ export const QuantTearsheetCard: React.FC = () => {
           {(data.underwater ?? []).length > 1 ? (
             <div>
               <p className="mb-1.5 text-xs font-semibold text-foreground">
-                Düşüş (Underwater Drawdown %) — Strateji vs S&P 500 (SPY)
+                {tl('Düşüş (Underwater Drawdown %) — Strateji vs S&P 500 (SPY)', 'Drawdown (underwater %) — strategy vs S&P 500 (SPY)')}
               </p>
               <div className="h-44 w-full rounded-xl border border-border/50 bg-background/40 p-2">
                 <ResponsiveContainer width="100%" height="100%">
@@ -183,7 +184,7 @@ export const QuantTearsheetCard: React.FC = () => {
                     <Area
                       type="monotone"
                       dataKey="drawdown_pct"
-                      name="Strateji Düşüşü"
+                      name={tl('Strateji Düşüşü', 'Strategy drawdown')}
                       stroke="#10b981"
                       fill="#10b981"
                       fillOpacity={0.22}
@@ -192,7 +193,7 @@ export const QuantTearsheetCard: React.FC = () => {
                     <Line
                       type="monotone"
                       dataKey="benchmark_dd_pct"
-                      name="SPY Düşüşü"
+                      name={tl('SPY Düşüşü', 'SPY drawdown')}
                       stroke="#f43f5e"
                       dot={false}
                       strokeWidth={1.2}
@@ -207,15 +208,15 @@ export const QuantTearsheetCard: React.FC = () => {
           {/* Monthly Returns Calendar Heatmap */}
           {(data.monthly_matrix ?? []).length > 0 ? (
             <div className="overflow-x-auto">
-              <p className="mb-1.5 text-xs font-semibold text-foreground">Aylık Getiri Isı Haritası (%)</p>
+              <p className="mb-1.5 text-xs font-semibold text-foreground">{tl('Aylık Getiri Isı Haritası (%)', 'Monthly return heatmap (%)')}</p>
               <table className="w-full border-collapse text-center font-mono text-[11px]">
                 <thead>
                   <tr className="border-b border-border/60 text-secondary-text">
-                    <th className="py-1 pr-2 text-left">Yıl</th>
+                    <th className="py-1 pr-2 text-left">{tl('Yıl', 'Year')}</th>
                     {MONTHS_TR.map((mo) => (
                       <th key={mo} className="px-1 py-1">{mo}</th>
                     ))}
-                    <th className="py-1 pl-2 text-right">Yıllık</th>
+                    <th className="py-1 pl-2 text-right">{tl('Yıllık', 'Full year')}</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -276,7 +276,7 @@ describe('ChatPage', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop analysis' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Analizi durdur' }));
 
     expect(mockStopStream).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Gönder' })).not.toBeInTheDocument();
@@ -292,7 +292,7 @@ describe('ChatPage', () => {
     );
 
     expect(await screen.findByRole('button', { name: 'İşleniyor...' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Stop analysis' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Analizi durdur' })).not.toBeInTheDocument();
     expect(mockStopStream).not.toHaveBeenCalled();
   });
 
@@ -335,7 +335,7 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    const button = await screen.findByRole('button', { name: 'Stopping…' });
+    const button = await screen.findByRole('button', { name: 'Durduruluyor…' });
     expect(button).toBeDisabled();
   });
 
@@ -348,7 +348,7 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('status')).toHaveTextContent('This analysis has stopped and its background task has ended.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Analiz durduruldu ve arka plandaki görev sona erdi.');
   });
 
   it('shows the current backend in the existing Chat header', async () => {
@@ -366,13 +366,13 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Codex Agent · Experimental')).toBeInTheDocument();
-    expect(screen.getByText('What Codex can use now')).toBeInTheDocument();
-    expect(screen.getByText(/live quotes, news, market hotspots/)).toBeInTheDocument();
-    expect(screen.getByText('Ask Codex about a stock using saved analysis context and backtest summaries.')).toBeInTheDocument();
-    expect(screen.getByText(/Codex will answer from saved analysis context and backtest summaries/)).toBeInTheDocument();
-    expect(screen.queryByText(/AI will use live data tools/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Change ask-stock method' })).toBeInTheDocument();
+    expect(await screen.findByText('Codex Ajanı · Deneysel')).toBeInTheDocument();
+    expect(screen.getByText('Codex şu an neleri kullanabilir')).toBeInTheDocument();
+    expect(screen.getByText(/Canlı fiyat, haber, öne çıkan sektörler/)).toBeInTheDocument();
+    expect(screen.getByText("Bir hisseyi Codex'e sorun; kayıtlı analizlerden ve geriye dönük test özetlerinden yanıtlasın.")).toBeInTheDocument();
+    expect(screen.getByText(/Codex kayıtlı analizlerden ve geriye dönük test özetlerinden yanıtlar/)).toBeInTheDocument();
+    expect(screen.queryByText(/canlı veri araçları/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'AI Sor yöntemini değiştir' })).toBeInTheDocument();
     expect(mockGetStatus).toHaveBeenCalledTimes(1);
     expect(screen.getByPlaceholderText(/Örn: NVDA/)).toBeEnabled();
   });
@@ -387,7 +387,7 @@ describe('ChatPage', () => {
     );
 
     expect(await screen.findByPlaceholderText(/Örn: NVDA/)).toBeEnabled();
-    expect(screen.queryByText('Checking the ask-stock runtime')).not.toBeInTheDocument();
+    expect(screen.queryByText('AI Sor çalışma ortamı denetleniyor')).not.toBeInTheDocument();
   });
 
   it('preserves the draft and disables sending while the compatibility check is pending', async () => {
@@ -406,11 +406,11 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Checking the ask-stock runtime')).toBeInTheDocument();
+    expect(await screen.findByText('AI Sor çalışma ortamı denetleniyor')).toBeInTheDocument();
     const input = screen.getByPlaceholderText(/Örn: NVDA/);
     expect(input).toBeDisabled();
     expect(screen.getByRole('button', { name: 'NVDA boğa trendi ve risk analizi' })).toBeDisabled();
-    expect(screen.getByText(/does not call a model or read stock data/)).toBeInTheDocument();
+    expect(screen.getByText(/model çağrılmaz, hisse verisi okunmaz/)).toBeInTheDocument();
     status.resolve({
       backend: 'codex_app_server',
       available: true,
@@ -443,7 +443,7 @@ describe('ChatPage', () => {
 
     const input = await screen.findByPlaceholderText(/Örn: NVDA/);
     expect(input).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Agent settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajan ayarlarını aç' }));
     expect(await screen.findByText('Agent settings destination')).toBeInTheDocument();
     expect(router.state.location.search).toBe('?category=agent');
   });
@@ -456,11 +456,11 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Ask-stock status is temporarily unavailable')).toBeInTheDocument();
+    expect(await screen.findByText('AI Sor durumu şu an alınamıyor')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Örn: NVDA/)).toBeDisabled();
     expect(mockGetStatus).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yeniden denetle' }));
     await waitFor(() => expect(screen.getByPlaceholderText(/Örn: NVDA/)).toBeEnabled());
     expect(mockGetStatus).toHaveBeenCalledTimes(2);
   });
@@ -805,13 +805,13 @@ describe('ChatPage', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findAllByText('decision skipped: insufficient budget')).toHaveLength(1);
-    expect(screen.queryByText('decision timed out')).not.toBeInTheDocument();
+    expect(await screen.findAllByText('decision atlandı: süre veya kota yetmedi')).toHaveLength(1);
+    expect(screen.queryByText('decision zaman aşımına uğradı')).not.toBeInTheDocument();
 
     const thinkingToggle = container.querySelector('button[class*="mb-2"][class*="w-full"]') as HTMLButtonElement;
     fireEvent.click(thinkingToggle);
 
-    const budgetSkipped = screen.getAllByText('decision skipped: insufficient budget').find((node) =>
+    const budgetSkipped = screen.getAllByText('decision atlandı: süre veya kota yetmedi').find((node) =>
       node.closest('.chat-progress-item'),
     );
     expect(budgetSkipped).toBeDefined();
@@ -1154,7 +1154,7 @@ describe('ChatPage', () => {
       </MemoryRouter>,
     );
 
-    await screen.findByText('Codex Agent · Experimental');
+    await screen.findByText('Codex Ajanı · Deneysel');
     fireEvent.click(await screen.findByRole('button', { name: 'ASELS.IS yatay bant ve destek/direnç analizi' }));
 
     await waitFor(() => {

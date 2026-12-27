@@ -4,6 +4,7 @@ import { ArrowUpDown, Terminal } from 'lucide-react';
 import type { TournamentStrategyRow } from '../../api/alpha';
 import { cn } from '../../utils/cn';
 import { openCopilotDrawer } from '../chat/copilotEvents';
+import { tl } from '../../i18n/inline';
 
 interface TournamentLeaderboardProps {
   strategies: TournamentStrategyRow[];
@@ -20,12 +21,12 @@ const VERDICT_STYLES: Record<string, string> = {
 };
 
 const UNIVERSE_LABELS: Record<string, string> = {
-  all: 'Tümü',
-  us_etf: 'ABD ETF',
-  meta: 'Meta-Portföy',
-  us_sectors: 'ABD Sektör/Faktör',
-  crypto: 'Kripto',
-  bist: 'BIST (USD bazlı)',
+  all: tl('Tümü', 'All'),
+  us_etf: tl('ABD ETF', 'US ETF'),
+  meta: tl('Meta-Portföy', 'Meta-Portfolio'),
+  us_sectors: tl('ABD Sektör/Faktör', 'US sector/factor'),
+  crypto: tl('Kripto', 'Crypto'),
+  bist: tl('BIST (USD bazlı)', 'BIST (in USD)'),
 };
 
 interface HurdleView {
@@ -89,7 +90,7 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
 
   const askCopilot = (row: TournamentStrategyRow) => {
     openCopilotDrawer(
-      `Turnuva stratejisi "${row.name}" (${row.strategy_id}, karar: ${row.verdict}, OOS CAGR ${hurdleView(row).cagr}%${row.usd ? ' (USD)' : ''}, BIL üstü Sharpe ${hurdleView(row).sharpe}, MaxDD ${hurdleView(row).maxdd}%, güncel hedef: ${row.signal_summary}) bugünkü canlı piyasa rejimine göre uygulanmalı mı? Risklerini ve alternatifini analiz et.`,
+      tl(`Turnuva stratejisi "${row.name}" (${row.strategy_id}, karar: ${row.verdict}, OOS CAGR ${hurdleView(row).cagr}%${row.usd ? ' (USD)' : ''}, BIL üstü Sharpe ${hurdleView(row).sharpe}, MaxDD ${hurdleView(row).maxdd}%, güncel hedef: ${row.signal_summary}) bugünkü canlı piyasa rejimine göre uygulanmalı mı? Risklerini ve alternatifini analiz et.`, `Should the tournament strategy "${row.name}" (${row.strategy_id}, verdict: ${row.verdict}, OOS CAGR ${hurdleView(row).cagr}%${row.usd ? ' (USD)' : ''}, Sharpe over BIL ${hurdleView(row).sharpe}, MaxDD ${hurdleView(row).maxdd}%, current target: ${row.signal_summary}) be applied under today's live market regime? Analyze its risks and the alternative. Answer in English.`),
     );
   };
 
@@ -116,12 +117,12 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
 
         <div className="flex items-center gap-1.5 text-xs text-secondary-text">
           <ArrowUpDown className="h-3.5 w-3.5" />
-          <span>Sırala:</span>
+          <span>{tl('Sırala:', 'Sort by:')}</span>
           {(
             [
-              ['sharpe', 'BIL üstü Sharpe'],
+              ['sharpe', tl('BIL üstü Sharpe', 'Sharpe over BIL')],
               ['cagr', 'CAGR'],
-              ['maxdd', 'En Az Düşüş'],
+              ['maxdd', tl('En Az Düşüş', 'Smallest drawdown')],
               ['dsr', 'DSR'],
               ['recovery', 'Recovery'],
             ] as Array<[SortKey, string]>
@@ -147,15 +148,15 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border/60 text-[11px] uppercase tracking-wider text-secondary-text">
-              <th className="py-2 pr-3">Strateji</th>
-              <th className="px-2 py-2 text-center">Evren</th>
-              <th className="px-2 py-2 text-center">Karar</th>
+              <th className="py-2 pr-3">{tl('Strateji', 'Strategy')}</th>
+              <th className="px-2 py-2 text-center">{tl('Evren', 'Universe')}</th>
+              <th className="px-2 py-2 text-center">{tl('Karar', 'Decision')}</th>
               <th className="px-2 py-2 text-right">OOS CAGR</th>
-              <th className="px-2 py-2 text-right">BIL üstü Sharpe</th>
+              <th className="px-2 py-2 text-right">{tl('BIL üstü Sharpe', 'Sharpe over BIL')}</th>
               <th className="px-2 py-2 text-right">MaxDD</th>
               <th className="px-2 py-2 text-right">Recovery</th>
               <th className="px-2 py-2 text-right">DSR</th>
-              <th className="px-2 py-2">Güncel Sinyal</th>
+              <th className="px-2 py-2">{tl('Güncel Sinyal', 'Current signal')}</th>
               <th className="py-2 pl-2 text-right">Copilot</th>
             </tr>
           </thead>
@@ -193,7 +194,7 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
                 >
                   {fmtSigned(view.cagr)}%{row.usd ? ' USD' : ''}
                   {view.tlCagr !== undefined ? (
-                    <div className="text-[10px] font-normal text-secondary-text">TL {fmtSigned(view.tlCagr)}%</div>
+                    <div className="text-[10px] font-normal text-secondary-text">{tl('TL', 'TRY')} {fmtSigned(view.tlCagr)}%</div>
                   ) : null}
                 </td>
                 <td className="px-2 py-2.5 text-right font-mono text-foreground">
@@ -206,7 +207,7 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
                   {view.recovery.toFixed(2)}x
                 </td>
                 <td className="px-2 py-2.5 text-right font-mono text-secondary-text">
-                  %{row.oos.dsr_pct.toFixed(1)}
+                  {tl('%', '')}{row.oos.dsr_pct.toFixed(1)}{tl('', '%')}
                 </td>
                 <td className="max-w-[200px] px-2 py-2.5">
                   <span className="line-clamp-2 text-[11px] text-foreground/90">
@@ -217,11 +218,11 @@ export const TournamentLeaderboard: React.FC<TournamentLeaderboardProps> = ({ st
                   <button
                     type="button"
                     onClick={() => askCopilot(row)}
-                    aria-label={`${row.name} stratejisini Copilot'a sor`}
+                    aria-label={tl(`${row.name} stratejisini Copilot'a sor`, `Ask Copilot about the ${row.name} strategy`)}
                     className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
                   >
                     <Terminal className="h-3 w-3" />
-                    <span>Sor</span>
+                    <span>{tl('Sor', 'Ask')}</span>
                   </button>
                 </td>
               </tr>

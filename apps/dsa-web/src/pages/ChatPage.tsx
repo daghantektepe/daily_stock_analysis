@@ -32,6 +32,7 @@ import { findMatchingStockCode, includesStockCode, normalizeStockCode } from '..
 import { useStockIndex } from '../hooks/useStockIndex';
 import type { StockIndexItem } from '../types/stockIndex';
 import { useUiLanguage } from '../contexts/UiLanguageContext';
+import { tl } from '../i18n/inline';
 
 // Quick question examples shown on empty state
 type ActiveStockContext = Pick<ChatFollowUpContext, 'stock_code' | 'stock_name'>;
@@ -41,12 +42,12 @@ const QUICK_QUESTIONS: Array<{
   skill: string;
   stockContext?: ActiveStockContext;
 }> = [
-  { label: 'NVDA boğa trendi ve risk analizi', skill: 'bull_trend', stockContext: { stock_code: 'NVDA', stock_name: 'NVIDIA' } },
-  { label: 'THYAO.IS teknik görünüm ve momentum', skill: 'ma_golden_cross', stockContext: { stock_code: 'THYAO.IS', stock_name: 'Türk Hava Yolları' } },
-  { label: 'AAPL hacim kırılımı ve bilanço özeti', skill: 'volume_breakout', stockContext: { stock_code: 'AAPL', stock_name: 'Apple' } },
-  { label: 'ASELS.IS yatay bant ve destek/direnç analizi', skill: 'box_oscillation', stockContext: { stock_code: 'ASELS.IS', stock_name: 'Aselsan' } },
-  { label: 'MSFT büyüme kalitesi ve değerleme', skill: 'growth_quality', stockContext: { stock_code: 'MSFT', stock_name: 'Microsoft' } },
-  { label: 'SPY piyasa rejimi ve duygu döngüsü', skill: 'emotion_cycle', stockContext: { stock_code: 'SPY', stock_name: 'S&P 500 ETF' } },
+  { label: tl('NVDA boğa trendi ve risk analizi', 'NVDA bull trend and risk analysis'), skill: 'bull_trend', stockContext: { stock_code: 'NVDA', stock_name: 'NVIDIA' } },
+  { label: tl('THYAO.IS teknik görünüm ve momentum', 'THYAO.IS technical outlook and momentum'), skill: 'ma_golden_cross', stockContext: { stock_code: 'THYAO.IS', stock_name: tl('Türk Hava Yolları', 'Turkish Airlines') } },
+  { label: tl('AAPL hacim kırılımı ve bilanço özeti', 'AAPL volume breakout and earnings summary'), skill: 'volume_breakout', stockContext: { stock_code: 'AAPL', stock_name: 'Apple' } },
+  { label: tl('ASELS.IS yatay bant ve destek/direnç analizi', 'ASELS.IS range and support/resistance analysis'), skill: 'box_oscillation', stockContext: { stock_code: 'ASELS.IS', stock_name: 'Aselsan' } },
+  { label: tl('MSFT büyüme kalitesi ve değerleme', 'MSFT growth quality and valuation'), skill: 'growth_quality', stockContext: { stock_code: 'MSFT', stock_name: 'Microsoft' } },
+  { label: tl('SPY piyasa rejimi ve duygu döngüsü', 'SPY market regime and sentiment cycle'), skill: 'emotion_cycle', stockContext: { stock_code: 'SPY', stock_name: 'S&P 500 ETF' } },
 ];
 
 const MAX_SELECTED_SKILLS = 3;
@@ -105,13 +106,13 @@ const isStageDoneSuccessful = (status?: string): boolean => {
 const getStageDoneLabel = (step: ProgressStep): string => {
   const stage = step.stage || 'stage';
   if (step.message) return step.message;
-  if (isStageDoneSuccessful(step.status)) return `${stage} completed`;
+  if (isStageDoneSuccessful(step.status)) return tl(`${stage} tamamlandı`, `${stage} completed`);
   return `${stage} ${step.status || 'finished'}`;
 };
 
 const getPipelineBudgetSkippedLabel = (step: ProgressStep): string => {
   if (step.message) return step.message;
-  return `${step.stage || 'pipeline'} skipped: insufficient budget`;
+  return tl(`${step.stage || 'pipeline'} atlandı: süre veya kota yetmedi`, `${step.stage || 'pipeline'} skipped: insufficient budget`);
 };
 
 const isCompareStockMessage = (
@@ -269,7 +270,7 @@ const ChatPage: React.FC = () => {
 
   // Set page title
   useEffect(() => {
-    document.title = 'Ajan Sohbeti - DSA';
+    document.title = tl('Ajan Sohbeti - DSA', 'Agent chat - DSA');
   }, []);
 
   useEffect(() => {
@@ -310,18 +311,18 @@ const ChatPage: React.FC = () => {
           const codes = await systemConfigApi.removeFromWatchlist(existingStockCode);
           if (isMountedRef.current) {
             setWatchlistCodes(codes);
-            setWatchlistMessage(`İzleme listesinden kaldırıldı: ${stockCode}`);
+            setWatchlistMessage(tl(`İzleme listesinden kaldırıldı: ${stockCode}`, `Removed from watchlist: ${stockCode}`));
           }
         } else {
           const codes = await systemConfigApi.addToWatchlist(stockCode);
           if (isMountedRef.current) {
             setWatchlistCodes(codes);
-            setWatchlistMessage(`İzleme listesine eklendi: ${stockCode}`);
+            setWatchlistMessage(tl(`İzleme listesine eklendi: ${stockCode}`, `Added to watchlist: ${stockCode}`));
           }
         }
       } catch {
         if (isMountedRef.current) {
-          setWatchlistMessage('İşlem başarısız, lütfen tekrar deneyin');
+          setWatchlistMessage(tl('İşlem başarısız, lütfen tekrar deneyin', 'The action failed. Please try again'));
         }
       } finally {
         if (isMountedRef.current) {
@@ -498,7 +499,7 @@ const ChatPage: React.FC = () => {
         }
         const parsed = getParsedApiError(error);
         setContextCompressionLoaded(false);
-        setContextCompressionError(parsed.message || 'Bağlam sıkıştırma ayarları okunamadı');
+        setContextCompressionError(parsed.message || tl('Bağlam sıkıştırma ayarları okunamadı', 'Context compression settings could not be read'));
         console.error('Failed to load context compression setting:', error);
       });
 
@@ -534,7 +535,7 @@ const ChatPage: React.FC = () => {
       } catch (error) {
         const parsed = getParsedApiError(error);
         setContextCompressionEnabled(previousEnabled);
-        setContextCompressionError(parsed.message || 'Bağlam sıkıştırma ayarları kaydedilemedi');
+        setContextCompressionError(parsed.message || tl('Bağlam sıkıştırma ayarları kaydedilemedi', 'Context compression settings could not be saved'));
       } finally {
         setContextCompressionSaving(false);
       }
@@ -695,7 +696,7 @@ const ChatPage: React.FC = () => {
       const usedSkillIds = normalizeSelectedSkillIds(
         requestedSkillIds ?? selectedSkillIds,
       );
-      const usedSkillNames = usedSkillIds.length > 0 ? getSkillNames(usedSkillIds) : ['Genel'];
+      const usedSkillNames = usedSkillIds.length > 0 ? getSkillNames(usedSkillIds) : [tl('Genel', 'General')];
       const codexStockContext = agentStatus?.backend === 'codex_app_server'
         ? overrideStockContext
         : undefined;
@@ -807,7 +808,7 @@ const ChatPage: React.FC = () => {
 
   const downloadMessageAsMarkdown = useCallback((msg: Message) => {
     const skillLabel = getMessageSkillLabel(msg);
-    const heading = msg.role === 'user' ? '# Kullanıcı Mesajı' : `# AI Yanıtı${skillLabel ? ` · ${skillLabel}` : ''}`;
+    const heading = msg.role === 'user' ? tl('# Kullanıcı Mesajı', '# User message') : tl(`# AI Yanıtı${skillLabel ? ` · ${skillLabel}` : ''}`, `# AI reply${skillLabel ? ` · ${skillLabel}` : ''}`);
     const content = [heading, '', msg.content].join('\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -821,24 +822,24 @@ const ChatPage: React.FC = () => {
   }, []);
 
   const getCurrentStage = (steps: ProgressStep[]): string => {
-    if (steps.length === 0) return 'Bağlanıyor...';
+    if (steps.length === 0) return tl('Bağlanıyor...', 'Connecting...');
     const last = steps[steps.length - 1];
-    if (last.type === 'thinking') return last.message || 'AI düşünüyor...';
+    if (last.type === 'thinking') return last.message || tl('AI düşünüyor...', 'AI is thinking...');
     if (last.type === 'tool_start')
       return `${last.display_name || last.tool}...`;
     if (last.type === 'tool_done')
-      return `${last.display_name || last.tool} tamamlandı`;
+      return tl(`${last.display_name || last.tool} tamamlandı`, `${last.display_name || last.tool} completed`);
     if (last.type === 'stage_start')
-      return last.message || `Starting ${last.stage || 'stage'}...`;
+      return last.message || tl(`${last.stage || 'stage'} başlatılıyor...`, `Starting ${last.stage || 'stage'}...`);
     if (last.type === 'stage_done')
       return getStageDoneLabel(last);
     if (last.type === 'pipeline_timeout')
-      return last.message || `${last.stage || 'pipeline'} timed out`;
+      return last.message || tl(`${last.stage || 'pipeline'} zaman aşımına uğradı`, `${last.stage || 'pipeline'} timed out`);
     if (last.type === 'pipeline_budget_skipped')
       return getPipelineBudgetSkippedLabel(last);
     if (last.type === 'generating')
-      return last.message || 'Son analiz hazırlanıyor...';
-    return 'İşleniyor...';
+      return last.message || tl('Son analiz hazırlanıyor...', 'Preparing the final analysis...');
+    return tl('İşleniyor...', 'Processing...');
   };
 
   const renderThinkingBlock = (msg: Message) => {
@@ -849,7 +850,7 @@ const ChatPage: React.FC = () => {
       (sum, s) => sum + (s.duration || 0),
       0,
     );
-    const summary = `${toolSteps.length} araç çağrısı · ${totalDuration.toFixed(1)}s`;
+    const summary = tl(`${toolSteps.length} araç çağrısı · ${totalDuration.toFixed(1)}s`, `${toolSteps.length} tool calls · ${totalDuration.toFixed(1)}s`);
 
     return (
       <button
@@ -870,7 +871,7 @@ const ChatPage: React.FC = () => {
           />
         </svg>
         <span className="flex items-center gap-1.5">
-          <span className="opacity-60">Düşünme Süreci</span>
+          <span className="opacity-60">{tl('Düşünme Süreci', 'Thinking process')}</span>
           <span className="text-muted-text/50">·</span>
           <span className="opacity-50">{summary}</span>
         </span>
@@ -885,7 +886,7 @@ const ChatPage: React.FC = () => {
         let iconClass = 'chat-progress-dot-muted';
         let text = '';
         if (step.type === 'thinking') {
-          text = step.message || `Adım ${step.step}: Düşünme`;
+          text = step.message || tl(`Adım ${step.step}: Düşünme`, `Step ${step.step}: thinking`);
           statusClass = 'chat-progress-item-thinking';
           iconClass = 'chat-progress-dot-thinking';
         } else if (step.type === 'tool_start') {
@@ -897,7 +898,7 @@ const ChatPage: React.FC = () => {
           statusClass = step.success ? 'chat-progress-item-success' : 'chat-progress-item-danger';
           iconClass = step.success ? 'chat-progress-dot-success' : 'chat-progress-dot-danger';
         } else if (step.type === 'stage_start') {
-          text = step.message || `Starting ${step.stage || 'stage'}...`;
+          text = step.message || tl(`${step.stage || 'stage'} başlatılıyor...`, `Starting ${step.stage || 'stage'}...`);
           statusClass = 'chat-progress-item-thinking';
           iconClass = 'chat-progress-dot-thinking';
         } else if (step.type === 'stage_done') {
@@ -906,7 +907,7 @@ const ChatPage: React.FC = () => {
           statusClass = isSuccess ? 'chat-progress-item-success' : 'chat-progress-item-danger';
           iconClass = isSuccess ? 'chat-progress-dot-success' : 'chat-progress-dot-danger';
         } else if (step.type === 'pipeline_timeout') {
-          text = step.message || `${step.stage || 'pipeline'} timed out`;
+          text = step.message || tl(`${step.stage || 'pipeline'} zaman aşımına uğradı`, `${step.stage || 'pipeline'} timed out`);
           statusClass = 'chat-progress-item-danger';
           iconClass = 'chat-progress-dot-danger';
         } else if (step.type === 'pipeline_budget_skipped') {
@@ -914,7 +915,7 @@ const ChatPage: React.FC = () => {
           statusClass = 'chat-progress-item-muted';
           iconClass = 'chat-progress-dot-muted';
         } else if (step.type === 'generating') {
-          text = step.message || 'Analiz üretiliyor';
+          text = step.message || tl('Analiz üretiliyor', 'Generating the analysis');
           statusClass = 'chat-progress-item-generating';
           iconClass = 'chat-progress-dot-generating';
         } else {
@@ -940,12 +941,12 @@ const ChatPage: React.FC = () => {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          Geçmiş Sohbetler
+          {tl('Geçmiş Sohbetler', 'Past chats')}
         </h2>
         <button
           onClick={handleStartNewChat}
           className="rounded-lg p-1.5 text-muted-text transition-all hover:bg-white/10 hover:text-foreground"
-          aria-label="Yeni sohbet başlat"
+          aria-label={tl('Yeni sohbet başlat', 'Start a new chat')}
         >
           <svg
             className="w-4 h-4"
@@ -967,14 +968,14 @@ const ChatPage: React.FC = () => {
           <DashboardStateBlock
             loading
             compact
-            title="Sohbetler yükleniyor..."
+            title={tl('Sohbetler yükleniyor...', 'Loading chats...')}
             className="rounded-2xl border border-dashed border-border/50 bg-surface/30"
           />
         ) : sessions.length === 0 ? (
           <DashboardStateBlock
             compact
-            title="Henüz sohbet geçmişi yok"
-            description="Soru sorduğunuzda sohbet kayıtları burada saklanır."
+            title={tl('Henüz sohbet geçmişi yok', 'No chat history yet')}
+            description={tl('Soru sorduğunuzda sohbet kayıtları burada saklanır.', 'Your chats are saved here once you ask a question.')}
             className="rounded-2xl border border-dashed border-border/50 bg-surface/30"
           />
         ) : (
@@ -985,7 +986,7 @@ const ChatPage: React.FC = () => {
                   type="button"
                   onClick={() => handleSwitchSession(s.session_id)}
                   className={`session-item ${s.session_id === sessionId ? 'active' : ''}`}
-                  aria-label={`Sohbete geç: ${s.title}`}
+                  aria-label={tl(`Sohbete geç: ${s.title}`, `Open chat: ${s.title}`)}
                   aria-current={s.session_id === sessionId ? 'page' : undefined}
                 >
                   <div className="indicator" />
@@ -993,7 +994,7 @@ const ChatPage: React.FC = () => {
                     <span className="title">{s.title}</span>
                     <div className="mt-0.5 flex items-center gap-2">
                       <span className="meta">
-                        {s.message_count} mesaj
+                        {s.message_count} {tl('mesaj', 'messages')}
                       </span>
                       {s.last_active && (
                         <>
@@ -1012,7 +1013,7 @@ const ChatPage: React.FC = () => {
                   onClick={() => {
                     setDeleteConfirmId(s.session_id);
                   }}
-                  aria-label={`Sohbeti sil: ${s.title}`}
+                  aria-label={tl(`Sohbeti sil: ${s.title}`, `Delete chat: ${s.title}`)}
                 >
                   <svg
                     className="w-3.5 h-3.5"
@@ -1038,7 +1039,7 @@ const ChatPage: React.FC = () => {
 
   const selectedSkillSummary = selectedSkillIds.length > 0
     ? getSkillNames(selectedSkillIds).join(', ')
-    : 'Genel Analiz';
+    : tl('Genel Analiz', 'General analysis');
 
   return (
     <div
@@ -1069,10 +1070,10 @@ const ChatPage: React.FC = () => {
       {/* Delete confirmation dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteConfirmId)}
-        title="Sohbeti Sil"
-        message="Silinen sohbet geri alınamaz. Silmek istediğinize emin misiniz?"
-        confirmText="Sil"
-        cancelText="İptal"
+        title={tl('Sohbeti Sil', 'Delete chat')}
+        message={tl('Silinen sohbet geri alınamaz. Silmek istediğinize emin misiniz?', 'A deleted chat cannot be restored. Are you sure you want to delete it?')}
+        confirmText={tl('Sil', 'Delete')}
+        cancelText={tl('İptal', 'Cancel')}
         isDanger
         onConfirm={confirmDelete}
         onCancel={() => setDeleteConfirmId(null)}
@@ -1086,7 +1087,7 @@ const ChatPage: React.FC = () => {
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="md:hidden p-1.5 -ml-1 rounded-lg hover:bg-hover transition-colors text-secondary-text hover:text-foreground"
-                aria-label="Geçmiş Sohbetler"
+                aria-label={tl('Geçmiş Sohbetler', 'Past chats')}
               >
                 <svg
                   className="w-5 h-5"
@@ -1115,7 +1116,7 @@ const ChatPage: React.FC = () => {
                   d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
                 />
               </svg>
-              Ajan Sohbeti
+              {tl('Ajan Sohbeti', 'Agent chat')}
               {agentStatus ? (
                 <Badge
                   variant={agentStatus.backend === 'codex_app_server' ? 'warning' : 'history'}
@@ -1127,13 +1128,13 @@ const ChatPage: React.FC = () => {
             </h1>
             {messages.length > 0 && (
               <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
-                <Tooltip content="Sohbeti Markdown olarak dışa aktar">
+                <Tooltip content={tl('Sohbeti Markdown olarak dışa aktar', 'Export the chat as Markdown')}>
                   <span className="inline-flex">
                     <Button
                       variant="action-primary"
                       size="sm"
                       onClick={() => downloadSession(messages)}
-                      aria-label="Sohbeti Markdown olarak dışa aktar"
+                      aria-label={tl('Sohbeti Markdown olarak dışa aktar', 'Export the chat as Markdown')}
                     >
                       <svg
                         className="w-4 h-4"
@@ -1148,11 +1149,11 @@ const ChatPage: React.FC = () => {
                           d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                         />
                       </svg>
-                      Dışa Aktar
+                      {tl('Dışa Aktar', 'Export')}
                     </Button>
                   </span>
                 </Tooltip>
-                <Tooltip content="Yapılandırılmış bildirim kanalına/e-postaya gönder">
+                <Tooltip content={tl('Yapılandırılmış bildirim kanalına/e-postaya gönder', 'Send to the configured notification channel/email')}>
                   <span className="inline-flex">
                     <Button
                       variant="action-primary"
@@ -1165,18 +1166,18 @@ const ChatPage: React.FC = () => {
                         try {
                           const content = formatSessionAsMarkdown(messages);
                           await agentApi.sendChat(content);
-                          showSendFeedback({ type: 'success', message: 'Bildirim kanalına gönderildi' }, 3000);
+                          showSendFeedback({ type: 'success', message: tl('Bildirim kanalına gönderildi', 'Sent to the notification channel') }, 3000);
                         } catch (err) {
                           const parsed = getParsedApiError(err);
                           showSendFeedback({
                             type: 'error',
-                            message: parsed.message || 'Gönderim başarısız',
+                            message: parsed.message || tl('Gönderim başarısız', 'Sending failed'),
                           }, 5000);
                         } finally {
                           setSending(false);
                         }
                       }}
-                      aria-label="Bildirim kanalına/e-postaya gönder"
+                      aria-label={tl('Bildirim kanalına/e-postaya gönder', 'Send to the notification channel/email')}
                     >
                       {sending ? (
                         <svg
@@ -1213,7 +1214,7 @@ const ChatPage: React.FC = () => {
                           />
                         </svg>
                       )}
-                      Gönder
+                      {tl('Gönder', 'Send')}
                     </Button>
                   </span>
                 </Tooltip>
@@ -1244,7 +1245,7 @@ const ChatPage: React.FC = () => {
           {sendToast ? (
             <InlineAlert
               variant={sendToast.type === 'success' ? 'success' : 'danger'}
-              title={sendToast.type === 'success' ? 'Gönderildi' : 'Gönderim Hatası'}
+              title={sendToast.type === 'success' ? tl('Gönderildi', 'Sent') : tl('Gönderim Hatası', 'Sending error')}
               message={sendToast.message}
               className="max-w-md rounded-xl px-3 py-2 text-xs shadow-none"
             />
@@ -1263,7 +1264,7 @@ const ChatPage: React.FC = () => {
             {messages.length === 0 && !loading ? (
               <div className="flex h-full items-center justify-center">
                 <EmptyState
-                  title="Ajan Sohbetine Başla"
+                  title={tl('Ajan Sohbetine Başla', 'Start an agent chat')}
                   description={t(
                     agentStatus?.backend === 'codex_app_server'
                       ? 'chat.emptyDescriptionCodex'
@@ -1325,7 +1326,7 @@ const ChatPage: React.FC = () => {
                   >
                     {msg.role === 'assistant' && (skillLabel || msg.backend) && (
                       <div className="mb-2 flex flex-wrap gap-2">
-                        {skillLabel ? <Badge variant="info" className="chat-skill-badge shadow-none" aria-label={`Strateji: ${skillLabel}`}>
+                        {skillLabel ? <Badge variant="info" className="chat-skill-badge shadow-none" aria-label={tl(`Strateji: ${skillLabel}`, `Strategy: ${skillLabel}`)}>
                           <svg
                             className="w-3 h-3"
                             fill="none"
@@ -1372,9 +1373,9 @@ const ChatPage: React.FC = () => {
                             type="button"
                             onClick={() => downloadMessageAsMarkdown(msg)}
                             className="chat-copy-btn"
-                            aria-label="Bu mesajı Markdown olarak dışa aktar"
+                            aria-label={tl('Bu mesajı Markdown olarak dışa aktar', 'Export this message as Markdown')}
                           >
-                            Dışa Aktar
+                            {tl('Dışa Aktar', 'Export')}
                           </button>
                         </div>
                         <div className="chat-prose pr-20 sm:pr-24">
@@ -1432,7 +1433,7 @@ const ChatPage: React.FC = () => {
                   requestScrollToBottom('smooth');
                   scrollToBottom('smooth');
                 }}
-                aria-label="En yeni mesaja git"
+                aria-label={tl('En yeni mesaja git', 'Go to the latest message')}
               >
                 <svg
                   className="h-3.5 w-3.5"
@@ -1447,7 +1448,7 @@ const ChatPage: React.FC = () => {
                     d="M19 14l-7 7m0 0l-7-7m7 7V3"
                   />
                 </svg>
-                Yeni mesaj var
+                {tl('Yeni mesaj var', 'New message')}
               </button>
             </div>
           )}
@@ -1507,8 +1508,8 @@ const ChatPage: React.FC = () => {
               {isFollowUpContextLoading ? (
                 <InlineAlert
                   variant="info"
-                  title="Takip bağlamı yükleniyor"
-                  message="Geçmiş analiz bağlamı yükleniyor; sorunuzu hemen gönderebilirsiniz."
+                  title={tl('Takip bağlamı yükleniyor', 'Loading follow-up context')}
+                  message={tl('Geçmiş analiz bağlamı yükleniyor; sorunuzu hemen gönderebilirsiniz.', 'Loading the context of the past analysis; you can send your question right away.')}
                   className="rounded-xl px-3 py-2 text-xs shadow-none"
                 />
               ) : null}
@@ -1528,21 +1529,21 @@ const ChatPage: React.FC = () => {
                     onChange={(event) => void updateContextCompressionEnabled(event.target.checked)}
                     className="chat-skill-checkbox"
                   />
-                  <span className="font-medium">Bağlam Sıkıştırma</span>
-                  <span className="text-xs text-muted-text">Uzun sohbetlerde token tasarrufu</span>
+                  <span className="font-medium">{tl('Bağlam Sıkıştırma', 'Context compression')}</span>
+                  <span className="text-xs text-muted-text">{tl('Uzun sohbetlerde token tasarrufu', 'Saves tokens in long chats')}</span>
                 </label>
                 <span className="text-xs text-muted-text">
                   {contextCompressionSaving
                     ? 'Kaydediliyor...'
                     : contextCompressionEnabled
-                      ? 'Etkin'
-                      : 'Kapalı'}
+                      ? tl('Etkin', 'On')
+                      : tl('Kapalı', 'Off')}
                 </span>
               </div>
               {contextCompressionError ? (
                 <InlineAlert
                   variant="danger"
-                  title="Bağlam sıkıştırma ayarı kaydedilemedi"
+                  title={tl('Bağlam sıkıştırma ayarı kaydedilemedi', 'The context compression setting could not be saved')}
                   message={contextCompressionError}
                   className="rounded-xl px-3 py-2 text-xs shadow-none"
                 />
@@ -1552,14 +1553,14 @@ const ChatPage: React.FC = () => {
                   <button
                     type="button"
                     className="home-surface-button flex h-10 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm text-foreground md:hidden"
-                    aria-label={mobileSkillPickerOpen ? 'Strateji seçimini daralt' : 'Strateji seçimini aç'}
+                    aria-label={mobileSkillPickerOpen ? tl('Strateji seçimini daralt', 'Collapse the strategy selection') : tl('Strateji seçimini aç', 'Expand the strategy selection')}
                     aria-expanded={mobileSkillPickerOpen}
                     aria-controls="chat-skill-picker-panel"
                     onClick={() => setMobileSkillPickerOpen((open) => !open)}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <SlidersHorizontal className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                      <span className="flex-shrink-0 font-medium">Strateji</span>
+                      <span className="flex-shrink-0 font-medium">{tl('Strateji', 'Strategy')}</span>
                       <span className="truncate text-xs text-muted-text">{selectedSkillSummary}</span>
                     </span>
                     <ChevronDown
@@ -1579,7 +1580,7 @@ const ChatPage: React.FC = () => {
                     )}
                   >
                     <span className="text-xs text-muted-text font-medium uppercase tracking-wider flex-shrink-0 mt-1">
-                      Strateji
+                      {tl('Strateji', 'Strategy')}
                     </span>
                     <label className="flex items-center gap-1.5 text-sm cursor-pointer group mt-0.5">
                       <input
@@ -1593,7 +1594,7 @@ const ChatPage: React.FC = () => {
                       <span
                         className={`transition-colors text-sm ${selectedSkillIds.length === 0 ? 'text-foreground font-medium' : 'text-secondary-text group-hover:text-foreground'}`}
                       >
-                        Genel Analiz
+                        {tl('Genel Analiz', 'General analysis')}
                       </span>
                     </label>
                     {skills.map((s) => {
@@ -1643,7 +1644,7 @@ const ChatPage: React.FC = () => {
                   onClick={() => void handleToggleWatchlist(activeStockCode)}
                   className="text-[11px]"
                 >
-                  {stockInWatchlist(activeStockCode) ? 'İzleme Listesinden Çıkar' : 'İzleme Listesine Ekle'}
+                  {stockInWatchlist(activeStockCode) ? tl('İzleme Listesinden Çıkar', 'Remove from watchlist') : tl('İzleme Listesine Ekle', 'Add to watchlist')}
                 </Button>
                 {watchlistMessage && (
                   <span className="text-[11px] text-secondary-text animate-in fade-in">{watchlistMessage}</span>
@@ -1656,7 +1657,7 @@ const ChatPage: React.FC = () => {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Örn: NVDA veya THYAO.IS şu an alınır mı? (Gönder: Enter, Yeni satır: Shift+Enter)"
+                  placeholder={tl('Örn: NVDA veya THYAO.IS şu an alınır mı? (Gönder: Enter, Yeni satır: Shift+Enter)', 'E.g. Is NVDA or THYAO.IS a buy now? (Send: Enter, new line: Shift+Enter)')}
                   disabled={loading || !agentAvailable}
                   rows={1}
                   className="input-surface input-focus-glow flex-1 min-h-[44px] max-h-[200px] rounded-xl border bg-transparent px-4 py-2.5 text-sm transition-all focus:outline-none resize-none disabled:cursor-not-allowed disabled:opacity-60"
@@ -1684,7 +1685,7 @@ const ChatPage: React.FC = () => {
                     isLoading={loading}
                     className="btn-primary flex-shrink-0"
                   >
-                    Gönder
+                    {tl('Gönder', 'Send')}
                   </Button>
                 )}
               </div>

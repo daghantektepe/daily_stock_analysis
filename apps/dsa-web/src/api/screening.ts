@@ -1,6 +1,7 @@
 import apiClient from './index';
 import { systemConfigApi } from './systemConfig';
 import { toCamelCase } from './utils';
+import { tl } from '../i18n/inline';
 
 const SCREENING_SCREEN_TIMEOUT_MS = 180000;
 const SCREENING_REQUEST_TIMEOUT_MS = 300000;
@@ -457,7 +458,7 @@ export const screeningApi = {
     try {
       const status = await screeningApi.getStatus();
       if (!status.available) {
-        throw new Error('Hisse tarama kullanılamıyor. Strateji ayarlarını, veri bağımlılıklarını ve servis günlüklerini kontrol edin.');
+        throw new Error(tl('Hisse tarama kullanılamıyor. Strateji ayarlarını, veri bağımlılıklarını ve servis günlüklerini kontrol edin.', 'Stock screening is unavailable. Check the strategy settings, data dependencies and service logs.'));
       }
     } catch (error) {
       try {

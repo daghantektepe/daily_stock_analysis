@@ -39,25 +39,26 @@ import {
 } from '../api/screening';
 import { formatParsedApiError, getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
 import { AppPage, Button, InlineAlert, Select } from '../components/common';
+import { tl } from '../i18n/inline';
 
-const MARKETS = [{ id: 'cn', label: 'Çin A-Hisse' }];
+const MARKETS = [{ id: 'cn', label: tl('Çin A-Hisse', 'China A-shares') }];
 const SCREEN_TASK_STORAGE_KEY = 'dsa.screening.activeScreenTask.v1';
 const SCREEN_TASK_POLL_INTERVAL_MS = 2000;
 const CUSTOM_STRATEGY_OPTION_VALUE = '__custom_strategy__';
 const STRATEGY_CATEGORY_LABELS: Record<string, string> = {
-  framework: 'Genel',
-  income: 'Gelir',
+  framework: tl('Genel', 'General'),
+  income: tl('Gelir', 'Income'),
   momentum: 'Momentum',
-  quality: 'Kalite',
-  reversal: 'Dönüş',
+  quality: tl('Kalite', 'Quality'),
+  reversal: tl('Dönüş', 'Reversal'),
   trend: 'Trend',
-  value: 'Değer',
+  value: tl('Değer', 'Value'),
 };
 
 const formatStrategyCategory = (value?: string) => {
   const normalized = value?.trim();
   if (!normalized) {
-    return 'Özel';
+    return tl('Özel', 'Custom');
   }
   return STRATEGY_CATEGORY_LABELS[normalized.toLowerCase()] || normalized;
 };
@@ -111,16 +112,16 @@ const clearPersistedScreenTask = () => {
 };
 
 const isUnrecoverableScreenTaskError = (error: ParsedApiError) =>
-  error.title === 'Tarama Görevi Kurtarılamadı';
+  error.title === tl('Tarama Görevi Kurtarılamadı', 'Screening task could not be recovered');
 
 const formatRecoverableScreenTaskPollingError = (error: ParsedApiError) => {
   if (error.category === 'upstream_timeout') {
-    return 'Tarama görevi arka planda devam ediyor; durum sorgusu zaman aşımına uğradı, otomatik tekrar denenecek.';
+    return tl('Tarama görevi arka planda devam ediyor; durum sorgusu zaman aşımına uğradı, otomatik tekrar denenecek.', 'The screening task is still running in the background; the status request timed out and will be retried automatically.');
   }
   if (error.category === 'upstream_network' || error.category === 'local_connection_failed') {
-    return 'Tarama görevi arka planda devam ediyor; yerel sunucuya geçici olarak erişilemedi, tekrar denenecek.';
+    return tl('Tarama görevi arka planda devam ediyor; yerel sunucuya geçici olarak erişilemedi, tekrar denenecek.', 'The screening task is still running in the background; the local server is temporarily unreachable and will be retried.');
   }
-  return formatParsedApiError(error) || 'Tarama durumu geçici olarak alınamadı, otomatik tekrar denenecek.';
+  return formatParsedApiError(error) || tl('Tarama durumu geçici olarak alınamadı, otomatik tekrar denenecek.', 'The screening status is temporarily unavailable and will be retried automatically.');
 };
 
 const formatScore = (score: ScreeningCandidate['score']) => {
@@ -159,58 +160,58 @@ const formatPercent = (value: unknown) => {
 };
 
 const FACTOR_LABELS: Record<string, string> = {
-  value: 'Değerleme',
-  liquidity: 'Likidite',
+  value: tl('Değerleme', 'Valuation'),
+  liquidity: tl('Likidite', 'Liquidity'),
   momentum: 'Momentum',
-  reversal: 'Dönüş',
-  activity: 'Aktivite',
-  stability: 'İstikrar',
-  size: 'Büyüklük',
-  theme_heat: 'Tema Isısı',
-  topic_alignment: 'Tema Uyumu',
+  reversal: tl('Dönüş', 'Reversal'),
+  activity: tl('Aktivite', 'Activity'),
+  stability: tl('İstikrar', 'Stability'),
+  size: tl('Büyüklük', 'Size'),
+  theme_heat: tl('Tema Isısı', 'Theme heat'),
+  topic_alignment: tl('Tema Uyumu', 'Theme fit'),
 };
 
 const POST_TAG_LABELS: Record<string, string> = {
-  value_quality: 'Değer & Kalite',
-  controlled_reversal: 'Kontrollü Dönüş',
+  value_quality: tl('Değer & Kalite', 'Value & quality'),
+  controlled_reversal: tl('Kontrollü Dönüş', 'Controlled reversal'),
   momentum: 'Trend Momentum',
-  liquidity: 'Likidite',
+  liquidity: tl('Likidite', 'Liquidity'),
 };
 
 const HOTSPOT_QUALITY_LABELS: Record<string, string> = {
-  available: 'Kullanılabilir',
-  failed: 'Kullanılamıyor',
-  partial: 'Kısmi',
-  stale: 'Önbellek',
+  available: tl('Kullanılabilir', 'Available'),
+  failed: tl('Kullanılamıyor', 'Unavailable'),
+  partial: tl('Kısmi', 'Partial'),
+  stale: tl('Önbellek', 'Cache'),
 };
 
 const HOTSPOT_STAGE_LABELS: Record<string, string> = {
-  accelerating: 'Hızlanan Yükseliş',
-  cooling: 'Soğuma',
-  diverging: 'Ayrışma / Yüksek Hacim',
-  initial: 'İlk Hareket',
-  persistent_hot: 'Onaylı Yayılım',
-  warming: 'Onaylı Yayılım',
-  weakening: 'Zayıflama',
+  accelerating: tl('Hızlanan Yükseliş', 'Accelerating rise'),
+  cooling: tl('Soğuma', 'Cooling'),
+  diverging: tl('Ayrışma / Yüksek Hacim', 'Divergence / high volume'),
+  initial: tl('İlk Hareket', 'First move'),
+  persistent_hot: tl('Onaylı Yayılım', 'Confirmed spread'),
+  warming: tl('Onaylı Yayılım', 'Confirmed spread'),
+  weakening: tl('Zayıflama', 'Weakening'),
 };
 
 const HOTSPOT_ROLE_LABELS: Record<string, string> = {
-  core_leader: 'Ana Lider',
-  follower: 'Takipçi',
-  laggard: 'Geride Kalan',
-  leader: 'Ana Lider',
-  secondary: 'İkincil',
+  core_leader: tl('Ana Lider', 'Main leader'),
+  follower: tl('Takipçi', 'Follower'),
+  laggard: tl('Geride Kalan', 'Laggard'),
+  leader: tl('Ana Lider', 'Main leader'),
+  secondary: tl('İkincil', 'Secondary'),
 };
 
 const HOTSPOT_MISSING_FIELD_LABELS: Record<string, string> = {
-  canonical_topic: 'Standart Tema',
-  hotspot_constituents: 'Tema Hisseleri',
-  leader_stocks: 'Lider Hisseler',
-  live_stocks: 'Canlı Tema Fiyatları',
-  route: 'Gelişim Rotası',
-  source: 'Veri Kaynağı',
-  stocks: 'Tema Hisseleri',
-  timeline: 'Zaman Çizelgesi',
+  canonical_topic: tl('Standart Tema', 'Standard theme'),
+  hotspot_constituents: tl('Tema Hisseleri', 'Theme stocks'),
+  leader_stocks: tl('Lider Hisseler', 'Leading stocks'),
+  live_stocks: tl('Canlı Tema Fiyatları', 'Live theme quotes'),
+  route: tl('Gelişim Rotası', 'Development path'),
+  source: tl('Veri Kaynağı', 'Data source'),
+  stocks: tl('Tema Hisseleri', 'Theme stocks'),
+  timeline: tl('Zaman Çizelgesi', 'Timeline'),
 };
 
 const getHotspotStageLabel = (value: unknown) => {
@@ -224,14 +225,14 @@ const getHotspotStageLabel = (value: unknown) => {
 const getHotspotRoleLabel = (value: unknown) => {
   const text = String(value || '').trim();
   if (!text) {
-    return 'Tema Hisseleri';
+    return tl('Tema Hisseleri', 'Theme stocks');
   }
   return HOTSPOT_ROLE_LABELS[text.toLowerCase()] || text;
 };
 
 const getHotspotQualityLabel = (value: unknown) => {
   const text = String(value || '').trim();
-  return HOTSPOT_QUALITY_LABELS[text.toLowerCase()] || 'Beklemede';
+  return HOTSPOT_QUALITY_LABELS[text.toLowerCase()] || tl('Beklemede', 'Waiting');
 };
 
 const getLocalFactorReason = (item: ScreeningCandidate) => {
@@ -244,14 +245,14 @@ const getLocalFactorReason = (item: ScreeningCandidate) => {
     .slice(0, 2)
     .map((tag) => POST_TAG_LABELS[tag] || tag);
   if (factors.length > 0) {
-    return `Öne çıkan faktörler: ${factors.join(', ')}${tags.length > 0 ? `; Etiketler: ${tags.join(', ')}` : ''}`;
+    return tl(`Öne çıkan faktörler: ${factors.join(', ')}${tags.length > 0 ? `; Etiketler: ${tags.join(', ')}` : ''}`, `Leading factors: ${factors.join(', ')}${tags.length > 0 ? `; Etiketler: ${tags.join(', ')}` : ''}`);
   }
   return '';
 };
 
 const getCandidateReason = (item: ScreeningCandidate) => {
   if (item.llmThesis || item.llmScore != null) {
-    return item.reason || item.llmThesis || 'LLM göreceli sıralamayı tamamladı.';
+    return item.reason || item.llmThesis || tl('LLM göreceli sıralamayı tamamladı.', 'The LLM completed the relative ranking.');
   }
   const localReason = getLocalFactorReason(item);
   if (localReason) {
@@ -265,12 +266,12 @@ const getCandidateReason = (item: ScreeningCandidate) => {
   if (typeof summary === 'string') {
     return summary;
   }
-  return 'Özet yok; faktör ve risk ayrıntılarını inceleyin.';
+  return tl('Özet yok; faktör ve risk ayrıntılarını inceleyin.', 'No summary; review the factor and risk details.');
 };
 
 const getSignal = (item: ScreeningCandidate) => {
   const rawSignal = item.raw.action ?? item.raw.signal ?? item.raw.recommendation;
-  return typeof rawSignal === 'string' && rawSignal.trim() ? rawSignal : 'İzle';
+  return typeof rawSignal === 'string' && rawSignal.trim() ? rawSignal : tl('İzle', 'Watch');
 };
 
 const getFactorEntries = (item: ScreeningCandidate) =>
@@ -295,31 +296,31 @@ const truncateMessageDetail = (value: string, maxLength = MAX_MESSAGE_DETAIL_LEN
 
 const summarizeScreeningDiagnostic = (detail: string) => {
   if (/no_json_found|invalid_response|coverage below threshold/i.test(detail)) {
-    return 'Model geçerli bir yapılandırılmış sıralama döndürmedi';
+    return tl('Model geçerli bir yapılandırılmış sıralama döndürmedi', 'The model did not return a valid structured ranking');
   }
   if (/call_failed/i.test(detail)) {
-    return 'Model çağrısı başarısız';
+    return tl('Model çağrısı başarısız', 'Model call failed');
   }
   if (/trade_cal returned no open trading days/i.test(detail)) {
-    return 'İşlem takviminde açık piyasa günü bulunamadı';
+    return tl('İşlem takviminde açık piyasa günü bulunamadı', 'No open market day found in the trading calendar');
   }
   if (/too many requests|rate limit|http\s*429/i.test(detail)) {
-    return 'Çok sık istek gönderildi';
+    return tl('Çok sık istek gönderildi', 'Too many requests');
   }
   if (/403 forbidden|forbidden|access denied/i.test(detail)) {
-    return 'Erişim reddedildi';
+    return tl('Erişim reddedildi', 'Access denied');
   }
   if (/timeout|timed out/i.test(detail)) {
-    return 'İstek zaman aşımına uğradı';
+    return tl('İstek zaman aşımına uğradı', 'The request timed out');
   }
   if (/RemoteDisconnected|Connection aborted|ProtocolError|ConnectionPool|Max retries exceeded|ProxyError|NameResolutionError/i.test(detail)) {
-    return 'Ağ bağlantısı kesildi';
+    return tl('Ağ bağlantısı kesildi', 'The network connection was lost');
   }
   if (/missing .*api key|GEMINI_API_KEY|GOOGLE_API_KEY|gemini_api_key/i.test(detail)) {
-    return 'Kullanılabilir LLM API anahtarı eksik';
+    return tl('Kullanılabilir LLM API anahtarı eksik', 'No usable LLM API key');
   }
   if (/returned no data|empty/i.test(detail)) {
-    return 'Kullanılabilir veri dönmedi';
+    return tl('Kullanılabilir veri dönmedi', 'No usable data returned');
   }
 
   const withoutUrl = detail
@@ -347,22 +348,22 @@ const normalizeScreenMessageKey = (value: string) => {
 
 const formatEnrichmentSummary = (value: string) =>
   value
-    .replace(/DSA行情\s*[:：]\s*/gi, 'Piyasa: ')
-    .replace(/DSA新闻\s*[:：]\s*/gi, 'Haber: ')
-    .replace(/DSA事件\s*[:：]\s*/gi, 'Olay: ');
+    .replace(/DSA行情\s*[:：]\s*/gi, tl('Piyasa: ', 'Market: '))
+    .replace(/DSA新闻\s*[:：]\s*/gi, tl('Haber: ', 'News: '))
+    .replace(/DSA事件\s*[:：]\s*/gi, tl('Olay: ', 'Event: '));
 
 const formatScreenMessage = (value: string) => {
   if (/^DSA provider context applied \d+ of \d+ candidates/i.test(value)) {
     return '';
   }
   if (/^LLM ranking skipped:\s*no LLM config/i.test(value)) {
-    return 'Akıllı yeniden sıralama modeli ayarlı değil; deterministik faktör sıralaması kullanılıyor.';
+    return tl('Akıllı yeniden sıralama modeli ayarlı değil; deterministik faktör sıralaması kullanılıyor.', 'No smart re-ranking model is configured; the deterministic factor ranking is used.');
   }
   if (/^LLM ranking failed/i.test(value)) {
-    return `Akıllı yeniden sıralama tamamlanamadı (${summarizeScreeningDiagnostic(value)}); deterministik faktör puanı kullanılıyor.`;
+    return tl(`Akıllı yeniden sıralama tamamlanamadı (${summarizeScreeningDiagnostic(value)}); deterministik faktör puanı kullanılıyor.`, `Smart re-ranking could not be completed (${summarizeScreeningDiagnostic(value)}); the deterministic factor score is used.`);
   }
   if (/no_json_found|invalid_response|coverage below threshold|call_failed/i.test(value)) {
-    return `Akıllı yeniden sıralama tamamlanamadı (${summarizeScreeningDiagnostic(value)}); deterministik faktör puanı kullanılıyor.`;
+    return tl(`Akıllı yeniden sıralama tamamlanamadı (${summarizeScreeningDiagnostic(value)}); deterministik faktör puanı kullanılıyor.`, `Smart re-ranking could not be completed (${summarizeScreeningDiagnostic(value)}); the deterministic factor score is used.`);
   }
   if (/^(?:LLM ranking prompt|LLM context) truncated:/i.test(value)) {
     return '';
@@ -374,33 +375,33 @@ const formatScreenMessage = (value: string) => {
     return '';
   }
   if (/^Daily K-line enrichment row errors:/i.test(value)) {
-    return 'Bazı adayların günlük verisi eksik; sonuçlar mevcut verilerle oluşturuldu.';
+    return tl('Bazı adayların günlük verisi eksik; sonuçlar mevcut verilerle oluşturuldu.', 'Some candidates lack daily data; results were built from the available data.');
   }
   if (/^Daily K-line enrichment skipped:/i.test(value)) {
-    return 'İsteğe bağlı günlük veri tamamlaması yapılmadı; anlık veriler kullanıldı.';
+    return tl('İsteğe bağlı günlük veri tamamlaması yapılmadı; anlık veriler kullanıldı.', 'Optional daily data was not filled in; live data was used.');
   }
   if (/^Candidate context row errors:/i.test(value)) {
-    return 'Bazı adayların yardımcı verileri tamamlanamadı.';
+    return tl('Bazı adayların yardımcı verileri tamamlanamadı.', 'Supporting data for some candidates could not be completed.');
   }
   if (/^Industry\/concepts enrichment:/i.test(value)) {
-    return 'Bazı sektör veya tema bilgileri eksik.';
+    return tl('Bazı sektör veya tema bilgileri eksik.', 'Some sector or theme information is missing.');
   }
   if (/^DSA deep analysis failed for /i.test(value)) {
-    return 'Bazı adayların derin analizi tamamlanamadı.';
+    return tl('Bazı adayların derin analizi tamamlanamadı.', 'Deep analysis could not be completed for some candidates.');
   }
 
   const snapshotFallback = value.match(/^Snapshot source fallback:\s*(.+)$/i);
   if (snapshotFallback) {
     const parsed = parseSourceDiagnostic(snapshotFallback[1]);
     if (parsed) {
-      return `Yedek veri kaynağı: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`;
+      return tl(`Yedek veri kaynağı: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`, `Fallback data source: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`);
     }
-    return `Yedek veri kaynağı: ${summarizeScreeningDiagnostic(snapshotFallback[1])}`;
+    return tl(`Yedek veri kaynağı: ${summarizeScreeningDiagnostic(snapshotFallback[1])}`, `Fallback data source: ${summarizeScreeningDiagnostic(snapshotFallback[1])}`);
   }
 
   const parsed = parseSourceDiagnostic(value);
   if (parsed && KNOWN_SNAPSHOT_SOURCES.has(parsed.source.toLowerCase())) {
-    return `Yedek veri kaynağı: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`;
+    return tl(`Yedek veri kaynağı: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`, `Fallback data source: ${parsed.source} (${summarizeScreeningDiagnostic(parsed.detail)})`);
   }
   return truncateMessageDetail(value);
 };
@@ -433,9 +434,9 @@ const isRunningScreenTask = (status: string | undefined | null) => status === 'p
 const formatScreenTaskFailure = (value: string | null | undefined) => {
   const text = String(value || '').trim();
   if (!text) {
-    return 'Tarama görevi başarısız oldu, lütfen tekrar deneyin.';
+    return tl('Tarama görevi başarısız oldu, lütfen tekrar deneyin.', 'The screening task failed. Please try again.');
   }
-  return `Tarama görevi başarısız: ${summarizeScreeningDiagnostic(text)}`;
+  return tl(`Tarama görevi başarısız: ${summarizeScreeningDiagnostic(text)}`, `The screening task failed: ${summarizeScreeningDiagnostic(text)}`);
 };
 
 const SCREENING_HOTSPOT_NO_CACHE_HINT = 'No cached Screening hotspot snapshot. Click refresh to fetch live hotspots.';
@@ -448,13 +449,13 @@ const formatHotspotEmptyMessage = (result: ScreeningHotspotsResponse) => {
     return message;
   }
   if (message === SCREENING_HOTSPOT_NO_CACHE_HINT) {
-    return 'Önbellekte sıcak tema yok';
+    return tl('Önbellekte sıcak tema yok', 'No hot themes in the cache');
   }
   const sourceError = sourceErrors[0];
   if (sourceError) {
-    return `Sıcak temalar için veri alınamadı: ${summarizeScreeningDiagnostic(sourceError)}`;
+    return tl(`Sıcak temalar için veri alınamadı: ${summarizeScreeningDiagnostic(sourceError)}`, `No data for hot themes: ${summarizeScreeningDiagnostic(sourceError)}`);
   }
-  return 'Sıcak temalar için veri alınamadı';
+  return tl('Sıcak temalar için veri alınamadı', 'No data for hot themes');
 };
 
 const ScreenAlertMessage: React.FC<{ messages: string[] }> = ({ messages }) => {
@@ -494,16 +495,16 @@ const getRiskClassName = (riskLevel: string | undefined) => {
 };
 
 const getRiskLabel = (riskLevel: string | undefined) => {
-  if (riskLevel === 'high') return 'Yüksek';
-  if (riskLevel === 'medium') return 'Orta';
-  if (riskLevel === 'low') return 'Düşük';
-  return 'Değerlendirilecek';
+  if (riskLevel === 'high') return tl('Yüksek', 'High');
+  if (riskLevel === 'medium') return tl('Orta', 'Medium');
+  if (riskLevel === 'low') return tl('Düşük', 'Low');
+  return tl('Değerlendirilecek', 'To be evaluated');
 };
 
 const getRouteTimeLabel = (item: ScreeningHotspotDetail['route'][number]) => {
   const rawTime = item.publishedAt || item.date || item.time || '';
   if (!rawTime) {
-    return 'Zaman bekleniyor';
+    return tl('Zaman bekleniyor', 'Waiting for time');
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(rawTime)) {
     return rawTime;
@@ -525,46 +526,46 @@ const formatHotspotRouteTitle = (value: string) => {
   const text = String(value || '').trim();
   const normalized = text.toLowerCase();
   if (normalized === 'current fermentation') {
-    return 'Aktif Gelişim';
+    return tl('Aktif Gelişim', 'Active development');
   }
   if (normalized === 'news catalyst') {
-    return 'Haber Katalizörü';
+    return tl('Haber Katalizörü', 'News catalyst');
   }
-  return text || 'Tema Hareketi';
+  return text || tl('Tema Hareketi', 'Theme move');
 };
 
 const formatHotspotRouteDescription = (value: string) => {
   const text = String(value || '').trim();
   if (!text) {
-    return 'Ek açıklama yok.';
+    return tl('Ek açıklama yok.', 'No further description.');
   }
   const parts = text.split(/\s*;\s*/).map((part) => part.trim()).filter(Boolean);
   if (parts.some((part) => /\b(?:heat|stage|leaders?)\b/i.test(part))) {
     const localized = parts.map((part) => {
       const heat = part.match(/^(.*?)\s+heat\s+(-?\d+(?:\.\d+)?)$/i);
       if (heat) {
-        return `${heat[1]} Isı ${formatNumber(heat[2], 1)}`;
+        return tl(`${heat[1]} Isı ${formatNumber(heat[2], 1)}`, `${heat[1]} heat ${formatNumber(heat[2], 1)}`);
       }
       const stage = part.match(/^stage\s+(.+)$/i);
       if (stage) {
-        return `Aşama: ${getHotspotStageLabel(stage[1])}`;
+        return tl(`Aşama: ${getHotspotStageLabel(stage[1])}`, `Stage: ${getHotspotStageLabel(stage[1])}`);
       }
       const leaders = part.match(/^leaders?\s+(.+)$/i);
       if (leaders) {
-        return `Liderler: ${leaders[1].split(/\s*,\s*/).filter(Boolean).join(', ')}`;
+        return tl(`Liderler: ${leaders[1].split(/\s*,\s*/).filter(Boolean).join(', ')}`, `Leaders: ${leaders[1].split(/\s*,\s*/).filter(Boolean).join(', ')}`);
       }
       return part;
     });
     return `${localized.join(', ')}.`;
   }
   if (/Dsa[A-Z]|Provider\b|stock_board_|concept_constituents|leader_stocks|last_good_cache/i.test(text)) {
-    return 'Sıcak tema verilerinde yeni güncelleme var.';
+    return tl('Sıcak tema verilerinde yeni güncelleme var.', 'Hot theme data has a new update.');
   }
   return text;
 };
 
 const getHotspotMissingFieldLabels = (values: string[] | undefined) => {
-  const labels = (values || []).map((value) => HOTSPOT_MISSING_FIELD_LABELS[String(value).trim().toLowerCase()] || 'Kısmi Ayrıntı');
+  const labels = (values || []).map((value) => HOTSPOT_MISSING_FIELD_LABELS[String(value).trim().toLowerCase()] || tl('Kısmi Ayrıntı', 'Partial details'));
   return [...new Set(labels)];
 };
 
@@ -572,27 +573,27 @@ const formatHotspotDiagnostic = (value: string) => {
   const text = String(value || '').trim();
   const timeoutSeconds = text.match(/timed out after\s*(\d+(?:\.\d+)?)s/i);
   if (timeoutSeconds) {
-    return `Tema detayı zaman aşımına uğradı (${timeoutSeconds[1]} sn)`;
+    return tl(`Tema detayı zaman aşımına uğradı (${timeoutSeconds[1]} sn)`, `Theme details timed out (${timeoutSeconds[1]} s)`);
   }
   if (/timeout|timed out/i.test(text)) {
-    return 'Tema detayı zaman aşımına uğradı';
+    return tl('Tema detayı zaman aşımına uğradı', 'Theme details timed out');
   }
   if (/RemoteDisconnected|Connection aborted|ProtocolError|ConnectionPool|Max retries exceeded|ProxyError|NameResolutionError/i.test(text)) {
-    return 'Tema veri kaynağı bağlantısı kesildi';
+    return tl('Tema veri kaynağı bağlantısı kesildi', 'The theme data source connection was lost');
   }
   if (/eastmoney_hotspot_unavailable|returned no data|no live hotspot rows|\bempty\b/i.test(text)) {
-    return 'Tema veri kaynağı veri döndürmedi';
+    return tl('Tema veri kaynağı veri döndürmedi', 'The theme data source returned no data');
   }
   if (/rate limit|too many requests|http\s*429/i.test(text)) {
-    return 'Tema verisi isteği çok sık gönderildi';
+    return tl('Tema verisi isteği çok sık gönderildi', 'Theme data was requested too often');
   }
   if (/Dsa[A-Z]|Provider\b|stock_board_|concept_constituents|leader_stocks|last_good_cache|^[a-z0-9_.:-]+$/i.test(text)) {
-    return 'Bazı tema verileri geçici olarak kullanılamıyor';
+    return tl('Bazı tema verileri geçici olarak kullanılamıyor', 'Some theme data is temporarily unavailable');
   }
   if (/[\u0080-\uFFFF]/.test(text)) {
     return truncateMessageDetail(text);
   }
-  return 'Bazı tema verileri geçici olarak kullanılamıyor';
+  return tl('Bazı tema verileri geçici olarak kullanılamıyor', 'Some theme data is temporarily unavailable');
 };
 
 const getHotspotDiagnosticMessages = (values: string[] | undefined) =>
@@ -612,10 +613,10 @@ const hasHotspotDetailDegradation = (detail: ScreeningHotspotDetail) => {
 const getHotspotFallbackLabel = (detail: ScreeningHotspotDetail) => {
   if (detail.stale || detail.cacheUsed) {
     return detail.staleAgeHours != null
-      ? `Önbellek yedeği ${formatNumber(detail.staleAgeHours, 1)}s`
-      : 'Önbellek yedeği';
+      ? tl(`Önbellek yedeği ${formatNumber(detail.staleAgeHours, 1)}s`, `Cached fallback ${formatNumber(detail.staleAgeHours, 1)}s`)
+      : tl('Önbellek yedeği', 'Cached fallback');
   }
-  return 'Yedek veri kaynağı';
+  return tl('Yedek veri kaynağı', 'Fallback data source');
 };
 
 const getHotspotSummaryText = (detail: ScreeningHotspotDetail, hotspot?: ScreeningHotspot) => {
@@ -628,13 +629,13 @@ const getHotspotSummaryText = (detail: ScreeningHotspotDetail, hotspot?: Screeni
     : [];
   const parts: string[] = [];
   if (heatScore != null && !Number.isNaN(Number(heatScore))) {
-    parts.push(`Isı ${formatNumber(heatScore, 1)}`);
+    parts.push(tl(`Isı ${formatNumber(heatScore, 1)}`, `Heat ${formatNumber(heatScore, 1)}`));
   }
   if (stage) {
-    parts.push(`Aşama ${getHotspotStageLabel(stage)}`);
+    parts.push(tl(`Aşama ${getHotspotStageLabel(stage)}`, `Stage ${getHotspotStageLabel(stage)}`));
   }
   if (leaders.length > 0) {
-    parts.push(`Liderler ${leaders.join(', ')}`);
+    parts.push(tl(`Liderler ${leaders.join(', ')}`, `Leaders ${leaders.join(', ')}`));
   }
   if (parts.length > 0) {
     return `${detail.name || detail.canonicalTopic || detail.topic}: ${parts.join(', ')}.`;
@@ -643,18 +644,18 @@ const getHotspotSummaryText = (detail: ScreeningHotspotDetail, hotspot?: Screeni
   if (summary && !/\b(?:heat|stage|leaders?|quality status|available|partial|stale|failed)\b|Dsa[A-Z]|Provider\b|stock_board_/i.test(summary)) {
     return summary;
   }
-  return 'Tema ayrıntıları yüklendi.';
+  return tl('Tema ayrıntıları yüklendi.', 'Theme details loaded.');
 };
 
 const buildHotspotPreviewDetail = (hotspot: ScreeningHotspot): ScreeningHotspotDetail => {
   const leaders = (hotspot.leaders || []).map((value) => String(value).trim()).filter(Boolean);
   const stage = getHotspotStageLabel(hotspot.stage || hotspot.state);
-  const descriptionParts = [`${hotspot.name || hotspot.topic} Isı ${formatHotspotMetric(hotspot.heatScore)}`];
+  const descriptionParts = [tl(`${hotspot.name || hotspot.topic} Isı ${formatHotspotMetric(hotspot.heatScore)}`, `${hotspot.name || hotspot.topic} heat ${formatHotspotMetric(hotspot.heatScore)}`)];
   if (stage) {
-    descriptionParts.push(`Aşama ${stage}`);
+    descriptionParts.push(tl(`Aşama ${stage}`, `Stage ${stage}`));
   }
   if (leaders.length > 0) {
-    descriptionParts.push(`Liderler ${leaders.slice(0, 3).join(', ')}`);
+    descriptionParts.push(tl(`Liderler ${leaders.slice(0, 3).join(', ')}`, `Leaders ${leaders.slice(0, 3).join(', ')}`));
   }
   const stocks = (hotspot.leaderStocks || []).slice(0, 10);
   return {
@@ -668,7 +669,7 @@ const buildHotspotPreviewDetail = (hotspot: ScreeningHotspot): ScreeningHotspotD
       stage: hotspot.stage || hotspot.state,
       leaders,
     },
-    route: [{ title: 'Aktif Gelişim', description: `${descriptionParts.join(', ')}.` }],
+    route: [{ title: tl('Aktif Gelişim', 'Active development'), description: `${descriptionParts.join(', ')}.` }],
     stocks,
     stockCount: hotspot.sampleStockCount ?? stocks.length,
     sourceErrors: hotspot.sourceErrors,
@@ -711,7 +712,7 @@ const getHotspotRouteItems = (detail: ScreeningHotspotDetail) => {
 
 const formatHotspotMetric = (value: unknown, digits = 1) => {
   const formatted = formatNumber(value, digits);
-  return formatted === '-' ? 'İzleniyor' : formatted;
+  return formatted === '-' ? tl('İzleniyor', 'Watching') : formatted;
 };
 
 const getHotspotLeadersText = (item: ScreeningHotspot) => {
@@ -719,24 +720,24 @@ const getHotspotLeadersText = (item: ScreeningHotspot) => {
   if (leaders.length > 0) {
     return leaders.slice(0, 2).join(', ');
   }
-  return 'İzleniyor';
+  return tl('İzleniyor', 'Watching');
 };
 
 const getHotspotSampleText = (item: ScreeningHotspot) => {
   if (item.sampleStockCount == null || Number.isNaN(Number(item.sampleStockCount))) {
-    return 'Aktif hisseler izleniyor';
+    return tl('Aktif hisseler izleniyor', 'Watching active stocks');
   }
-  return `${item.sampleStockCount} hisse`;
+  return tl(`${item.sampleStockCount} hisse`, `${item.sampleStockCount} stocks`);
 };
 
 const formatStockChangeText = (value: unknown) => {
   const formatted = formatNumber(value);
-  return formatted === '-' ? 'Fiyat Yok' : `${formatted}%`;
+  return formatted === '-' ? tl('Fiyat Yok', 'No price') : `${formatted}%`;
 };
 
 const formatHotspotUpdatedAt = (value: string | null) => {
   if (!value) {
-    return 'Yenilenmeli';
+    return tl('Yenilenmeli', 'Needs refresh');
   }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
@@ -757,12 +758,12 @@ const getHotspotStrength = (item: ScreeningHotspot, index: number) => {
   const heat = Number(item.heatScore ?? 0);
   const changePct = Number(item.changePct ?? 0);
   if (index === 0 || heat >= 90 || changePct >= 8) {
-    return { label: 'Güçlü Lider', className: 'bg-red-500/10 text-red-500' };
+    return { label: tl('Güçlü Lider', 'Strong leader'), className: 'bg-red-500/10 text-red-500' };
   }
   if (heat >= 80 || changePct >= 5) {
-    return { label: 'Güçlü', className: 'bg-blue-500/10 text-blue-500' };
+    return { label: tl('Güçlü', 'Strong'), className: 'bg-blue-500/10 text-blue-500' };
   }
-  return { label: 'Pozitif', className: 'bg-cyan/10 text-cyan' };
+  return { label: tl('Pozitif', 'Positive'), className: 'bg-cyan/10 text-cyan' };
 };
 
 const HOTSPOT_ICON_RULES: Array<{
@@ -833,14 +834,14 @@ const StockScreeningPage: React.FC = () => {
   const [strategyLoadError, setStrategyLoadError] = useState('');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(restoredTask?.taskId ?? null);
   const [taskProgress, setTaskProgress] = useState(restoredTask?.taskId ? 10 : 0);
-  const [taskMessage, setTaskMessage] = useState(restoredTask?.taskId ? 'Tarama görevi durumu geri yükleniyor...' : '');
+  const [taskMessage, setTaskMessage] = useState(restoredTask?.taskId ? tl('Tarama görevi durumu geri yükleniyor...', 'Restoring the screening task status...') : '');
 
   const selectedStrategy = useMemo(() => strategies.find((item) => item.id === strategy), [strategies, strategy]);
-  const selectedStrategyTitle = selectedStrategy?.name || selectedStrategy?.title || 'Özel Strateji';
+  const selectedStrategyTitle = selectedStrategy?.name || selectedStrategy?.title || tl('Özel Strateji', 'Custom strategy');
   const selectedStrategyTag = formatStrategyCategory(
     selectedStrategy?.category || selectedStrategy?.tag || selectedStrategy?.tags?.[0],
   );
-  const displayedStrategy = selectedStrategy ? selectedStrategyTitle : `Özel Strateji (${strategy})`;
+  const displayedStrategy = selectedStrategy ? selectedStrategyTitle : tl(`Özel Strateji (${strategy})`, `Custom strategy (${strategy})`);
   const screenMessages = useMemo(() => getScreenMessages(screenMeta), [screenMeta]);
   const selectedHotspot = useMemo(
     () => hotspots.find((item) => item.topic === selectedHotspotTopic),
@@ -851,10 +852,10 @@ const StockScreeningPage: React.FC = () => {
   const alertMessages = llmFailed
     ? screenMessages.length > 0
       ? screenMessages
-      : ['Akıllı yeniden sıralama tamamlanmadı; adaylar deterministik faktör puanıyla sıralandı.']
+      : [tl('Akıllı yeniden sıralama tamamlanmadı; adaylar deterministik faktör puanıyla sıralandı.', 'Smart re-ranking was not completed; candidates are ranked by the deterministic factor score.')]
     : screenMessages;
   const isScreeningEnabled = enabled && available;
-  const statusText = isScreeningEnabled ? 'Hisse Tarama Etkin' : 'Hisse Tarama Kapalı';
+  const statusText = isScreeningEnabled ? tl('Hisse Tarama Etkin', 'Stock screening is on') : tl('Hisse Tarama Kapalı', 'Stock screening is off');
 
   const applyScreenResult = useCallback((result: ScreeningScreenResponse) => {
     const nextCandidates = result.candidates || [];
@@ -912,9 +913,9 @@ const StockScreeningPage: React.FC = () => {
       };
       setHotspotDetail(options.includeSearch ? detail : cacheableDetail);
       if (options.includeSearch && detail.newsSearchStatus === 'no_results') {
-        setHotspotDetailError('Bu tema için güncel haber bulunamadı.');
+        setHotspotDetailError(tl('Bu tema için güncel haber bulunamadı.', 'No recent news found for this theme.'));
       } else if (options.includeSearch && detail.newsSearchStatus !== 'available') {
-        setHotspotDetailError('Haber araması başarısız oldu, lütfen tekrar deneyin.');
+        setHotspotDetailError(tl('Haber araması başarısız oldu, lütfen tekrar deneyin.', 'The news search failed. Please try again.'));
       }
     } catch (err) {
       if (!canApplyRequest()) {
@@ -925,7 +926,7 @@ const StockScreeningPage: React.FC = () => {
       }
       setHotspotDetailError(toApiErrorMessage(
         err,
-        options.includeSearch ? 'Haber araması başarısız oldu, lütfen tekrar deneyin.' : 'Tema ayrıntıları yüklenemedi, lütfen tekrar deneyin.',
+        options.includeSearch ? tl('Haber araması başarısız oldu, lütfen tekrar deneyin.', 'The news search failed. Please try again.') : tl('Tema ayrıntıları yüklenemedi, lütfen tekrar deneyin.', 'Theme details could not be loaded. Please try again.'),
       ));
     } finally {
       if (isCurrentRequest()) {
@@ -949,7 +950,7 @@ const StockScreeningPage: React.FC = () => {
       }
     } catch (err) {
       setStrategies([]);
-      setStrategyLoadError(err instanceof Error ? err.message : 'Strateji listesi yüklenemedi');
+      setStrategyLoadError(err instanceof Error ? err.message : tl('Strateji listesi yüklenemedi', 'The strategy list could not be loaded'));
     } finally {
       setLoadingStrategies(false);
     }
@@ -989,7 +990,7 @@ const StockScreeningPage: React.FC = () => {
         setHotspotError(formatHotspotEmptyMessage(result));
       }
     } catch (err) {
-      setHotspotError(toApiErrorMessage(err, 'Sıcak temalar yüklenemedi, lütfen tekrar deneyin.'));
+      setHotspotError(toApiErrorMessage(err, tl('Sıcak temalar yüklenemedi, lütfen tekrar deneyin.', 'Hot themes could not be loaded. Please try again.')));
     } finally {
       setLoadingHotspots(false);
     }
@@ -1121,7 +1122,7 @@ const StockScreeningPage: React.FC = () => {
           applyScreenResult(task.result);
           setError('');
         } else {
-          setError('Tarama tamamlandı ancak sunucu aday sonucu döndürmedi.');
+          setError(tl('Tarama tamamlandı ancak sunucu aday sonucu döndürmedi.', 'Screening finished, but the server returned no candidates.'));
           setCandidates([]);
           setScreenMeta(null);
         }
@@ -1144,7 +1145,7 @@ const StockScreeningPage: React.FC = () => {
         return;
       }
 
-      setError(`Tarama görevi bilinmeyen durum döndürdü: ${task.status || 'unknown'}`);
+      setError(tl(`Tarama görevi bilinmeyen durum döndürdü: ${task.status || 'unknown'}`, `The screening task returned an unknown status: ${task.status || 'unknown'}`));
       finishTask();
     }
 
@@ -1161,7 +1162,7 @@ const StockScreeningPage: React.FC = () => {
         }
         const parsedError = getParsedApiError(err);
         if (isUnrecoverableScreenTaskError(parsedError)) {
-          setError(formatParsedApiError(parsedError) || 'Tarama görevi kurtarılamadı, lütfen yeniden başlatın.');
+          setError(formatParsedApiError(parsedError) || tl('Tarama görevi kurtarılamadı, lütfen yeniden başlatın.', 'The screening task could not be recovered. Please start it again.'));
           setCandidates([]);
           setScreenMeta(null);
           finishTask();
@@ -1200,7 +1201,7 @@ const StockScreeningPage: React.FC = () => {
         setEnabled(false);
         setAvailable(false);
       }
-      setError(err instanceof Error ? err.message : 'Hisse tarama etkinleştirilemedi');
+      setError(err instanceof Error ? err.message : tl('Hisse tarama etkinleştirilemedi', 'Stock screening could not be enabled'));
     } finally {
       setEnabling(false);
     }
@@ -1232,7 +1233,7 @@ const StockScreeningPage: React.FC = () => {
     setError('');
     setScreenMeta(null);
     setTaskProgress(0);
-    setTaskMessage('Tarama görevi gönderiliyor...');
+    setTaskMessage(tl('Tarama görevi gönderiliyor...', 'Submitting the screening task...'));
     try {
       const task = await screeningApi.startScreen({ market, strategy, maxResults });
       persistScreenTask({
@@ -1243,11 +1244,11 @@ const StockScreeningPage: React.FC = () => {
       });
       setActiveTaskId(task.taskId);
       setTaskProgress(0);
-      setTaskMessage(task.message || 'Tarama görevi gönderildi');
+      setTaskMessage(task.message || tl('Tarama görevi gönderildi', 'Screening task submitted'));
     } catch (err) {
       setCandidates([]);
       setLoading(false);
-      setError(toApiErrorMessage(err, 'Tarama görevi gönderilemedi, lütfen tekrar deneyin.'));
+      setError(toApiErrorMessage(err, tl('Tarama görevi gönderilemedi, lütfen tekrar deneyin.', 'The screening task could not be submitted. Please try again.')));
     }
   };
 
@@ -1258,7 +1259,7 @@ const StockScreeningPage: React.FC = () => {
           <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-cyan text-cyan shadow-[0_0_24px_hsl(var(--primary)/0.18)]">
             <PlusCircle className="h-4 w-4" />
           </span>
-          <h1 className="text-2xl font-bold tracking-normal text-foreground">Hisse Tarama</h1>
+          <h1 className="text-2xl font-bold tracking-normal text-foreground">{tl('Hisse Tarama', 'Stock screening')}</h1>
         </div>
 
         <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-border/70 bg-card/80 px-4 py-2 text-sm shadow-soft-card">
@@ -1270,11 +1271,11 @@ const StockScreeningPage: React.FC = () => {
       {!enabled ? (
         <InlineAlert
           variant="info"
-          title="Hisse Tarama Kapalı"
-          message="Hisse tarama stratejilerini çalıştırmak için etkinleştirin."
+          title={tl('Hisse Tarama Kapalı', 'Stock screening is off')}
+          message={tl('Hisse tarama stratejilerini çalıştırmak için etkinleştirin.', 'Enable stock screening to run its strategies.')}
           action={
-            <Button size="sm" isLoading={enabling} loadingText="Etkinleştiriliyor..." onClick={() => void handleEnable()}>
-              Taramayı Etkinleştir
+            <Button size="sm" isLoading={enabling} loadingText={tl('Etkinleştiriliyor...', 'Enabling...')} onClick={() => void handleEnable()}>
+              {tl('Taramayı Etkinleştir', 'Enable screening')}
             </Button>
           }
         />
@@ -1283,12 +1284,12 @@ const StockScreeningPage: React.FC = () => {
       {enabled && !available ? (
         <InlineAlert
           variant="warning"
-          title="Hisse Tarama Kullanılamıyor"
-          message="Lütfen arka uç günlüklerini, strateji dosyalarını ve veri bağımlılıklarını kontrol edip servisi yeniden başlatın."
+          title={tl('Hisse Tarama Kullanılamıyor', 'Stock screening is unavailable')}
+          message={tl('Lütfen arka uç günlüklerini, strateji dosyalarını ve veri bağımlılıklarını kontrol edip servisi yeniden başlatın.', 'Check the backend logs, strategy files and data dependencies, then restart the service.')}
         />
       ) : null}
 
-      {error ? <InlineAlert variant="danger" title="Çağrı Başarısız" message={error} /> : null}
+      {error ? <InlineAlert variant="danger" title={tl('Çağrı Başarısız', 'Call failed')} message={error} /> : null}
 
       <section className="rounded-2xl border border-border/80 bg-card/95 p-4 shadow-soft-card">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
@@ -1296,7 +1297,7 @@ const StockScreeningPage: React.FC = () => {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-500/10 text-orange-500 shadow-[0_10px_30px_rgba(249,115,22,0.16)]">
               <Flame className="h-5 w-5" />
             </span>
-            <h2 className="text-lg font-bold tracking-normal text-foreground">Sıcak Temalar</h2>
+            <h2 className="text-lg font-bold tracking-normal text-foreground">{tl('Sıcak Temalar', 'Hot themes')}</h2>
           </div>
           <div className="flex flex-col items-start gap-2 lg:items-end">
             <div className="flex flex-wrap items-center gap-2">
@@ -1307,7 +1308,7 @@ const StockScreeningPage: React.FC = () => {
                 onClick={toggleHotspotsExpanded}
               >
                 <Bookmark className="h-4 w-4" />
-                {hotspotsExpanded ? 'Temaları Gizle' : `Temaları Göster${hotspots.length ? ` (${hotspots.length})` : ''}`}
+                {hotspotsExpanded ? tl('Temaları Gizle', 'Hide themes') : tl(`Temaları Göster${hotspots.length ? ` (${hotspots.length})` : ''}`, `Show themes${hotspots.length ? ` (${hotspots.length})` : ''}`)}
                 <ChevronDown className={`h-4 w-4 transition-transform ${hotspotsExpanded ? 'rotate-180' : ''}`} />
               </Button>
               {hotspotsExpanded ? (
@@ -1315,17 +1316,17 @@ const StockScreeningPage: React.FC = () => {
                 size="sm"
                 variant="secondary"
                 isLoading={loadingHotspots}
-                loadingText="Yenileniyor..."
+                loadingText={tl('Yenileniyor...', 'Refreshing...')}
                 disabled={!isScreeningEnabled || loadingHotspots}
                 onClick={() => void loadHotspots(true)}
               >
                 <RefreshCw className="h-4 w-4" />
-                Temaları Yenile
+                {tl('Temaları Yenile', 'Refresh themes')}
               </Button>
               ) : null}
             </div>
             {hotspotsUpdatedAt ? (
-              <p className="text-xs text-secondary-text">Güncelleme: {formatHotspotUpdatedAt(hotspotsUpdatedAt)}</p>
+              <p className="text-xs text-secondary-text">{tl('Güncelleme:', 'Updated:')} {formatHotspotUpdatedAt(hotspotsUpdatedAt)}</p>
             ) : null}
           </div>
         </div>
@@ -1338,7 +1339,7 @@ const StockScreeningPage: React.FC = () => {
 
         {!hotspotsExpanded ? null : hotspots.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-surface/70 px-4 py-6 text-sm text-secondary-text">
-            Henüz tema verisi yok. Yüklemek için "Temaları Yenile" düğmesine tıklayın.
+            {tl('Henüz tema verisi yok. Yüklemek için "Temaları Yenile" düğmesine tıklayın.', 'No theme data yet. Click "Refresh themes" to load it.')}
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -1382,9 +1383,9 @@ const StockScreeningPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-4 grid max-w-[72%] gap-1 text-[11px] text-secondary-text">
-                  <span>Değişim <strong className="font-semibold text-foreground">{formatHotspotMetric(item.changePct)}%</strong></span>
-                  <span>Trend <strong className="font-semibold text-foreground">{formatHotspotMetric(item.trendScore)}</strong> · Süreklilik <strong className="font-semibold text-foreground">{formatHotspotMetric(item.persistenceScore)}</strong></span>
-                  <span>{getHotspotSampleText(item)} · Lider {getHotspotLeadersText(item)}</span>
+                  <span>{tl('Değişim', 'Change')} <strong className="font-semibold text-foreground">{formatHotspotMetric(item.changePct)}%</strong></span>
+                  <span>Trend <strong className="font-semibold text-foreground">{formatHotspotMetric(item.trendScore)}</strong> {tl('· Süreklilik', '· Persistence')} <strong className="font-semibold text-foreground">{formatHotspotMetric(item.persistenceScore)}</strong></span>
+                  <span>{getHotspotSampleText(item)} {tl('· Lider', '· Leader')} {getHotspotLeadersText(item)}</span>
                 </div>
                 <div className="absolute bottom-3 right-3 opacity-95 transition-transform group-hover:scale-105">
                   <MiniSparkline score={item.heatScore} selected={selected} />
@@ -1406,11 +1407,11 @@ const StockScreeningPage: React.FC = () => {
                   {hotspotDetail
                     ? getHotspotSummaryText(hotspotDetail, selectedHotspot)
                     : loadingHotspotDetail
-                      ? 'Tema gelişim rotası ve hisseler yükleniyor...'
-                      : 'Gelişim rotası ve hisseleri görmek için bir tema seçin.'}
+                      ? tl('Tema gelişim rotası ve hisseler yükleniyor...', "Loading the theme's development path and stocks...")
+                      : tl('Gelişim rotası ve hisseleri görmek için bir tema seçin.', 'Select a theme to see its development path and stocks.')}
                 </p>
                 {hotspotDetail?.canonicalTopic && hotspotDetail.canonicalTopic !== selectedHotspotTopic ? (
-                  <p className="mt-1 text-[11px] text-secondary-text">Standart tema: {hotspotDetail.canonicalTopic}</p>
+                  <p className="mt-1 text-[11px] text-secondary-text">{tl('Standart tema:', 'Standard theme:')} {hotspotDetail.canonicalTopic}</p>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1418,21 +1419,21 @@ const StockScreeningPage: React.FC = () => {
                   size="sm"
                   variant="secondary"
                   isLoading={searchingHotspotNews}
-                  loadingText="Aranıyor..."
+                  loadingText={tl('Aranıyor...', 'Searching...')}
                   disabled={loadingHotspotDetail || searchingHotspotNews}
                   onClick={() => void loadHotspotDetail(selectedHotspotTopic, { includeSearch: true })}
                 >
                   <Search className="h-3.5 w-3.5" />
-                  Güncel Haberleri Ara
+                  {tl('Güncel Haberleri Ara', 'Search recent news')}
                 </Button>
                 {loadingHotspotDetail ? (
                   <span className="w-fit rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold text-cyan">
-                    Ayrıntılar tamamlanıyor
+                    {tl('Ayrıntılar tamamlanıyor', 'Completing details')}
                   </span>
                 ) : null}
                 {hotspotDetail?.qualityStatus ? (
                   <span className="w-fit rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
-                    Kalite: {getHotspotQualityLabel(hotspotDetail.qualityStatus)}
+                    {tl('Kalite:', 'Quality:')} {getHotspotQualityLabel(hotspotDetail.qualityStatus)}
                   </span>
                 ) : null}
                 {hotspotDetail?.fallbackUsed || hotspotDetail?.stale ? (
@@ -1442,7 +1443,7 @@ const StockScreeningPage: React.FC = () => {
                 ) : null}
                 {hotspotDetail?.stockCount != null ? (
                   <span className="w-fit rounded-full bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-500">
-                    Hisse: {hotspotDetail.stockCount}
+                    {tl('Hisse:', 'Stocks:')} {hotspotDetail.stockCount}
                   </span>
                 ) : null}
               </div>
@@ -1456,10 +1457,10 @@ const StockScreeningPage: React.FC = () => {
 
             {hotspotDetail && hasHotspotDetailDegradation(hotspotDetail) ? (
               <details className="mb-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-                <summary className="cursor-pointer font-semibold">Ayrıntı verisi eksik, nedeni görmek için açın</summary>
+                <summary className="cursor-pointer font-semibold">{tl('Ayrıntı verisi eksik, nedeni görmek için açın', 'Detail data is incomplete; expand to see why')}</summary>
                 <div className="mt-2 space-y-1 leading-5">
                   {(hotspotDetail.missingFields || []).length > 0 ? (
-                    <p>Eksik alanlar: {getHotspotMissingFieldLabels(hotspotDetail.missingFields).join(', ')}</p>
+                    <p>{tl('Eksik alanlar:', 'Missing fields:')} {getHotspotMissingFieldLabels(hotspotDetail.missingFields).join(', ')}</p>
                   ) : null}
                   {getHotspotDiagnosticMessages(hotspotDetail.sourceErrors).map((message, index) => (
                     <p key={`${message}-${index}`}>{message}</p>
@@ -1473,7 +1474,7 @@ const StockScreeningPage: React.FC = () => {
                 <div>
                   <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-secondary-text">
                     <Clock3 className="h-3.5 w-3.5 text-orange-500" />
-                    Gelişim Zaman Çizelgesi
+                    {tl('Gelişim Zaman Çizelgesi', 'Development timeline')}
                   </p>
                   <div className="relative space-y-0 pl-4 before:absolute before:bottom-3 before:left-[5px] before:top-2 before:w-px before:bg-border">
                     {getHotspotRouteItems(hotspotDetail).map((item, index) => (
@@ -1490,7 +1491,7 @@ const StockScreeningPage: React.FC = () => {
                               target="_blank"
                               rel="noreferrer"
                             >
-                              Haberi Gör
+                              {tl('Haberi Gör', 'View news')}
                             </a>
                           ) : null}
                         </div>
@@ -1499,7 +1500,7 @@ const StockScreeningPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-2 text-xs font-semibold text-secondary-text">Tema Hisseleri</p>
+                  <p className="mb-2 text-xs font-semibold text-secondary-text">{tl('Tema Hisseleri', 'Theme stocks')}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(hotspotDetail.stocks || []).slice(0, 10).map((stock) => (
                       <div key={`${stock.code || stock.name}`} className="rounded-lg border border-border/70 bg-card/80 p-3">
@@ -1515,18 +1516,18 @@ const StockScreeningPage: React.FC = () => {
                             {stock.code ? (
                               <button
                                 type="button"
-                                aria-label={`${stock.name || stock.code} analiz et`}
+                                aria-label={tl(`${stock.name || stock.code} analiz et`, `Analyze ${stock.name || stock.code}`)}
                                 className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan/30 bg-cyan/10 px-2 text-[11px] font-semibold text-cyan transition-colors hover:border-cyan hover:bg-cyan/15 hover:text-foreground"
                                 onClick={() => handleAnalyzeHotspotStock(stock)}
                               >
                                 <Play className="h-3 w-3" />
-                                Analiz Et
+                                {tl('Analiz Et', 'Analyze')}
                               </button>
                             ) : null}
                           </div>
                         </div>
                         <p className="mt-2 text-[11px] text-secondary-text">
-                          Değişim {formatStockChangeText(stock.changePct)} · Isı {formatNumber(stock.hotStockScore, 0)}
+                          {tl('Değişim', 'Change')} {formatStockChangeText(stock.changePct)} {tl('· Isı', '· Heat')} {formatNumber(stock.hotStockScore, 0)}
                         </p>
                       </div>
                     ))}
@@ -1542,7 +1543,7 @@ const StockScreeningPage: React.FC = () => {
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <SlidersHorizontal className="h-4 w-4 text-cyan" />
-            Taramayı Çalıştır
+            {tl('Taramayı Çalıştır', 'Run screening')}
           </div>
           <span className="rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1 text-xs font-semibold text-cyan">
             {selectedStrategyTag}
@@ -1551,7 +1552,7 @@ const StockScreeningPage: React.FC = () => {
 
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr_180px_auto] lg:items-end">
           <label className="space-y-2 text-xs font-medium text-secondary-text">
-            Piyasa
+            {tl('Piyasa', 'Market')}
             <select
               className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
               value={market}
@@ -1567,7 +1568,7 @@ const StockScreeningPage: React.FC = () => {
           </label>
 
           <div className="space-y-2 text-xs font-medium text-secondary-text">
-            <label htmlFor="screening-strategy">Strateji</label>
+            <label htmlFor="screening-strategy">{tl('Strateji', 'Strategy')}</label>
             <Select
               id="screening-strategy"
               value={selectedStrategy ? strategy : CUSTOM_STRATEGY_OPTION_VALUE}
@@ -1578,7 +1579,7 @@ const StockScreeningPage: React.FC = () => {
                   value: item.id,
                   label: item.name || item.title || item.id,
                 })),
-                { value: CUSTOM_STRATEGY_OPTION_VALUE, label: 'Özel strateji…' },
+                { value: CUSTOM_STRATEGY_OPTION_VALUE, label: tl('Özel strateji…', 'Custom strategy…') },
               ]}
               onChange={(value) =>
                 handleStrategyChange(
@@ -1590,20 +1591,20 @@ const StockScreeningPage: React.FC = () => {
 
           {!selectedStrategy && !loadingStrategies ? (
             <label className="space-y-2 text-xs font-medium text-secondary-text lg:col-start-2">
-              Özel Strateji ID
+              {tl('Özel Strateji ID', 'Custom strategy ID')}
               <input
-                aria-label="Özel Strateji ID"
+                aria-label={tl('Özel Strateji ID', 'Custom strategy ID')}
                 className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
                 value={strategy}
                 disabled={loading}
-                placeholder="Strateji ID girin"
+                placeholder={tl('Strateji ID girin', 'Enter a strategy ID')}
                 onChange={(event) => handleStrategyChange(event.target.value)}
               />
             </label>
           ) : null}
 
           <label className="space-y-2 text-xs font-medium text-secondary-text">
-            Sonuç Sayısı
+            {tl('Sonuç Sayısı', 'Number of results')}
             <input
               className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-cyan"
               type="number"
@@ -1618,19 +1619,19 @@ const StockScreeningPage: React.FC = () => {
           <Button
             className="h-11 min-w-40"
             isLoading={loading}
-            loadingText="Taranıyor..."
+            loadingText={tl('Taranıyor...', 'Screening...')}
             disabled={!isScreeningEnabled || loading || !strategy.trim()}
             onClick={() => void handleSubmit()}
           >
             <Play className="h-4 w-4" />
-            Taramayı Çalıştır
+            {tl('Taramayı Çalıştır', 'Run screening')}
           </Button>
         </div>
 
         <div className="mt-3 rounded-xl border border-border/75 bg-surface/55 px-3 py-2 text-xs leading-5 text-secondary-text">
           {strategyLoadError
             ? strategyLoadError
-            : selectedStrategy?.description || 'Strateji önce temel filtreleri ve faktör puanlamasını uygular, ardından risk kısıtlarını kontrol eder.'}
+            : selectedStrategy?.description || tl('Strateji önce temel filtreleri ve faktör puanlamasını uygular, ardından risk kısıtlarını kontrol eder.', 'The strategy first applies basic filters and factor scoring, then checks the risk limits.')}
         </div>
       </section>
 
@@ -1642,10 +1643,10 @@ const StockScreeningPage: React.FC = () => {
                 {loading ? <CircleAlert className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
               </span>
               <div>
-                <h2 className="text-sm font-semibold text-foreground">{loading ? 'Tarama Çalışıyor' : 'Tarama Tamamlandı'}</h2>
+                <h2 className="text-sm font-semibold text-foreground">{loading ? tl('Tarama Çalışıyor', 'Screening is running') : tl('Tarama Tamamlandı', 'Screening completed')}</h2>
                 <p className="mt-1 text-xs text-secondary-text">
                   {loading
-                    ? `${taskMessage || 'Tarama yürütülüyor'} · ${taskProgress}%`
+                    ? `${taskMessage || tl('Tarama yürütülüyor', 'Screening in progress')} · ${taskProgress}%`
                     : `${displayedStrategy} · ${MARKETS.find((item) => item.id === market)?.label}`}
                 </p>
               </div>
@@ -1653,28 +1654,28 @@ const StockScreeningPage: React.FC = () => {
           </div>
 
           <details className="mt-3 border-t border-border/70 pt-3 text-xs text-secondary-text">
-            <summary className="w-fit cursor-pointer font-medium text-secondary-text">Çalışma Ayrıntıları</summary>
+            <summary className="w-fit cursor-pointer font-medium text-secondary-text">{tl('Çalışma Ayrıntıları', 'Run details')}</summary>
             <div className="mt-2 grid gap-1">
-              <span>Görev: {activeTaskId ? activeTaskId.slice(0, 12) : '-'}</span>
+              <span>{tl('Görev:', 'Task:')} {activeTaskId ? activeTaskId.slice(0, 12) : '-'}</span>
               <span>Run ID: {screenMeta?.runId || '-'}</span>
               <span>
-                Anlık {screenMeta?.snapshotCount ?? '-'} · Filtre Sonrası {screenMeta?.afterFilterCount ?? '-'} · Aday {screenMeta?.candidateCount ?? candidates.length}
+                {tl('Anlık', 'Live')} {screenMeta?.snapshotCount ?? '-'} {tl('· Filtre Sonrası', '· After filters')} {screenMeta?.afterFilterCount ?? '-'} {tl('· Aday', '· Candidates')} {screenMeta?.candidateCount ?? candidates.length}
               </span>
               <span>
-                Sıralama: {screenMeta?.llmRanked ? 'AI Yeniden Sıralama' : screenMeta ? 'Deterministik Faktör' : '-'}
+                {tl('Sıralama:', 'Ranking:')} {screenMeta?.llmRanked ? tl('AI Yeniden Sıralama', 'AI re-ranking') : screenMeta ? tl('Deterministik Faktör', 'Deterministic factor') : '-'}
                 {screenMeta?.llmModelUsed ? ` · ${screenMeta.llmModelUsed}` : ''}
-                {screenMeta?.llmCoverage != null ? ` · Kapsam ${formatPercent(screenMeta.llmCoverage)}` : ''}
+                {screenMeta?.llmCoverage != null ? tl(` · Kapsam ${formatPercent(screenMeta.llmCoverage)}`, ` · Coverage ${formatPercent(screenMeta.llmCoverage)}`) : ''}
               </span>
               {screenMeta?.resultVariantPoolSize ? (
                 <span>
-                  Aday Çeşitliliği: Havuz {screenMeta.resultVariantPoolSize} ·{' '}
+                  {tl('Aday Çeşitliliği: Havuz', 'Candidate diversity: pool')} {screenMeta.resultVariantPoolSize} ·{' '}
                   {screenMeta.resultVariantApplied
-                    ? `Değiştirilen ${screenMeta.resultVariantRotatedSlots ?? 0} sıra`
-                    : 'Temel sıralama korundu'}
+                    ? tl(`Değiştirilen ${screenMeta.resultVariantRotatedSlots ?? 0} sıra`, `Changed ranks: ${screenMeta.resultVariantRotatedSlots ?? 0}`)
+                    : tl('Temel sıralama korundu', 'Base ranking kept')}
                 </span>
               ) : null}
               <span>
-                Derin Zenginleştirme: {screenMeta?.dsaEnrichment?.enrichedCount ?? '-'} / {screenMeta?.dsaEnrichment?.requestedCount ?? '-'}
+                {tl('Derin Zenginleştirme:', 'Deep enrichment:')} {screenMeta?.dsaEnrichment?.enrichedCount ?? '-'} / {screenMeta?.dsaEnrichment?.requestedCount ?? '-'}
               </span>
             </div>
           </details>
@@ -1684,7 +1685,7 @@ const StockScreeningPage: React.FC = () => {
       {screenMeta && alertMessages.length > 0 ? (
         <InlineAlert
           variant={llmFailed ? 'warning' : 'info'}
-          title={llmFailed ? 'Faktör Sıralaması Kullanılıyor' : 'Tarama Bilgisi'}
+          title={llmFailed ? tl('Faktör Sıralaması Kullanılıyor', 'Using the factor ranking') : tl('Tarama Bilgisi', 'Screening info')}
           message={<ScreenAlertMessage messages={alertMessages} />}
         />
       ) : null}
@@ -1692,16 +1693,16 @@ const StockScreeningPage: React.FC = () => {
       {screenMeta ? (
         <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <h2 className="text-base font-semibold text-foreground">Tarama Sonuçları</h2>
+            <h2 className="text-base font-semibold text-foreground">{tl('Tarama Sonuçları', 'Screening results')}</h2>
           <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs text-secondary-text">
             <Search className="h-4 w-4 text-cyan" />
-            {candidates.length} aday
+            {candidates.length} {tl('aday', 'candidates')}
           </div>
           </div>
 
         {candidates.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-surface/70 px-5 py-10 text-center">
-            <p className="text-sm font-medium text-foreground">Kriterlere uyan aday bulunamadı</p>
+            <p className="text-sm font-medium text-foreground">{tl('Kriterlere uyan aday bulunamadı', 'No candidates match the criteria')}</p>
           </div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-border">
@@ -1709,15 +1710,15 @@ const StockScreeningPage: React.FC = () => {
               <thead className="bg-surface text-left text-xs text-secondary-text">
                 <tr>
                   <th className="w-14 px-4 py-3 font-semibold">#</th>
-                  <th className="px-4 py-3 font-semibold">Kod</th>
-                  <th className="px-4 py-3 font-semibold">Ad</th>
-                  <th className="px-4 py-3 font-semibold">Sektör</th>
-                  <th className="px-4 py-3 font-semibold">Fiyat</th>
-                  <th className="px-4 py-3 font-semibold">Değişim</th>
-                  <th className="px-4 py-3 font-semibold">Puan</th>
-                  <th className="px-4 py-3 font-semibold">Sıralama</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Kod', 'Code')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Ad', 'Name')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Sektör', 'Sector')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Fiyat', 'Price')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Değişim', 'Change')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Puan', 'Score')}</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Sıralama', 'Rank')}</th>
                   <th className="px-4 py-3 font-semibold">Risk</th>
-                  <th className="px-4 py-3 font-semibold">Detay</th>
+                  <th className="px-4 py-3 font-semibold">{tl('Detay', 'Details')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1738,7 +1739,7 @@ const StockScreeningPage: React.FC = () => {
                         <td className="px-4 py-3 text-secondary-text">{formatNumber(item.price)}</td>
                         <td className="px-4 py-3 text-secondary-text">{formatNumber(item.changePct)}%</td>
                         <td className="px-4 py-3 font-bold text-cyan">{formatScore(item.score)}</td>
-                        <td className="px-4 py-3 text-secondary-text">{factorRanking ? 'Faktör Sıralaması' : formatScore(item.llmScore)}</td>
+                        <td className="px-4 py-3 text-secondary-text">{factorRanking ? tl('Faktör Sıralaması', 'Factor ranking') : formatScore(item.llmScore)}</td>
                         <td className="px-4 py-3">
                           <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${getRiskClassName(item.riskLevel)}`}>
                             {getRiskLabel(item.riskLevel)}
@@ -1750,7 +1751,7 @@ const StockScreeningPage: React.FC = () => {
                             type="button"
                             onClick={() => setExpandedCode(expanded ? null : item.code)}
                           >
-                            {expanded ? 'Gizle' : 'Detay'}
+                            {expanded ? tl('Gizle', 'Hide') : tl('Detay', 'Details')}
                           </button>
                         </td>
                       </tr>
@@ -1760,23 +1761,23 @@ const StockScreeningPage: React.FC = () => {
                             <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
                               <div className="space-y-3">
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">Özet</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('Özet', 'Summary')}</p>
                                   <p className="mt-1 text-sm leading-6 text-foreground">{getCandidateReason(item)}</p>
                                 </div>
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">İşlem Sinyali</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('İşlem Sinyali', 'Trade signal')}</p>
                                   <p className="mt-1 text-sm text-foreground">{getSignal(item)}</p>
                                   <button
                                     className="mt-2 rounded-lg border border-cyan/40 px-3 py-1.5 text-xs font-semibold text-cyan transition-colors hover:bg-cyan/10"
                                     type="button"
                                     onClick={() => handleAnalyzeCandidate(item)}
                                   >
-                                    Derin Analiz Başlat
+                                    {tl('Derin Analiz Başlat', 'Start deep analysis')}
                                   </button>
                                 </div>
                                 {item.dsaAnalysisSummary ? (
                                   <div>
-                                    <p className="text-xs font-semibold text-secondary-text">Zenginleştirilmiş Özet</p>
+                                    <p className="text-xs font-semibold text-secondary-text">{tl('Zenginleştirilmiş Özet', 'Enriched summary')}</p>
                                     <p className="mt-1 text-sm leading-6 text-foreground">
                                       {formatEnrichmentSummary(item.dsaAnalysisSummary)}
                                     </p>
@@ -1784,25 +1785,25 @@ const StockScreeningPage: React.FC = () => {
                                 ) : null}
                                 {llmInsightAvailable ? (
                                   <div>
-                                    <p className="text-xs font-semibold text-secondary-text">AI Değerlendirmesi</p>
+                                    <p className="text-xs font-semibold text-secondary-text">{tl('AI Değerlendirmesi', 'AI assessment')}</p>
                                     <p className="mt-1 text-sm leading-6 text-foreground">{item.llmThesis || item.reason}</p>
                                     <p className="mt-1 text-xs text-secondary-text">
-                                      Sektör {item.llmSector || '-'} · Tema {item.llmTheme || '-'} · Güven {formatPercent(item.llmConfidence)}
+                                      {tl('Sektör', 'Sector')} {item.llmSector || '-'} {tl('· Tema', '· Theme')} {item.llmTheme || '-'} {tl('· Güven', '· Confidence')} {formatPercent(item.llmConfidence)}
                                     </p>
                                   </div>
                                 ) : null}
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">Risk Etiketleri</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('Risk Etiketleri', 'Risk tags')}</p>
                                   <p className="mt-1 text-sm text-foreground">
                                     {[...(item.riskFlags || []), ...(item.llmRisks || [])].length
                                       ? [...(item.riskFlags || []), ...(item.llmRisks || [])].join(', ')
-                                      : 'Yok'}
+                                      : tl('Yok', 'None')}
                                   </p>
                                 </div>
                               </div>
                               <div className="space-y-3">
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">Ana Faktörler</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('Ana Faktörler', 'Main factors')}</p>
                                   <div className="mt-2 grid grid-cols-2 gap-2">
                                     {factors.length > 0 ? (
                                       factors.map(([key, value]) => (
@@ -1812,28 +1813,28 @@ const StockScreeningPage: React.FC = () => {
                                         </div>
                                       ))
                                     ) : (
-                                      <span className="text-sm text-secondary-text">Faktör ayrıntısı yok</span>
+                                      <span className="text-sm text-secondary-text">{tl('Faktör ayrıntısı yok', 'No factor details')}</span>
                                     )}
                                   </div>
                                 </div>
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">İşlem Hacmi</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('İşlem Hacmi', 'Volume')}</p>
                                   <p className="mt-1 text-sm text-foreground">{formatAmount(item.amount)}</p>
                                 </div>
                                 {item.llmWatchItems?.length ? (
                                   <div>
-                                    <p className="text-xs font-semibold text-secondary-text">AI İzleme Noktaları</p>
+                                    <p className="text-xs font-semibold text-secondary-text">{tl('AI İzleme Noktaları', 'AI watch points')}</p>
                                     <p className="mt-1 text-sm text-foreground">{item.llmWatchItems.join(', ')}</p>
                                   </div>
                                 ) : null}
                                 {item.llmCatalysts?.length ? (
                                   <div>
-                                    <p className="text-xs font-semibold text-secondary-text">Katalizörler</p>
+                                    <p className="text-xs font-semibold text-secondary-text">{tl('Katalizörler', 'Catalysts')}</p>
                                     <p className="mt-1 text-sm text-foreground">{item.llmCatalysts.join(', ')}</p>
                                   </div>
                                 ) : null}
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">İlgili Haberler</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('İlgili Haberler', 'Related news')}</p>
                                   {dsaNews.length > 0 ? (
                                     <ul className="mt-1 space-y-1 text-sm text-foreground">
                                       {dsaNews.slice(0, 3).map((newsItem, newsIndex) => (
@@ -1843,11 +1844,11 @@ const StockScreeningPage: React.FC = () => {
                                       ))}
                                     </ul>
                                   ) : (
-                                    <p className="mt-1 text-sm text-secondary-text">Yok</p>
+                                    <p className="mt-1 text-sm text-secondary-text">{tl('Yok', 'None')}</p>
                                   )}
                                 </div>
                                 <div>
-                                  <p className="text-xs font-semibold text-secondary-text">Duyurular ve Olaylar</p>
+                                  <p className="text-xs font-semibold text-secondary-text">{tl('Duyurular ve Olaylar', 'Announcements and events')}</p>
                                   {dsaEvents.length > 0 ? (
                                     <ul className="mt-1 space-y-1 text-sm text-foreground">
                                       {dsaEvents.slice(0, 3).map((eventItem, eventIndex) => (
@@ -1857,12 +1858,12 @@ const StockScreeningPage: React.FC = () => {
                                       ))}
                                     </ul>
                                   ) : (
-                                    <p className="mt-1 text-sm text-secondary-text">Yok</p>
+                                    <p className="mt-1 text-sm text-secondary-text">{tl('Yok', 'None')}</p>
                                   )}
                                 </div>
                                 {dsaWarnings.length > 0 ? (
                                   <div>
-                                    <p className="text-xs font-semibold text-secondary-text">Veri Zenginleştirme Notları</p>
+                                    <p className="text-xs font-semibold text-secondary-text">{tl('Veri Zenginleştirme Notları', 'Data enrichment notes')}</p>
                                     <p className="mt-1 text-sm text-secondary-text">{dsaWarnings.join(', ')}</p>
                                   </div>
                                 ) : null}

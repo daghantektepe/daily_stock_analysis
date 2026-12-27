@@ -53,15 +53,16 @@ import type {
 import { areStockCodesEquivalent, normalizeStockCode } from '../utils/stockCode';
 import { parseDecisionSignalDate } from '../utils/decisionSignalTime';
 import { buildDecisionActionLabelMap, getDecisionActionLabel } from '../utils/decisionAction';
+import { tl } from '../i18n/inline';
 
 const PIE_COLORS = ['#00d4ff', '#00ff88', '#ffaa00', '#ff7a45', '#7f8cff', '#ff4466'];
 const DEFAULT_PAGE_SIZE = 20;
 const PORTFOLIO_SIGNAL_LOOKUP_CONCURRENCY = 6;
 const FALLBACK_BROKERS: PortfolioImportBrokerItem[] = [
   { broker: 'midas_bist', aliases: ['midas', 'midas_tr'], displayName: 'Midas BIST' },
-  { broker: 'midas_us', aliases: ['midas_abd', 'midas_usa'], displayName: 'Midas ABD / ETF' },
+  { broker: 'midas_us', aliases: ['midas_abd', 'midas_usa'], displayName: tl('Midas ABD / ETF', 'Midas US / ETF') },
   { broker: 'binance_spot', aliases: ['binance', 'binance_tr'], displayName: 'Binance Spot / TR' },
-  { broker: 'generic_tr', aliases: ['genel_tr', 'banka', 'tr_csv'], displayName: 'Genel TR (CSV / Excel)' },
+  { broker: 'generic_tr', aliases: ['genel_tr', 'banka', 'tr_csv'], displayName: tl('Genel TR (CSV / Excel)', 'Generic TR (CSV / Excel)') },
   { broker: 'huatai', aliases: [], displayName: 'Huatai' },
   { broker: 'citic', aliases: ['zhongxin'], displayName: 'CITIC' },
   { broker: 'cmb', aliases: ['cmbchina', 'zhaoshang'], displayName: 'CMB' },
@@ -91,17 +92,17 @@ const PORTFOLIO_LIMITATION_LABELS: Record<string, Record<PortfolioPageLanguage, 
   realtime_quote_best_effort: {
     zh: '实时行情为尽力获取',
     en: 'Realtime quotes are best-effort',
-    tr: 'Canlı fiyatlar en iyi çabayla alınmaktadır',
+    tr: tl('Canlı fiyatlar en iyi çabayla alınmaktadır', 'Live prices are fetched on a best-effort basis'),
   },
   fx_and_cost_basis_partial: {
     zh: '汇率与成本基础为部分口径',
     en: 'FX and cost basis are partial',
-    tr: 'Döviz kuru ve maliyet tabanı kısmidir',
+    tr: tl('Döviz kuru ve maliyet tabanı kısmidir', 'Exchange rates and cost basis are partial'),
   },
   sector_and_risk_metrics_limited: {
     zh: '行业与风险指标覆盖有限',
     en: 'Sector and risk metrics are limited',
-    tr: 'Sektör ve risk metrikleri sınırlıdır',
+    tr: tl('Sektör ve risk metrikleri sınırlıdır', 'Sector and risk metrics are limited'),
   },
 };
 
@@ -325,7 +326,7 @@ const PortfolioPage: React.FC = () => {
       const brokerItems = response.brokers || [];
       if (brokerItems.length === 0) {
         setBrokers(FALLBACK_BROKERS);
-        setBrokerLoadWarning('Aracı kurum listesi boş döndü; yerleşik liste (Huatai/CITIC/CMB) kullanılıyor.');
+        setBrokerLoadWarning(tl('Aracı kurum listesi boş döndü; yerleşik liste (Huatai/CITIC/CMB) kullanılıyor.', 'The broker list came back empty; the built-in list (Huatai/CITIC/CMB) is used.'));
         if (!FALLBACK_BROKERS.some((item) => item.broker === selectedBroker)) {
           setSelectedBroker(FALLBACK_BROKERS[0].broker);
         }
@@ -338,7 +339,7 @@ const PortfolioPage: React.FC = () => {
       }
     } catch {
       setBrokers(FALLBACK_BROKERS);
-      setBrokerLoadWarning('Aracı kurum listesi alınamadı; yerleşik liste (Huatai/CITIC/CMB) kullanılıyor.');
+      setBrokerLoadWarning(tl('Aracı kurum listesi alınamadı; yerleşik liste (Huatai/CITIC/CMB) kullanılıyor.', 'The broker list could not be loaded; the built-in list (Huatai/CITIC/CMB) is used.'));
       if (!FALLBACK_BROKERS.some((item) => item.broker === selectedBroker)) {
         setSelectedBroker(FALLBACK_BROKERS[0].broker);
       }
@@ -367,7 +368,7 @@ const PortfolioPage: React.FC = () => {
       } catch (riskErr) {
         setRisk(null);
         const parsed = getParsedApiError(riskErr);
-        setRiskWarning(parsed.message || 'Risk verisi alınamadı; yalnızca anlık portföy özeti gösteriliyor.');
+        setRiskWarning(parsed.message || tl('Risk verisi alınamadı; yalnızca anlık portföy özeti gösteriliyor.', 'Risk data could not be loaded; only the portfolio snapshot is shown.'));
       }
     } catch (err) {
       setSnapshot(null);
@@ -591,7 +592,7 @@ const PortfolioPage: React.FC = () => {
         analysisPhase: 'auto',
         force: false,
       });
-      setPositionAnalysisMessage(`${row.symbol} analiz görevi gönderildi: ${task.taskId}`);
+      setPositionAnalysisMessage(tl(`${row.symbol} analiz görevi gönderildi: ${task.taskId}`, `${row.symbol} analysis task submitted: ${task.taskId}`));
     } catch (err) {
       setError(getParsedApiError(err));
     } finally {
@@ -629,7 +630,7 @@ const PortfolioPage: React.FC = () => {
   const handleTradeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!writableAccountId) {
-      setWriteWarning('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before recording or importing.'));
       return;
     }
     try {
@@ -656,7 +657,7 @@ const PortfolioPage: React.FC = () => {
   const handleCashSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!writableAccountId) {
-      setWriteWarning('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before recording or importing.'));
       return;
     }
     try {
@@ -679,7 +680,7 @@ const PortfolioPage: React.FC = () => {
   const handleCorporateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!writableAccountId) {
-      setWriteWarning('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before recording or importing.'));
       return;
     }
     try {
@@ -717,7 +718,7 @@ const PortfolioPage: React.FC = () => {
   const handleCommitCsv = async () => {
     if (!csvFile) return;
     if (!writableAccountId) {
-      setWriteWarning('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Kayıt veya içe aktarma için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before recording or importing.'));
       return;
     }
     try {
@@ -737,7 +738,7 @@ const PortfolioPage: React.FC = () => {
 
   const openDeleteDialog = (item: PendingDelete) => {
     if (!writableAccountId) {
-      setWriteWarning('Silme veya düzeltme için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Silme veya düzeltme için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before deleting or correcting records.'));
       return;
     }
     setPendingDelete(item);
@@ -745,7 +746,7 @@ const PortfolioPage: React.FC = () => {
 
   const openAccountDeleteDialog = () => {
     if (!writableAccount) {
-      setWriteWarning('Hesabı silmeden önce lütfen belirli bir hesap seçin.');
+      setWriteWarning(tl('Hesabı silmeden önce lütfen belirli bir hesap seçin.', 'Select a specific account before deleting it.'));
       return;
     }
     setPendingAccountDelete({
@@ -777,7 +778,7 @@ const PortfolioPage: React.FC = () => {
   const handleConfirmDelete = async () => {
     if (!pendingDelete || deleteLoading) return;
     if (!writableAccountId) {
-      setWriteWarning('Silme veya düzeltme için önce sağ üstten belirli bir hesap seçin.');
+      setWriteWarning(tl('Silme veya düzeltme için önce sağ üstten belirli bir hesap seçin.', 'Select a specific account at the top before deleting or correcting records.'));
       setPendingDelete(null);
       return;
     }
@@ -809,7 +810,7 @@ const PortfolioPage: React.FC = () => {
     e.preventDefault();
     const name = accountForm.name.trim();
     if (!name) {
-      setAccountCreateError('Hesap adı boş olamaz.');
+      setAccountCreateError(tl('Hesap adı boş olamaz.', 'The account name is required.'));
       setAccountCreateSuccess(null);
       return;
     }
@@ -833,10 +834,10 @@ const PortfolioPage: React.FC = () => {
         market: accountForm.market,
         baseCurrency: accountForm.baseCurrency,
       });
-      setAccountCreateSuccess('Hesap oluşturuldu ve otomatik olarak seçildi.');
+      setAccountCreateSuccess(tl('Hesap oluşturuldu ve otomatik olarak seçildi.', 'Account created and selected automatically.'));
     } catch (err) {
       const parsed = getParsedApiError(err);
-      setAccountCreateError(parsed.message || 'Hesap oluşturulamadı, lütfen tekrar deneyin.');
+      setAccountCreateError(parsed.message || tl('Hesap oluşturulamadı, lütfen tekrar deneyin.', 'The account could not be created. Please try again.'));
       setAccountCreateSuccess(null);
     } finally {
       setAccountCreating(false);
@@ -889,7 +890,7 @@ const PortfolioPage: React.FC = () => {
         }
         setRisk(null);
         const parsed = getParsedApiError(riskErr);
-        setRiskWarning(parsed.message || 'Risk verisi alınamadı; yalnızca anlık portföy özeti gösteriliyor.');
+        setRiskWarning(parsed.message || tl('Risk verisi alınamadı; yalnızca anlık portföy özeti gösteriliyor.', 'Risk data could not be loaded; only the portfolio snapshot is shown.'));
       }
       return true;
     } catch (err) {
@@ -1068,7 +1069,7 @@ const PortfolioPage: React.FC = () => {
       {(showCreateAccount || !hasAccounts) ? (
         <Card padding="md">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">Yeni Hesap</h2>
+            <h2 className="text-sm font-semibold text-foreground">{tl('Yeni Hesap', 'New account')}</h2>
             {hasAccounts ? (
               <button
                 type="button"
@@ -1079,17 +1080,17 @@ const PortfolioPage: React.FC = () => {
                   setAccountCreateSuccess(null);
                 }}
               >
-                Gizle
+                {tl('Gizle', 'Hide')}
               </button>
             ) : (
-              <span className="text-xs text-secondary">Oluşturulduktan sonra otomatik seçilir</span>
+              <span className="text-xs text-secondary">{tl('Oluşturulduktan sonra otomatik seçilir', 'Selected automatically once created')}</span>
             )}
           </div>
           {accountCreateError ? (
             <InlineAlert
               variant="danger"
               className="mt-2 rounded-lg px-2 py-1 text-xs shadow-none"
-              title="Hesap Oluşturulamadı"
+              title={tl('Hesap Oluşturulamadı', 'Account not created')}
               message={accountCreateError}
             />
           ) : null}
@@ -1097,26 +1098,26 @@ const PortfolioPage: React.FC = () => {
             <InlineAlert
               variant="success"
               className="mt-2 rounded-lg px-2 py-1 text-xs shadow-none"
-              title="Hesap Oluşturuldu"
+              title={tl('Hesap Oluşturuldu', 'Account created')}
               message={accountCreateSuccess}
             />
           ) : null}
           <form className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2" onSubmit={handleCreateAccount}>
             <input
               className={`${PORTFOLIO_INPUT_CLASS} md:col-span-2`}
-              placeholder="Hesap adı (zorunlu)"
+              placeholder={tl('Hesap adı (zorunlu)', 'Account name (required)')}
               value={accountForm.name}
               onChange={(e) => setAccountForm((prev) => ({ ...prev, name: e.target.value }))}
             />
             <input
               className={PORTFOLIO_INPUT_CLASS}
-              placeholder="Aracı kurum (isteğe bağlı, örn. IBKR / Midas)"
+              placeholder={tl('Aracı kurum (isteğe bağlı, örn. IBKR / Midas)', 'Broker (optional, e.g. IBKR / Midas)')}
               value={accountForm.broker}
               onChange={(e) => setAccountForm((prev) => ({ ...prev, broker: e.target.value }))}
             />
             <input
               className={PORTFOLIO_INPUT_CLASS}
-              placeholder="Baz para birimi (örn. USD / TRY / EUR)"
+              placeholder={tl('Baz para birimi (örn. USD / TRY / EUR)', 'Base currency (e.g. USD / TRY / EUR)')}
               value={accountForm.baseCurrency}
               onChange={(e) => setAccountForm((prev) => ({ ...prev, baseCurrency: e.target.value.toUpperCase() }))}
             />
@@ -1125,17 +1126,17 @@ const PortfolioPage: React.FC = () => {
               value={accountForm.market}
               onChange={(e) => setAccountForm((prev) => ({ ...prev, market: e.target.value as PortfolioAccountMarket }))}
             >
-              <option value="cn">Piyasa: Çin A-Hisse (cn)</option>
-              <option value="hk">Piyasa: Hong Kong (hk)</option>
-              <option value="us">Piyasa: ABD (us)</option>
-              <option value="jp">Piyasa: Japonya (jp)</option>
-              <option value="kr">Piyasa: Güney Kore (kr)</option>
-              <option value="tw">Piyasa: Tayvan (tw)</option>
-              <option value="tr">Piyasa: Borsa İstanbul (tr)</option>
-              <option value="eu">Piyasa: Avrupa (eu)</option>
+              <option value="cn">{tl('Piyasa: Çin A-Hisse (cn)', 'Market: China A-shares (cn)')}</option>
+              <option value="hk">{tl('Piyasa: Hong Kong (hk)', 'Market: Hong Kong (hk)')}</option>
+              <option value="us">{tl('Piyasa: ABD (us)', 'Market: US (us)')}</option>
+              <option value="jp">{tl('Piyasa: Japonya (jp)', 'Market: Japan (jp)')}</option>
+              <option value="kr">{tl('Piyasa: Güney Kore (kr)', 'Market: South Korea (kr)')}</option>
+              <option value="tw">{tl('Piyasa: Tayvan (tw)', 'Market: Taiwan (tw)')}</option>
+              <option value="tr">{tl('Piyasa: Borsa İstanbul (tr)', 'Market: Borsa Istanbul (tr)')}</option>
+              <option value="eu">{tl('Piyasa: Avrupa (eu)', 'Market: Europe (eu)')}</option>
             </select>
             <button type="submit" className="btn-secondary text-sm" disabled={accountCreating}>
-              {accountCreating ? 'Oluşturuluyor...' : 'Hesap Oluştur'}
+              {accountCreating ? tl('Oluşturuluyor...', 'Creating...') : tl('Hesap Oluştur', 'Create account')}
             </button>
           </form>
         </Card>
@@ -1348,7 +1349,7 @@ const PortfolioPage: React.FC = () => {
           <h3 className="text-sm font-semibold text-foreground mb-2">{text.scope}</h3>
           <div className="text-xs text-secondary space-y-1">
             <div>{text.accountCount}: {snapshot?.accountCount ?? 0}</div>
-            <div>{text.currency}: {snapshot?.currency || 'CNY'}</div>
+            <div>{text.currency}: {snapshot?.currency || '--'}</div>
             <div>{text.costMethodShort}: {(snapshot?.costMethod || costMethod).toUpperCase()}</div>
           </div>
         </Card>
@@ -1382,87 +1383,87 @@ const PortfolioPage: React.FC = () => {
 
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-3">
         <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">Manuel Kayıt: İşlem</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">{tl('Manuel Kayıt: İşlem', 'Manual entry: trade')}</h3>
           <form className="space-y-2" onSubmit={handleTradeSubmit}>
-            <input className={PORTFOLIO_INPUT_CLASS} placeholder="Sembol (örn. NVDA veya THYAO.IS)" value={tradeForm.symbol}
+            <input className={PORTFOLIO_INPUT_CLASS} placeholder={tl('Sembol (örn. NVDA veya THYAO.IS)', 'Symbol (e.g. NVDA or THYAO.IS)')} value={tradeForm.symbol}
               onChange={(e) => setTradeForm((prev) => ({ ...prev, symbol: e.target.value }))} required />
             <div className="grid grid-cols-2 gap-2">
               <input className={PORTFOLIO_INPUT_CLASS} type="date" value={tradeForm.tradeDate}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, tradeDate: e.target.value }))} required />
               <select className={PORTFOLIO_SELECT_CLASS} value={tradeForm.side}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, side: e.target.value as PortfolioSide }))}>
-                <option value="buy">Alış</option>
-                <option value="sell">Satış</option>
+                <option value="buy">{tl('Alış', 'Buy')}</option>
+                <option value="sell">{tl('Satış', 'Sell')}</option>
               </select>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder="Adet (zorunlu)" value={tradeForm.quantity}
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder={tl('Adet (zorunlu)', 'Quantity (required)')} value={tradeForm.quantity}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, quantity: e.target.value }))} required />
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder="İşlem fiyatı (zorunlu)" value={tradeForm.price}
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder={tl('İşlem fiyatı (zorunlu)', 'Trade price (required)')} value={tradeForm.price}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, price: e.target.value }))} required />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder="Komisyon (isteğe bağlı)" value={tradeForm.fee}
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder={tl('Komisyon (isteğe bağlı)', 'Commission (optional)')} value={tradeForm.fee}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, fee: e.target.value }))} />
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder="Vergi (isteğe bağlı)" value={tradeForm.tax}
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder={tl('Vergi (isteğe bağlı)', 'Tax (optional)')} value={tradeForm.tax}
                 onChange={(e) => setTradeForm((prev) => ({ ...prev, tax: e.target.value }))} />
             </div>
-            <p className="text-xs text-secondary">Komisyon ve vergi boş bırakılırsa 0 kabul edilir.</p>
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>İşlemi Kaydet</button>
+            <p className="text-xs text-secondary">{tl('Komisyon ve vergi boş bırakılırsa 0 kabul edilir.', 'Commission and tax are treated as 0 if left empty.')}</p>
+            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{tl('İşlemi Kaydet', 'Save trade')}</button>
           </form>
         </Card>
 
         <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">Manuel Kayıt: Nakit Akışı</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">{tl('Manuel Kayıt: Nakit Akışı', 'Manual entry: cash flow')}</h3>
           <form className="space-y-2" onSubmit={handleCashSubmit}>
             <div className="grid grid-cols-2 gap-2">
               <input className={PORTFOLIO_INPUT_CLASS} type="date" value={cashForm.eventDate}
                 onChange={(e) => setCashForm((prev) => ({ ...prev, eventDate: e.target.value }))} required />
               <select className={PORTFOLIO_SELECT_CLASS} value={cashForm.direction}
                 onChange={(e) => setCashForm((prev) => ({ ...prev, direction: e.target.value as PortfolioCashDirection }))}>
-                <option value="in">Para Girişi</option>
-                <option value="out">Para Çıkışı</option>
+                <option value="in">{tl('Para Girişi', 'Deposit')}</option>
+                <option value="out">{tl('Para Çıkışı', 'Withdrawal')}</option>
               </select>
             </div>
-            <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder="Tutar"
+            <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.0001" placeholder={tl('Tutar', 'Amount')}
               value={cashForm.amount} onChange={(e) => setCashForm((prev) => ({ ...prev, amount: e.target.value }))} required />
-            <input className={PORTFOLIO_INPUT_CLASS} placeholder={`Para birimi (isteğe bağlı, varsayılan ${writableAccount?.baseCurrency || 'baz para birimi'})`} value={cashForm.currency}
+            <input className={PORTFOLIO_INPUT_CLASS} placeholder={tl(`Para birimi (isteğe bağlı, varsayılan ${writableAccount?.baseCurrency || 'baz para birimi'})`, `Currency (optional, default ${writableAccount?.baseCurrency || 'baz para birimi'})`)} value={cashForm.currency}
               onChange={(e) => setCashForm((prev) => ({ ...prev, currency: e.target.value }))} />
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>Nakit Akışını Kaydet</button>
+            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{tl('Nakit Akışını Kaydet', 'Save cash flow')}</button>
           </form>
         </Card>
 
         <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">Manuel Kayıt: Sermaye İşlemi</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">{tl('Manuel Kayıt: Sermaye İşlemi', 'Manual entry: corporate action')}</h3>
           <form className="space-y-2" onSubmit={handleCorporateSubmit}>
-            <input className={PORTFOLIO_INPUT_CLASS} placeholder="Hisse kodu" value={corpForm.symbol}
+            <input className={PORTFOLIO_INPUT_CLASS} placeholder={tl('Hisse kodu', 'Stock code')} value={corpForm.symbol}
               onChange={(e) => setCorpForm((prev) => ({ ...prev, symbol: e.target.value }))} required />
             <div className="grid grid-cols-2 gap-2">
               <input className={PORTFOLIO_INPUT_CLASS} type="date" value={corpForm.effectiveDate}
                 onChange={(e) => setCorpForm((prev) => ({ ...prev, effectiveDate: e.target.value }))} required />
               <select className={PORTFOLIO_SELECT_CLASS} value={corpForm.actionType}
                 onChange={(e) => setCorpForm((prev) => ({ ...prev, actionType: e.target.value as PortfolioCorporateActionType }))}>
-                <option value="cash_dividend">Nakit Temettü</option>
-                <option value="split_adjustment">Bölünme / Birleşme</option>
+                <option value="cash_dividend">{tl('Nakit Temettü', 'Cash dividend')}</option>
+                <option value="split_adjustment">{tl('Bölünme / Birleşme', 'Split / reverse split')}</option>
               </select>
             </div>
             {corpForm.actionType === 'cash_dividend' ? (
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.000001" placeholder="Hisse başı temettü"
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.000001" placeholder={tl('Hisse başı temettü', 'Dividend per share')}
                 value={corpForm.cashDividendPerShare}
                 onChange={(e) => setCorpForm((prev) => ({ ...prev, cashDividendPerShare: e.target.value, splitRatio: '' }))} required />
             ) : (
-              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.000001" placeholder="Bölünme oranı"
+              <input className={PORTFOLIO_INPUT_CLASS} type="number" min="0" step="0.000001" placeholder={tl('Bölünme oranı', 'Split ratio')}
                 value={corpForm.splitRatio}
                 onChange={(e) => setCorpForm((prev) => ({ ...prev, splitRatio: e.target.value, cashDividendPerShare: '' }))} required />
             )}
-            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>Sermaye İşlemini Kaydet</button>
+            <button type="submit" className="btn-secondary w-full" disabled={!writableAccountId}>{tl('Sermaye İşlemini Kaydet', 'Save corporate action')}</button>
           </form>
         </Card>
       </section>
 
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-3">
         <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">Aracı Kurum CSV İçe Aktarma</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">{tl('Aracı Kurum CSV İçe Aktarma', 'Broker CSV import')}</h3>
           <div className="space-y-2">
             {brokerLoadWarning ? (
               <InlineAlert
@@ -1480,7 +1481,7 @@ const PortfolioPage: React.FC = () => {
                 )}
               </select>
               <label className={PORTFOLIO_FILE_PICKER_CLASS}>
-                CSV / Excel Seç
+                {tl('CSV / Excel Seç', 'Choose CSV / Excel')}
                 <input type="file" accept=".csv,.xlsx" className="hidden"
                   onChange={(e) => setCsvFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
               </label>
@@ -1488,7 +1489,7 @@ const PortfolioPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-secondary">
               <div className="flex items-center gap-2">
                 <input id="csv-dry-run" type="checkbox" checked={csvDryRun} onChange={(e) => setCsvDryRun(e.target.checked)} />
-                <label htmlFor="csv-dry-run">Yalnızca Önizleme (Veritabanına Yazma)</label>
+                <label htmlFor="csv-dry-run">{tl('Yalnızca Önizleme (Veritabanına Yazma)', 'Preview only (do not write to the database)')}</label>
               </div>
               <a
                 href={
@@ -1499,31 +1500,31 @@ const PortfolioPage: React.FC = () => {
                 download
                 className="font-medium text-primary hover:underline"
               >
-                Örnek Şablon İndir ({selectedBroker})
+                {tl('Örnek Şablon İndir (', 'Download sample template (')}{selectedBroker})
               </a>
             </div>
             <div className="flex gap-2">
               <button type="button" className="btn-secondary flex-1" disabled={!csvFile || csvParsing} onClick={() => void handleParseCsv()}>
-                {csvParsing ? 'Ayrıştırılıyor...' : 'Dosyayı Ayrıştır'}
+                {csvParsing ? tl('Ayrıştırılıyor...', 'Parsing...') : tl('Dosyayı Ayrıştır', 'Parse file')}
               </button>
               <button type="button" className="btn-secondary flex-1"
                 disabled={!csvFile || !writableAccountId || csvCommitting} onClick={() => void handleCommitCsv()}>
-                {csvCommitting ? 'İçe aktarılıyor...' : 'İçe Aktarmayı Onayla'}
+                {csvCommitting ? tl('İçe aktarılıyor...', 'Importing...') : tl('İçe Aktarmayı Onayla', 'Confirm import')}
               </button>
             </div>
             {csvParseResult ? (
               <InlineAlert
                 variant={getCsvParseVariant(csvParseResult)}
-                title="CSV Ayrıştırma Sonucu"
-                message={`${csvParseResult.recordCount} geçerli, ${csvParseResult.skippedCount} atlanan, ${csvParseResult.errorCount} hatalı kayıt.`}
+                title={tl('CSV Ayrıştırma Sonucu', 'CSV parsing result')}
+                message={tl(`${csvParseResult.recordCount} geçerli, ${csvParseResult.skippedCount} atlanan, ${csvParseResult.errorCount} hatalı kayıt.`, `${csvParseResult.recordCount} valid, ${csvParseResult.skippedCount} skipped, ${csvParseResult.errorCount} invalid records.`)}
                 className="rounded-lg px-3 py-2 text-xs shadow-none"
               />
             ) : null}
             {csvCommitResult ? (
               <InlineAlert
                 variant={getCsvCommitVariant(csvCommitResult, csvDryRun)}
-                title={csvDryRun ? 'CSV Önizleme Sonucu' : 'CSV İçe Aktarma Sonucu'}
-                message={`${csvDryRun ? 'Önizleme' : 'Kayıt'}: ${csvCommitResult.insertedCount} eklendi, ${csvCommitResult.duplicateCount} yinelenen, ${csvCommitResult.failedCount} başarısız.`}
+                title={csvDryRun ? tl('CSV Önizleme Sonucu', 'CSV preview result') : tl('CSV İçe Aktarma Sonucu', 'CSV import result')}
+                message={tl(`${csvDryRun ? tl('Önizleme', 'Preview') : tl('Kayıt', 'Record')}: ${csvCommitResult.insertedCount} eklendi, ${csvCommitResult.duplicateCount} yinelenen, ${csvCommitResult.failedCount} başarısız.`, `${csvDryRun ? tl('Önizleme', 'Preview') : tl('Kayıt', 'Record')}: ${csvCommitResult.insertedCount} added, ${csvCommitResult.duplicateCount} duplicates, ${csvCommitResult.failedCount} failed.`)}
                 className="rounded-lg px-3 py-2 text-xs shadow-none"
               />
             ) : null}
@@ -1531,16 +1532,16 @@ const PortfolioPage: React.FC = () => {
         </Card>
 
         <Card padding="md">
-          <h3 className="text-sm font-semibold text-foreground mb-3">İşlem Geçmişi</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-3">{tl('İşlem Geçmişi', 'Transaction history')}</h3>
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <select className={PORTFOLIO_SELECT_CLASS} value={eventType} onChange={(e) => setEventType(e.target.value as EventType)}>
-                <option value="trade">İşlemler</option>
-                <option value="cash">Nakit Akışı</option>
-                <option value="corporate">Sermaye İşlemleri</option>
+                <option value="trade">{tl('İşlemler', 'Trades')}</option>
+                <option value="cash">{tl('Nakit Akışı', 'Cash flow')}</option>
+                <option value="corporate">{tl('Sermaye İşlemleri', 'Corporate actions')}</option>
               </select>
               <button type="button" className="btn-secondary text-sm" onClick={() => void loadEvents()} disabled={eventLoading}>
-                {eventLoading ? 'Yükleniyor...' : 'Yenile'}
+                {eventLoading ? tl('Yükleniyor...', 'Loading...') : tl('Yenile', 'Refresh')}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -1548,40 +1549,40 @@ const PortfolioPage: React.FC = () => {
               <input className={PORTFOLIO_INPUT_CLASS} type="date" value={eventDateTo} onChange={(e) => setEventDateTo(e.target.value)} />
             </div>
             {(eventType === 'trade' || eventType === 'corporate') ? (
-              <input className={PORTFOLIO_INPUT_CLASS} placeholder="Sembole göre filtrele" value={eventSymbol}
+              <input className={PORTFOLIO_INPUT_CLASS} placeholder={tl('Sembole göre filtrele', 'Filter by symbol')} value={eventSymbol}
                 onChange={(e) => setEventSymbol(e.target.value)} />
             ) : null}
             {eventType === 'trade' ? (
               <select className={PORTFOLIO_SELECT_CLASS} value={eventSide} onChange={(e) => setEventSide(e.target.value as '' | PortfolioSide)}>
-                <option value="">Tüm İşlem Yönleri</option>
-                <option value="buy">Alış</option>
-                <option value="sell">Satış</option>
+                <option value="">{tl('Tüm İşlem Yönleri', 'All trade sides')}</option>
+                <option value="buy">{tl('Alış', 'Buy')}</option>
+                <option value="sell">{tl('Satış', 'Sell')}</option>
               </select>
             ) : null}
             {eventType === 'cash' ? (
               <select className={PORTFOLIO_SELECT_CLASS} value={eventDirection}
                 onChange={(e) => setEventDirection(e.target.value as '' | PortfolioCashDirection)}>
-                <option value="">Tüm Nakit Yönleri</option>
-                <option value="in">Para Girişi</option>
-                <option value="out">Para Çıkışı</option>
+                <option value="">{tl('Tüm Nakit Yönleri', 'All cash directions')}</option>
+                <option value="in">{tl('Para Girişi', 'Deposit')}</option>
+                <option value="out">{tl('Para Çıkışı', 'Withdrawal')}</option>
               </select>
             ) : null}
             {eventType === 'corporate' ? (
               <select className={PORTFOLIO_SELECT_CLASS} value={eventActionType}
                 onChange={(e) => setEventActionType(e.target.value as '' | PortfolioCorporateActionType)}>
-                <option value="">Tüm Sermaye İşlemleri</option>
-                <option value="cash_dividend">Nakit Temettü</option>
-                <option value="split_adjustment">Bölünme / Birleşme</option>
+                <option value="">{tl('Tüm Sermaye İşlemleri', 'All corporate actions')}</option>
+                <option value="cash_dividend">{tl('Nakit Temettü', 'Cash dividend')}</option>
+                <option value="split_adjustment">{tl('Bölünme / Birleşme', 'Split / reverse split')}</option>
               </select>
             ) : null}
             <div className="text-[11px] text-secondary">
-              {writeBlocked ? 'Silme/düzeltme yalnızca tek hesap görünümünde kullanılabilir. Önce belirli bir hesap seçin.' : 'Hatalı bir kayıt varsa silip yeniden girebilirsiniz.'}
+              {writeBlocked ? tl('Silme/düzeltme yalnızca tek hesap görünümünde kullanılabilir. Önce belirli bir hesap seçin.', 'Deleting/correcting is only available for a single account. Select a specific account first.') : tl('Hatalı bir kayıt varsa silip yeniden girebilirsiniz.', 'If a record is wrong, delete it and enter it again.')}
             </div>
             <div className="max-h-64 overflow-auto rounded-lg border border-white/10 p-2">
               {eventType === 'trade' && tradeEvents.map((item) => (
                 <div key={`t-${item.id}`} className="flex items-start justify-between gap-3 border-b border-white/5 py-2 text-xs text-secondary">
                   <div className="min-w-0">
-                    {item.tradeDate} {formatSideLabel(item.side)} {item.symbol} Adet={item.quantity} Fiyat={item.price}
+                    {item.tradeDate} {formatSideLabel(item.side)} {item.symbol} {tl('Adet=', 'Quantity=')}{item.quantity} {tl('Fiyat=', 'Price=')}{item.price}
                   </div>
                   {!writeBlocked ? (
                     <button
@@ -1590,10 +1591,10 @@ const PortfolioPage: React.FC = () => {
                       onClick={() => openDeleteDialog({
                         eventType: 'trade',
                         id: item.id,
-                        message: `${item.tradeDate} tarihli ${item.symbol} ${formatSideLabel(item.side)} kaydını (Adet ${item.quantity}, Fiyat ${item.price}) silmek istiyor musunuz?`,
+                        message: tl(`${item.tradeDate} tarihli ${item.symbol} ${formatSideLabel(item.side)} kaydını (Adet ${item.quantity}, Fiyat ${item.price}) silmek istiyor musunuz?`, `Delete the ${item.symbol} ${formatSideLabel(item.side)} record dated ${item.tradeDate} (quantity ${item.quantity}, price ${item.price})?`),
                       })}
                     >
-                      Sil
+                      {tl('Sil', 'Delete')}
                     </button>
                   ) : null}
                 </div>
@@ -1610,10 +1611,10 @@ const PortfolioPage: React.FC = () => {
                       onClick={() => openDeleteDialog({
                         eventType: 'cash',
                         id: item.id,
-                        message: `${item.eventDate} tarihli nakit akışı kaydını (${formatCashDirectionLabel(item.direction)} ${item.amount} ${item.currency}) silmek istiyor musunuz?`,
+                        message: tl(`${item.eventDate} tarihli nakit akışı kaydını (${formatCashDirectionLabel(item.direction)} ${item.amount} ${item.currency}) silmek istiyor musunuz?`, `Delete the cash flow record dated ${item.eventDate} (${formatCashDirectionLabel(item.direction)} ${item.amount} ${item.currency})?`),
                       })}
                     >
-                      Sil
+                      {tl('Sil', 'Delete')}
                     </button>
                   ) : null}
                 </div>
@@ -1630,10 +1631,10 @@ const PortfolioPage: React.FC = () => {
                       onClick={() => openDeleteDialog({
                         eventType: 'corporate',
                         id: item.id,
-                        message: `${item.effectiveDate} tarihli ${item.symbol} sermaye işlemini (${formatCorporateActionLabel(item.actionType)}) silmek istiyor musunuz?`,
+                        message: tl(`${item.effectiveDate} tarihli ${item.symbol} sermaye işlemini (${formatCorporateActionLabel(item.actionType)}) silmek istiyor musunuz?`, `Delete the ${item.symbol} corporate action dated ${item.effectiveDate} (${formatCorporateActionLabel(item.actionType)})?`),
                       })}
                     >
-                      Sil
+                      {tl('Sil', 'Delete')}
                     </button>
                   ) : null}
                 </div>
@@ -1643,22 +1644,22 @@ const PortfolioPage: React.FC = () => {
                   || (eventType === 'cash' && cashEvents.length === 0)
                   || (eventType === 'corporate' && corporateEvents.length === 0)) ? (
                     <EmptyState
-                      title="Henüz işlem kaydı yok"
-                      description="Filtreleri değiştirin veya yeni bir işlem, nakit akışı ya da sermaye işlemi ekleyin."
+                      title={tl('Henüz işlem kaydı yok', 'No records yet')}
+                      description={tl('Filtreleri değiştirin veya yeni bir işlem, nakit akışı ya da sermaye işlemi ekleyin.', 'Change the filters or add a new trade, cash flow or corporate action.')}
                       className="border-none bg-transparent px-3 py-6 shadow-none"
                     />
                   ) : null}
             </div>
             <div className="flex items-center justify-between text-xs text-secondary">
-              <span>Sayfa {eventPage} / {totalEventPages}</span>
+              <span>{tl('Sayfa', 'Page')} {eventPage} / {totalEventPages}</span>
               <div className="flex gap-2">
                 <button type="button" className="btn-secondary text-xs px-3 py-1" disabled={eventPage <= 1}
                   onClick={() => setEventPage((prev) => Math.max(1, prev - 1))}>
-                  Önceki
+                  {tl('Önceki', 'Previous')}
                 </button>
                 <button type="button" className="btn-secondary text-xs px-3 py-1" disabled={eventPage >= totalEventPages}
                   onClick={() => setEventPage((prev) => Math.min(totalEventPages, prev + 1))}>
-                  Sonraki
+                  {tl('Sonraki', 'Next')}
                 </button>
               </div>
             </div>
@@ -1668,10 +1669,10 @@ const PortfolioPage: React.FC = () => {
       <TurkishCryptoBridgesPanel />
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
-        title="Kaydı Sil"
-        message={pendingDelete?.message || 'Bu kaydı silmek istediğinize emin misiniz?'}
-        confirmText={deleteLoading ? 'Siliniyor...' : 'Silmeyi Onayla'}
-        cancelText="İptal"
+        title={tl('Kaydı Sil', 'Delete record')}
+        message={pendingDelete?.message || tl('Bu kaydı silmek istediğinize emin misiniz?', 'Are you sure you want to delete this record?')}
+        confirmText={deleteLoading ? tl('Siliniyor...', 'Deleting...') : tl('Silmeyi Onayla', 'Confirm deletion')}
+        cancelText={tl('İptal', 'Cancel')}
         isDanger
         onConfirm={() => void handleConfirmDelete()}
         onCancel={() => {

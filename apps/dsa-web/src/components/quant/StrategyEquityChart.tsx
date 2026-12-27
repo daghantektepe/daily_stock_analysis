@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import type { TournamentStrategyRow } from '../../api/alpha';
 import { cn } from '../../utils/cn';
+import { tl } from '../../i18n/inline';
 
 interface StrategyEquityChartProps {
   strategies: TournamentStrategyRow[];
@@ -29,13 +30,13 @@ const LINE_PALETTE = [
 ];
 
 const SHORT_NAMES: Record<string, string> = {
-  PROTECTIVE_ASSET_ALLOCATION_PAA: 'PAA Çöküş Kalkanı',
-  META_US_ETF_ALL_WEATHER: 'Meta-Portföy A (ETF)',
-  META_GLOBAL_ETF_CRYPTO_TREND: 'Meta-Portföy B (ETF+Kripto)',
-  CRYPTO_5SMA_ENSEMBLE: 'Kripto 5-SMA',
-  BENCHMARK_SPY_BUY_HOLD: 'SPY Al-Tut',
-  BENCHMARK_60_40: 'Klasik 60/40',
-  BENCHMARK_CRYPTO_BUY_HOLD: 'Kripto Al-Tut',
+  PROTECTIVE_ASSET_ALLOCATION_PAA: tl('PAA Çöküş Kalkanı', 'PAA Crash Shield'),
+  META_US_ETF_ALL_WEATHER: tl('Meta-Portföy A (ETF)', 'Meta-Portfolio A (ETF)'),
+  META_GLOBAL_ETF_CRYPTO_TREND: tl('Meta-Portföy B (ETF+Kripto)', 'Meta-Portfolio B (ETF+Crypto)'),
+  CRYPTO_5SMA_ENSEMBLE: tl('Kripto 5-SMA', 'Crypto 5-SMA'),
+  BENCHMARK_SPY_BUY_HOLD: tl('SPY Al-Tut', 'SPY buy & hold'),
+  BENCHMARK_60_40: tl('Klasik 60/40', 'Classic 60/40'),
+  BENCHMARK_CRYPTO_BUY_HOLD: tl('Kripto Al-Tut', 'Crypto buy & hold'),
 };
 
 export const StrategyEquityChart: React.FC<StrategyEquityChartProps> = ({
@@ -88,12 +89,12 @@ export const StrategyEquityChart: React.FC<StrategyEquityChartProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-foreground">
-            Örneklem Dışı (OOS) Kümülatif Performans & Çöküş Karşılaştırması
+            {tl('Örneklem Dışı (OOS) Kümülatif Performans & Çöküş Karşılaştırması', 'Out-of-sample (OOS) cumulative performance & crash comparison')}
           </h3>
           <p className="text-xs text-secondary-text">
             {mode === 'equity'
-              ? '100 başlangıç değerli, işlem maliyetleri düşülmüş net büyüme eğrileri (sıfır lookahead)'
-              : 'Zirveden düşüş (Underwater Drawdown %) — çöküş kalkanının sermayeyi koruma gücü'}
+              ? tl('100 başlangıç değerli, işlem maliyetleri düşülmüş net büyüme eğrileri (sıfır lookahead)', 'Net growth curves starting at 100, after trading costs (no lookahead)')
+              : tl('Zirveden düşüş (Underwater Drawdown %) — çöküş kalkanının sermayeyi koruma gücü', 'Drawdown from peak (underwater %) — how well the crash shield protects capital')}
           </p>
         </div>
         <div className="inline-flex rounded-xl border border-border/60 bg-background/60 p-0.5 text-xs">
@@ -107,7 +108,7 @@ export const StrategyEquityChart: React.FC<StrategyEquityChartProps> = ({
                 : 'text-secondary-text hover:text-foreground',
             )}
           >
-            Büyüme (100)
+            {tl('Büyüme (100)', 'Growth (100)')}
           </button>
           <button
             type="button"

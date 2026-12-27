@@ -14,6 +14,7 @@ import {
   isKnownProviderTemplate,
 } from './llmProviderTemplates';
 import { SettingsHelpButton } from './SettingsHelpButton';
+import { tl } from '../../i18n/inline';
 
 const PROTOCOL_OPTIONS: Array<{ value: ChannelProtocol; label: string }> = [
   { value: 'openai', label: 'OpenAI Compatible' },
@@ -25,7 +26,7 @@ const PROTOCOL_OPTIONS: Array<{ value: ChannelProtocol; label: string }> = [
 ];
 
 const API_SURFACE_OPTIONS: Array<{ value: LLMApiSurface; label: string }> = [
-  { value: 'chat_completions', label: 'Chat Completions (Varsayılan)' },
+  { value: 'chat_completions', label: tl('Chat Completions (Varsayılan)', 'Chat Completions (default)') },
   { value: 'responses', label: 'Responses API' },
 ];
 
@@ -36,16 +37,16 @@ const HERMES_CHANNEL_NAME = 'hermes';
 const HERMES_DEFAULT_MODEL = 'hermes-agent';
 
 const RUNTIME_CAPABILITY_OPTIONS: Array<{ value: LLMCapabilityCheck; label: string; hint: string }> = [
-  { value: 'json', label: 'JSON', hint: 'response_format JSON çıktısının çalışıp çalışmadığını test eder.' },
-  { value: 'tools', label: 'Tools', hint: 'Function/tool calling desteğini test eder.' },
-  { value: 'stream', label: 'Stream', hint: 'Akış yanıtlarının (streaming) geçerli parçalar döndürdüğünü test eder.' },
-  { value: 'vision', label: 'Vision', hint: 'Seçili modelin image_url girdisini kabul edip etmediğini test eder.' },
+  { value: 'json', label: 'JSON', hint: tl('response_format JSON çıktısının çalışıp çalışmadığını test eder.', 'Tests whether response_format JSON output works.') },
+  { value: 'tools', label: 'Tools', hint: tl('Function/tool calling desteğini test eder.', 'Tests function/tool calling support.') },
+  { value: 'stream', label: 'Stream', hint: tl('Akış yanıtlarının (streaming) geçerli parçalar döndürdüğünü test eder.', 'Tests whether streaming responses return valid chunks.') },
+  { value: 'vision', label: 'Vision', hint: tl('Seçili modelin image_url girdisini kabul edip etmediğini test eder.', 'Tests whether the selected model accepts image_url input.') },
 ];
 
 const CAPABILITY_STATUS_LABELS: Record<LLMCapabilityCheckResult['status'], string> = {
-  passed: 'Başarılı',
-  failed: 'Başarısız',
-  skipped: 'Atlandı',
+  passed: tl('Başarılı', 'Passed'),
+  failed: tl('Başarısız', 'Failed'),
+  skipped: tl('Atlandı', 'Skipped'),
 };
 
 const isHermesChannel = (channel: Pick<ChannelConfig, 'name'>): boolean => (
@@ -94,7 +95,7 @@ const hasRuntimeOnlyMaskedHermesSecret = (
   isHermesChannel(channel) && channel.apiKey === maskToken && !hasPersistedSecret
 );
 
-const RUNTIME_ONLY_HERMES_SECRET_MESSAGE = 'Çalışma zamanında enjekte edilen Hermes anahtarı geri gönderilmez; test etmek için anahtarı tekrar girin veya .env dosyasına kaydedin.';
+const RUNTIME_ONLY_HERMES_SECRET_MESSAGE = tl('Çalışma zamanında enjekte edilen Hermes anahtarı geri gönderilmez; test etmek için anahtarı tekrar girin veya .env dosyasına kaydedin.', 'The Hermes key injected at runtime is never sent back; to test, enter the key again or save it in the .env file.');
 
 interface ChannelConfig {
   id: string;
@@ -168,11 +169,11 @@ interface ChannelRowProps {
 
 const LLM_CHANNEL_HELP_DOCS = [
   {
-    label: 'LLM Yapılandırma Rehberi',
+    label: tl('LLM Yapılandırma Rehberi', 'LLM configuration guide'),
     href: 'https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/LLM_CONFIG_GUIDE.md',
   },
   {
-    label: 'LLM Sağlayıcı Hızlı Rehberi',
+    label: tl('LLM Sağlayıcı Hızlı Rehberi', 'LLM provider quick guide'),
     href: 'https://github.com/ZhuLinsen/daily_stock_analysis/blob/main/docs/llm-providers.md',
   },
 ];
@@ -441,7 +442,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
   const apiSurfaceOptions = API_SURFACE_OPTIONS.some((option) => option.value === channel.apiSurface)
     ? API_SURFACE_OPTIONS
     : [
-        { value: channel.apiSurface, label: `Geçersiz ayar: ${channel.apiSurface}` },
+        { value: channel.apiSurface, label: tl(`Geçersiz ayar: ${channel.apiSurface}`, `Invalid setting: ${channel.apiSurface}`) },
         ...API_SURFACE_OPTIONS,
       ];
 
@@ -478,41 +479,41 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             </Badge>
           </div>
           <p className="mt-0.5 truncate text-[11px] text-secondary-text">
-            {modelCount > 0 ? `${modelCount} model yapılandırıldı` : 'Model yapılandırılmadı'}
+            {modelCount > 0 ? tl(`${modelCount} model yapılandırıldı`, `${modelCount} models configured`) : tl('Model yapılandırılmadı', 'No model configured')}
           </p>
         </div>
 
         <span className="flex shrink-0 items-center gap-2">
           {testState?.status === 'success' ? (
-            <Tooltip content="Bağlantı Başarılı">
+            <Tooltip content={tl('Bağlantı Başarılı', 'Connected')}>
               <span className="inline-flex">
                 <StatusDot tone="success" />
               </span>
             </Tooltip>
           ) : null}
           {testState?.status === 'error' ? (
-            <Tooltip content="Bağlantı Başarısız">
+            <Tooltip content={tl('Bağlantı Başarısız', 'Connection failed')}>
               <span className="inline-flex">
                 <StatusDot tone="danger" />
               </span>
             </Tooltip>
           ) : null}
           {testState?.status === 'loading' ? (
-            <Tooltip content="Test Ediliyor">
+            <Tooltip content={tl('Test Ediliyor', 'Testing')}>
               <span className="inline-flex">
                 <StatusDot tone="warning" pulse />
               </span>
             </Tooltip>
           ) : null}
-          {!hasKey && channel.protocol !== 'ollama' ? <Badge variant="warning">Anahtar Eksik</Badge> : null}
+          {!hasKey && channel.protocol !== 'ollama' ? <Badge variant="warning">{tl('Anahtar Eksik', 'Key missing')}</Badge> : null}
           {testState?.status !== 'idle' ? (
             <Badge variant={statusVariant}>
-              {testState?.status === 'success' ? 'Bağlantı Başarılı' : testState?.status === 'error' ? 'Bağlantı Başarısız' : 'Test Ediliyor'}
+              {testState?.status === 'success' ? tl('Bağlantı Başarılı', 'Connected') : testState?.status === 'error' ? tl('Bağlantı Başarısız', 'Connection failed') : tl('Test Ediliyor', 'Testing')}
             </Badge>
           ) : null}
         </span>
 
-        <Tooltip content="Kanalı Sil">
+        <Tooltip content={tl('Kanalı Sil', 'Delete channel')}>
           <span className="inline-flex">
             <Button
               type="button"
@@ -537,7 +538,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             <div>
               <HelpLabel
                 htmlFor={channelNameInputId}
-                label="Kanal Adı"
+                label={tl('Kanal Adı', 'Channel name')}
                 fieldKey="LLM_CHANNEL_NAME"
                 helpKey="settings.llm_channel.channel_name"
                 examples={['LLM_CHANNELS=deepseek,aihubmix', 'LLM_DEEPSEEK_MODELS=deepseek-v4-flash,deepseek-v4-pro']}
@@ -553,7 +554,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             <div className="space-y-2">
               <HelpLabel
                 htmlFor={protocolInputId}
-                label="Protokol"
+                label={tl('Protokol', 'Protocol')}
                 fieldKey="LLM_CHANNEL_PROTOCOL"
                 helpKey="settings.llm_channel.protocol"
                 examples={['LLM_DEEPSEEK_PROTOCOL=deepseek', 'LLM_OPENROUTER_PROTOCOL=openai']}
@@ -564,7 +565,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 onChange={(v) => onUpdate(index, 'protocol', normalizeProtocol(v))}
                 options={PROTOCOL_OPTIONS}
                 disabled={busy}
-                placeholder="Protokol seçin"
+                placeholder={tl('Protokol seçin', 'Select a protocol')}
               />
             </div>
             <div className="space-y-2">
@@ -581,7 +582,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 onChange={(value) => onUpdate(index, 'apiSurface', value)}
                 options={apiSurfaceOptions}
                 disabled={busy || (isHermesChannel(channel) && channel.apiSurface === 'chat_completions')}
-                placeholder="API Surface seçin"
+                placeholder={tl('API Surface seçin', 'Select an API surface')}
               />
             </div>
           </div>
@@ -601,7 +602,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             onChange={(e) => onUpdate(index, 'baseUrl', e.target.value)}
             placeholder={
               channel.protocol === 'gemini' || channel.protocol === 'anthropic'
-                ? 'Resmi uç nokta için boş bırakılabilir'
+                ? tl('Resmi uç nokta için boş bırakılabilir', 'Can be left empty for the official endpoint')
                 : preset?.baseUrl || 'https://api.example.com/v1'
             }
           />
@@ -610,7 +611,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
           {showProviderTemplateDetails ? (
             <div className="space-y-2 rounded-xl border border-[var(--settings-border)] bg-[var(--settings-surface-hover)] p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-muted-text">Yapılandırma Referansı</span>
+                <span className="text-[11px] font-medium text-muted-text">{tl('Yapılandırma Referansı', 'Configuration reference')}</span>
                 {providerCapabilities.map((capability) => {
                   const capabilityMeta = LLM_PROVIDER_CAPABILITY_LABELS[capability];
                   return (
@@ -629,7 +630,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
               ) : null}
               {providerSources.length > 0 ? (
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-5 text-secondary-text">
-                  <span>Resmi kaynak: </span>
+                  <span>{tl('Resmi kaynak:', 'Official source:')} </span>
                   {providerSources.map((source) => (
                     <a
                       key={source.url}
@@ -644,7 +645,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 </p>
               ) : null}
               <p className="text-[11px] leading-5 text-muted-text">
-                Yetenek etiketleri yalnızca referans amaçlıdır; çalışma zamanı doğrulaması yerine geçmez.
+                {tl('Yetenek etiketleri yalnızca referans amaçlıdır; çalışma zamanı doğrulaması yerine geçmez.', 'Capability tags are for reference only; they do not replace runtime checks.')}
               </p>
             </div>
           ) : null}
@@ -667,7 +668,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             value={channel.apiKey}
             disabled={busy}
             onChange={(e) => onUpdate(index, 'apiKey', e.target.value)}
-            placeholder={channel.protocol === 'ollama' ? 'Yerel Ollama için boş bırakılabilir' : 'Birden fazla anahtar için virgülle ayırın'}
+            placeholder={channel.protocol === 'ollama' ? tl('Yerel Ollama için boş bırakılabilir', 'Can be left empty for local Ollama') : tl('Birden fazla anahtar için virgülle ayırın', 'Separate multiple keys with commas')}
           />
           </div>
 
@@ -681,7 +682,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 disabled={busy}
                 onClick={() => onDiscoverModels(channel)}
               >
-                {discoveryState?.status === 'loading' ? 'Yükleniyor...' : 'Modelleri Getir'}
+                {discoveryState?.status === 'loading' ? tl('Yükleniyor...', 'Loading...') : tl('Modelleri Getir', 'Fetch models')}
               </Button>
               <span className={`text-xs ${
                 discoveryState?.status === 'success'
@@ -691,7 +692,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                     : 'text-muted-text'
               }`}
               >
-                {discoveryState?.text || '`/models` destekleyen OpenAI uyumlu kanallar modelleri otomatik çekebilir.'}
+                {discoveryState?.text || tl('`/models` destekleyen OpenAI uyumlu kanallar modelleri otomatik çekebilir.', 'OpenAI-compatible channels that support `/models` can fetch models automatically.')}
               </span>
             </div>
             {discoveryState?.hint ? (
@@ -703,7 +704,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             {discoveredModels.length > 0 ? (
               <div>
                 <HelpLabel
-                  label="Kullanılabilir Modeller (Çoklu Seçim)"
+                  label={tl('Kullanılabilir Modeller (Çoklu Seçim)', 'Available models (multi-select)')}
                   fieldKey="LLM_CHANNEL_DISCOVERED_MODELS"
                   helpKey="settings.llm_channel.models"
                   examples={['LLM_DEEPSEEK_MODELS=deepseek-v4-flash,deepseek-v4-pro']}
@@ -734,7 +735,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             <div>
               <HelpLabel
                 htmlFor={modelsInputId}
-                label={discoveredModels.length > 0 ? 'Manuel Modeller (virgülle ayırın)' : 'Modeller (virgülle ayırın)'}
+                label={discoveredModels.length > 0 ? tl('Manuel Modeller (virgülle ayırın)', 'Manual models (comma-separated)') : tl('Modeller (virgülle ayırın)', 'Models (comma-separated)')}
                 fieldKey="LLM_CHANNEL_MODELS"
                 helpKey="settings.llm_channel.models"
                 examples={['LLM_DEEPSEEK_MODELS=deepseek-v4-flash,deepseek-v4-pro', 'LLM_OLLAMA_MODELS=qwen3:8b,llama3.1:8b']}
@@ -747,15 +748,15 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
               placeholder={preset?.placeholderModels || MODEL_PLACEHOLDERS_BY_PROTOCOL[channel.protocol]}
               hint={
                 discoveredModels.length > 0
-                  ? 'Listede olmayan özel model adlarını virgülle ayırarak manuel ekleyebilirsiniz.'
-                  : 'Otomatik keşif desteklenmiyorsa model listesini doğrudan manuel girebilirsiniz.'
+                  ? tl('Listede olmayan özel model adlarını virgülle ayırarak manuel ekleyebilirsiniz.', 'Add custom model names that are not listed, separated by commas.')
+                  : tl('Otomatik keşif desteklenmiyorsa model listesini doğrudan manuel girebilirsiniz.', 'If discovery is not supported, enter the model list manually.')
               }
             />
             </div>
 
             {manualOnlyModels.length > 0 ? (
               <p className="text-[11px] text-secondary-text">
-                Ek manuel modeller: {manualOnlyModels.join(', ')}
+                {tl('Ek manuel modeller:', 'Additional manual models:')} {manualOnlyModels.join(', ')}
               </p>
             ) : null}
           </div>
@@ -769,7 +770,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
               disabled={busy}
               onClick={() => onTest(channel, index)}
             >
-              {testState?.status === 'loading' ? 'Test ediliyor...' : 'Bağlantıyı Test Et'}
+              {testState?.status === 'loading' ? tl('Test ediliyor...', 'Testing...') : tl('Bağlantıyı Test Et', 'Test connection')}
             </Button>
             {testState?.text ? (
               <div className="space-y-1">
@@ -785,7 +786,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 </span>
                 {selectedModels[0] ? (
                   <p className="text-[11px] text-secondary-text">
-                    Temel bağlantı testi varsayılan olarak listedeki ilk modeli kullanır: {selectedModels[0]}
+                    {tl('Temel bağlantı testi varsayılan olarak listedeki ilk modeli kullanır:', 'The basic connection test uses the first model in the list by default:')} {selectedModels[0]}
                   </p>
                 ) : null}
                 {testState.hint ? (
@@ -801,17 +802,17 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5">
-                  <p className="text-[11px] font-medium text-muted-text">Çalışma Zamanı Yetenek Testi (İsteğe Bağlı)</p>
+                  <p className="text-[11px] font-medium text-muted-text">{tl('Çalışma Zamanı Yetenek Testi (İsteğe Bağlı)', 'Runtime capability test (optional)')}</p>
                   <SettingsHelpButton
                     fieldKey="LLM_CHANNEL_CAPABILITY_CHECKS"
-                    title="Çalışma Zamanı Yetenek Testi"
+                    title={tl('Çalışma Zamanı Yetenek Testi', 'Runtime capability test')}
                     helpKey="settings.llm_channel.capability_checks"
                     examples={['JSON / Tools / Stream / Vision']}
                     docs={LLM_CHANNEL_HELP_DOCS}
                   />
                 </div>
                 <p className="mt-0.5 text-[11px] text-secondary-text">
-                  Yalnızca manuel başlatıldığında gerçek LLM isteği gönderir; çoklu seçim 20-40 saniye sürebilir.
+                  {tl('Yalnızca manuel başlatıldığında gerçek LLM isteği gönderir; çoklu seçim 20-40 saniye sürebilir.', 'Sends real LLM requests, only when started manually; testing several capabilities can take 20-40 seconds.')}
                 </p>
               </div>
               <Button
@@ -822,7 +823,7 @@ const ChannelRow: React.FC<ChannelRowProps> = ({
                 disabled={busy || capabilityBusy || selectedCapabilities.length === 0}
                 onClick={() => onCheckCapabilities(channel)}
               >
-                {capabilityBusy ? 'Test ediliyor...' : 'Yetenekleri Test Et'}
+                {capabilityBusy ? tl('Test ediliyor...', 'Testing...') : tl('Yetenekleri Test Et', 'Test capabilities')}
               </Button>
             </div>
 
@@ -1119,63 +1120,63 @@ function buildModelOptions(models: string[], selectedModel: string, autoLabel: s
 }
 
 const LLM_STAGE_LABELS: Record<string, string> = {
-  model_discovery: 'Model Keşfi',
-  chat_completion: 'Sohbet Çağrısı',
-  responses: 'Responses Çağrısı',
-  response_parse: 'Yanıt Ayrıştırma',
-  capability_json: 'JSON Desteği',
-  capability_tools: 'Araç (Tools) Desteği',
-  capability_stream: 'Akış (Stream) Desteği',
-  capability_vision: 'Görsel (Vision) Desteği',
+  model_discovery: tl('Model Keşfi', 'Model discovery'),
+  chat_completion: tl('Sohbet Çağrısı', 'Chat call'),
+  responses: tl('Responses Çağrısı', 'Responses call'),
+  response_parse: tl('Yanıt Ayrıştırma', 'Response parsing'),
+  capability_json: tl('JSON Desteği', 'JSON support'),
+  capability_tools: tl('Araç (Tools) Desteği', 'Tools support'),
+  capability_stream: tl('Akış (Stream) Desteği', 'Streaming support'),
+  capability_vision: tl('Görsel (Vision) Desteği', 'Vision support'),
 };
 
 const LLM_ERROR_LABELS: Record<string, string> = {
-  auth: 'Kimlik Doğrulama Hatası',
-  timeout: 'İstek Zaman Aşımı',
-  quota: 'Kota veya Hız Sınırı',
-  model_not_found: 'Model Bulunamadı',
-  request_blocked: 'İstek Engellendi',
-  empty_response: 'Boş Yanıt',
-  format_error: 'Biçim Hatası',
-  network_error: 'Ağ Hatası',
-  invalid_config: 'Geçersiz Yapılandırma',
-  unsupported_protocol: 'Desteklenmeyen Protokol',
-  capability_unsupported: 'Yetenek Desteklenmiyor',
-  skipped: 'Atlandı',
+  auth: tl('Kimlik Doğrulama Hatası', 'Authentication error'),
+  timeout: tl('İstek Zaman Aşımı', 'Request timeout'),
+  quota: tl('Kota veya Hız Sınırı', 'Quota or rate limit'),
+  model_not_found: tl('Model Bulunamadı', 'Model not found'),
+  request_blocked: tl('İstek Engellendi', 'Request blocked'),
+  empty_response: tl('Boş Yanıt', 'Empty response'),
+  format_error: tl('Biçim Hatası', 'Format error'),
+  network_error: tl('Ağ Hatası', 'Network error'),
+  invalid_config: tl('Geçersiz Yapılandırma', 'Invalid configuration'),
+  unsupported_protocol: tl('Desteklenmeyen Protokol', 'Unsupported protocol'),
+  capability_unsupported: tl('Yetenek Desteklenmiyor', 'Capability not supported'),
+  skipped: tl('Atlandı', 'Skipped'),
 };
 
 const LLM_TROUBLESHOOTING_HINTS: Record<string, string> = {
-  auth: 'API anahtarının doğru olduğunu, fazla boşluk bulunmadığını ve kanal izinlerini kontrol edin.',
-  timeout: 'Tekrar deneyin; sürerse Base URL, proxy veya güvenlik duvarını kontrol edin.',
-  quota: 'Hesap bakiyenizi, kota limitlerinizi veya hız sınırını kontrol edin.',
-  model_not_found: 'Model adının protokolle uyumlu olduğunu kontrol edin ve "Modelleri Getir" ile doğrulayın.',
-  empty_response: 'Bağlantı kuruldu ancak boş yanıt döndü; farklı bir uyumlu modelle tekrar test edin.',
-  network_error: 'Base URL, proxy, TLS sertifikası ve ağ bağlantınızı kontrol edin.',
-  invalid_config: 'Testten önce protokol, Base URL, API anahtarı ve model ayarlarını tamamlayın.',
-  unsupported_protocol: 'Otomatik model keşfi yalnızca OpenAI uyumlu / DeepSeek kanallarında desteklenir; modelleri manuel girin.',
+  auth: tl('API anahtarının doğru olduğunu, fazla boşluk bulunmadığını ve kanal izinlerini kontrol edin.', 'Check that the API key is correct, has no extra spaces and has the right channel permissions.'),
+  timeout: tl('Tekrar deneyin; sürerse Base URL, proxy veya güvenlik duvarını kontrol edin.', 'Try again; if it persists, check the Base URL, proxy or firewall.'),
+  quota: tl('Hesap bakiyenizi, kota limitlerinizi veya hız sınırını kontrol edin.', 'Check your account balance, quota or rate limit.'),
+  model_not_found: tl('Model adının protokolle uyumlu olduğunu kontrol edin ve "Modelleri Getir" ile doğrulayın.', 'Check that the model name matches the protocol, and verify it with "Fetch models".'),
+  empty_response: tl('Bağlantı kuruldu ancak boş yanıt döndü; farklı bir uyumlu modelle tekrar test edin.', 'Connected, but the response was empty; test again with another compatible model.'),
+  network_error: tl('Base URL, proxy, TLS sertifikası ve ağ bağlantınızı kontrol edin.', 'Check the Base URL, proxy, TLS certificate and network connection.'),
+  invalid_config: tl('Testten önce protokol, Base URL, API anahtarı ve model ayarlarını tamamlayın.', 'Complete the protocol, Base URL, API key and model settings before testing.'),
+  unsupported_protocol: tl('Otomatik model keşfi yalnızca OpenAI uyumlu / DeepSeek kanallarında desteklenir; modelleri manuel girin.', 'Automatic model discovery is only supported for OpenAI-compatible / DeepSeek channels; enter models manually.'),
 };
 
 const LLM_REASON_HINTS: Record<string, string> = {
-  missing_api_key: 'API anahtarı boş; lütfen en az bir geçerli anahtar girip tekrar deneyin.',
-  api_key_rejected: 'Sağlayıcı API anahtarını reddetti; anahtarı, proje izinlerini ve hesap durumunu kontrol edin.',
-  rate_limit: 'Sağlayıcı hız sınırına (RPM/TPM) ulaşıldı; biraz sonra tekrar deneyin.',
-  insufficient_balance: 'Sağlayıcı yetersiz bakiye veya kredi bildirdi; hesap bakiyenizi kontrol edin.',
-  quota_exceeded: 'Sağlayıcı kotası doldu; paket ve proje limitlerinizi kontrol edin.',
-  provider_blocked: 'İstek sağlayıcı veya ağ geçidi tarafından engellendi; bölge kısıtı, model izni veya güvenlik politikasını kontrol edin.',
-  dns_error: 'Alan adı çözümlenemedi (DNS); Base URL ve ağ/DNS ayarlarınızı kontrol edin.',
-  tls_error: 'TLS/sertifika el sıkışması başarısız oldu; HTTPS sertifikası veya kurumsal proxy ayarlarını kontrol edin.',
-  connection_refused: 'Hedef servis bağlantıyı reddetti; portun, servisin ve güvenlik duvarının açık olduğunu doğrulayın.',
-  model_access_denied: 'Mevcut hesap bu modele erişemiyor; modelin hesabınızda etkin olduğunu doğrulayın.',
-  provider_prefix_mismatch: 'Model sağlayıcı öneki bu kanalla eşleşmiyor; OpenAI uyumlu rota adını kontrol edin.',
-  capability_unsupported: 'Bu model söz konusu yeteneği desteklemiyor; temel metin çağrıları etkilenmez.',
+  missing_api_key: tl('API anahtarı boş; lütfen en az bir geçerli anahtar girip tekrar deneyin.', 'The API key is empty; enter at least one valid key and try again.'),
+  api_key_rejected: tl('Sağlayıcı API anahtarını reddetti; anahtarı, proje izinlerini ve hesap durumunu kontrol edin.', 'The provider rejected the API key; check the key, project permissions and account status.'),
+  rate_limit: tl('Sağlayıcı hız sınırına (RPM/TPM) ulaşıldı; biraz sonra tekrar deneyin.', "The provider's rate limit (RPM/TPM) was reached; try again shortly."),
+  insufficient_balance: tl('Sağlayıcı yetersiz bakiye veya kredi bildirdi; hesap bakiyenizi kontrol edin.', 'The provider reported insufficient balance or credit; check your account balance.'),
+  quota_exceeded: tl('Sağlayıcı kotası doldu; paket ve proje limitlerinizi kontrol edin.', 'The provider quota is used up; check your plan and project limits.'),
+  provider_blocked: tl('İstek sağlayıcı veya ağ geçidi tarafından engellendi; bölge kısıtı, model izni veya güvenlik politikasını kontrol edin.', 'The provider or gateway blocked the request; check region restrictions, model access or security policy.'),
+  dns_error: tl('Alan adı çözümlenemedi (DNS); Base URL ve ağ/DNS ayarlarınızı kontrol edin.', 'The domain could not be resolved (DNS); check the Base URL and your network/DNS settings.'),
+  tls_error: tl('TLS/sertifika el sıkışması başarısız oldu; HTTPS sertifikası veya kurumsal proxy ayarlarını kontrol edin.', 'The TLS/certificate handshake failed; check the HTTPS certificate or corporate proxy settings.'),
+  connection_refused: tl('Hedef servis bağlantıyı reddetti; portun, servisin ve güvenlik duvarının açık olduğunu doğrulayın.', 'The target service refused the connection; check that the port, service and firewall are open.'),
+  model_access_denied: tl('Mevcut hesap bu modele erişemiyor; modelin hesabınızda etkin olduğunu doğrulayın.', 'This account cannot access the model; check that it is enabled for your account.'),
+  provider_prefix_mismatch: tl('Model sağlayıcı öneki bu kanalla eşleşmiyor; OpenAI uyumlu rota adını kontrol edin.', "The model's provider prefix does not match this channel; check the OpenAI-compatible route name."),
+  capability_unsupported: tl('Bu model söz konusu yeteneği desteklemiyor; temel metin çağrıları etkilenmez.', 'This model does not support that capability; basic text calls are not affected.'),
 };
 
 function getLlmStageLabel(stage?: string | null): string {
-  return LLM_STAGE_LABELS[stage || ''] || 'Bağlantı Testi';
+  return LLM_STAGE_LABELS[stage || ''] || tl('Bağlantı Testi', 'Connection test');
 }
 
 function getLlmErrorCodeLabel(code?: string | null): string {
-  return LLM_ERROR_LABELS[code || ''] || 'Test Başarısız';
+  return LLM_ERROR_LABELS[code || ''] || tl('Test Başarısız', 'Test failed');
 }
 
 function getLlmTroubleshootingHint(
@@ -1190,11 +1191,11 @@ function getLlmTroubleshootingHint(
   }
   if (code === 'format_error') {
     return context === 'discovery' || stage === 'model_discovery'
-      ? 'Bu kanalın /models yanıt biçimi uyumsuz; modelleri manuel girin.'
-      : 'Yanıt yapısı beklenenden farklı; kanalın Chat Completions uyumlu olduğunu doğrulayın.';
+      ? tl('Bu kanalın /models yanıt biçimi uyumsuz; modelleri manuel girin.', "This channel's /models response format is incompatible; enter models manually.")
+      : tl('Yanıt yapısı beklenenden farklı; kanalın Chat Completions uyumlu olduğunu doğrulayın.', 'The response structure is not as expected; check that the channel is compatible with Chat Completions.');
   }
   if (code === 'empty_response' && (context === 'discovery' || stage === 'model_discovery')) {
-    return '/models uç noktası kullanılabilir model döndürmedi; Base URL değerini kontrol edin veya modelleri manuel girin.';
+    return tl('/models uç noktası kullanılabilir model döndürmedi; Base URL değerini kontrol edin veya modelleri manuel girin.', 'The /models endpoint returned no usable models; check the Base URL or enter models manually.');
   }
   return LLM_TROUBLESHOOTING_HINTS[code || ''];
 }
@@ -1208,13 +1209,13 @@ function buildLlmTestHint(result: {
   const reason = typeof result.details?.reason === 'string' ? result.details.reason : '';
   const detailsModel = typeof result.details?.model === 'string' ? result.details.model : '';
   const testedModel = result.resolvedModel || detailsModel;
-  const modelHint = testedModel ? `Test edilen model: ${testedModel}.` : '';
-  const scopeInfo = 'Temel bağlantı testi varsayılan olarak listedeki ilk modeli test eder.';
+  const modelHint = testedModel ? tl(`Test edilen model: ${testedModel}.`, `Tested model: ${testedModel}.`) : '';
+  const scopeInfo = tl('Temel bağlantı testi varsayılan olarak listedeki ilk modeli test eder.', 'The basic connection test uses the first model in the list by default.');
   const shouldSuggestModelListChange = reason === 'model_access_denied'
     || reason === 'model_not_found'
     || (result.errorCode === 'model_not_found' && !reason);
   const modelActionHint = shouldSuggestModelListChange
-    ? 'Bu model kullanılamıyorsa model sırasını değiştirip tekrar deneyin.'
+    ? tl('Bu model kullanılamıyorsa model sırasını değiştirip tekrar deneyin.', 'If this model is unavailable, change the model order and try again.')
     : '';
   const troubleshootingHint = getLlmTroubleshootingHint(result.errorCode, result.stage, 'test', result.details);
   return [modelHint, scopeInfo, modelActionHint, troubleshootingHint].filter(Boolean).join(' ') || undefined;
@@ -1227,9 +1228,9 @@ function buildLlmFailureText(result: {
   errorCode?: string | null;
 }): string {
   const prefix = `${getLlmStageLabel(result.stage)} · ${getLlmErrorCodeLabel(result.errorCode)}`;
-  const summary = result.message || 'Test başarısız';
+  const summary = result.message || tl('Test başarısız', 'Test failed');
   if (result.error && result.error !== result.message) {
-    return `${prefix}: ${summary} (Ham detay: ${result.error})`;
+    return tl(`${prefix}: ${summary} (Ham detay: ${result.error})`, `${prefix}: ${summary} (raw detail: ${result.error})`);
   }
   return `${prefix}: ${summary}`;
 }
@@ -1245,7 +1246,7 @@ function summarizeCapabilityResults(results: Partial<Record<LLMCapabilityCheck, 
   const passed = values.filter((result) => result?.status === 'passed').length;
   const failed = values.filter((result) => result?.status === 'failed').length;
   const skipped = values.filter((result) => result?.status === 'skipped').length;
-  return `Yetenek testi tamamlandı: ${passed} başarılı / ${failed} başarısız / ${skipped} atlandı`;
+  return tl(`Yetenek testi tamamlandı: ${passed} başarılı / ${failed} başarısız / ${skipped} atlandı`, `Capability test finished: ${passed} passed / ${failed} failed / ${skipped} skipped`);
 }
 
 function getFirstCapabilityHint(
@@ -1940,7 +1941,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
   const handleSave = async () => {
     const hasEmptyName = channels.some((channel) => !channel.name.trim());
     if (hasEmptyName) {
-      setSaveMessage({ type: 'local-error', text: 'Kanal adı boş olamaz ve yalnızca harf, rakam veya alt çizgi içerebilir.' });
+      setSaveMessage({ type: 'local-error', text: tl('Kanal adı boş olamaz ve yalnızca harf, rakam veya alt çizgi içerebilir.', 'The channel name is required and may contain only letters, digits or underscores.') });
       return;
     }
 
@@ -1953,7 +1954,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         return origin?.hasHermes && origin.hasNonHermes;
       });
       if (mixedPrimary || mixedFallback) {
-        setSaveMessage({ type: 'local-error', text: 'Karma Hermes/non-Hermes rotası ana veya yedek model olarak desteklenmiyor; tek tip bir rota seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Karma Hermes/non-Hermes rotası ana veya yedek model olarak desteklenmiyor; tek tip bir rota seçin.', 'Mixed Hermes/non-Hermes routes are not supported as the primary or fallback model; choose a uniform route.') });
         return;
       }
 
@@ -1964,7 +1965,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         || runtimeConfig.fallbackModels.some((model) => hasCanonicalRouteAliasMismatch(model, availableModels))
       );
       if (nonCanonicalRouteAlias) {
-        setSaveMessage({ type: 'local-error', text: 'Mevcut model standart dışı rota takma adı kullanıyor; listeden standart bir model seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Mevcut model standart dışı rota takma adı kullanıyor; listeden standart bir model seçin.', 'The current model uses a non-standard route alias; choose a standard model from the list.') });
         return;
       }
     }
@@ -1980,14 +1981,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       const invalidPrimaryModel = runtimeConfigForSave.primaryModel
         && !isRuntimeModelAvailable(runtimeConfigForSave.primaryModel, availableModels, savedItemMap);
       if (invalidPrimaryModel) {
-        setSaveMessage({ type: 'local-error', text: 'Ana model etkin kanalların model listesinde bulunamadı; lütfen yeniden seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Ana model etkin kanalların model listesinde bulunamadı; lütfen yeniden seçin.', 'The primary model is not in the model list of the enabled channels; select it again.') });
         return;
       }
 
       const invalidAgentPrimaryModel = runtimeConfigForSave.agentPrimaryModel
         && !isRuntimeModelAvailable(runtimeConfigForSave.agentPrimaryModel, agentSafeModels, savedItemMap);
       if (invalidAgentPrimaryModel) {
-        setSaveMessage({ type: 'local-error', text: 'Seçili Ajan ana modelinde uyumlu non-Hermes dağıtımı yok; lütfen yeniden seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Seçili Ajan ana modelinde uyumlu non-Hermes dağıtımı yok; lütfen yeniden seçin.', 'The selected agent primary model has no compatible non-Hermes deployment; select it again.') });
         return;
       }
 
@@ -1995,14 +1996,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         (model) => !isRuntimeModelAvailable(model, availableModels, savedItemMap),
       );
       if (invalidFallbackModel) {
-        setSaveMessage({ type: 'local-error', text: 'Geçersiz yedek model seçili; lütfen yeniden seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Geçersiz yedek model seçili; lütfen yeniden seçin.', 'An invalid fallback model is selected; select it again.') });
         return;
       }
 
       const invalidVisionModel = runtimeConfigForSave.visionModel
         && !isRuntimeModelAvailable(runtimeConfigForSave.visionModel, visionSafeModels, savedItemMap);
       if (invalidVisionModel) {
-        setSaveMessage({ type: 'local-error', text: 'Vision modeli Hermes dağıtımı içeremez; lütfen saf non-Hermes bir rota seçin.' });
+        setSaveMessage({ type: 'local-error', text: tl('Vision modeli Hermes dağıtımı içeremez; lütfen saf non-Hermes bir rota seçin.', 'The vision model cannot include a Hermes deployment; choose a purely non-Hermes route.') });
         return;
       }
     }
@@ -2035,7 +2036,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         runtime: JSON.stringify(parseRuntimeConfigFromItems(updateItems)),
       };
       setSaveWarnings(responseWarnings);
-      setSaveMessage({ type: 'success', text: managesRuntimeConfig ? 'AI yapılandırması kaydedildi' : 'Kanal yapılandırması kaydedildi' });
+      setSaveMessage({ type: 'success', text: managesRuntimeConfig ? tl('AI yapılandırması kaydedildi', 'AI configuration saved') : tl('Kanal yapılandırması kaydedildi', 'Channel configuration saved') });
     } catch (error: unknown) {
       setSaveWarnings([]);
       setSaveMessage({ type: 'error', error: getParsedApiError(error) });
@@ -2055,7 +2056,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
 
     setTestStates((previous) => ({
       ...previous,
-      [index]: { status: 'loading', text: 'Test ediliyor...' },
+      [index]: { status: 'loading', text: tl('Test ediliyor...', 'Testing...') },
     }));
 
     try {
@@ -2071,7 +2072,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       });
 
       const text = result.success
-        ? `Bağlantı başarılı${result.resolvedModel ? ` · ${result.resolvedModel}` : ''}${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`
+        ? tl(`Bağlantı başarılı${result.resolvedModel ? ` · ${result.resolvedModel}` : ''}${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`, `Connected${result.resolvedModel ? ` · ${result.resolvedModel}` : ''}${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`)
         : buildLlmFailureText(result);
       const hint = result.success ? undefined : buildLlmTestHint(result);
 
@@ -2087,7 +2088,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       const parsed = getParsedApiError(error);
       setTestStates((previous) => ({
         ...previous,
-        [index]: { status: 'error', text: parsed.message || 'Test başarısız' },
+        [index]: { status: 'error', text: parsed.message || tl('Test başarısız', 'Test failed') },
       }));
     }
   };
@@ -2115,7 +2116,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       ...previous,
       [channel.id]: {
         status: 'loading',
-        text: 'Model listesi alınıyor...',
+        text: tl('Model listesi alınıyor...', 'Fetching the model list...'),
         hint: undefined,
         models: previous[channel.id]?.models || [],
       },
@@ -2138,7 +2139,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         [channel.id]: {
           status: result.success ? 'success' : 'error',
           text: result.success
-            ? `${result.models.length} model alındı${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`
+            ? tl(`${result.models.length} model alındı${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`, `${result.models.length} models fetched${result.latencyMs ? ` · ${result.latencyMs} ms` : ''}`)
             : buildLlmFailureText(result),
           hint: result.success ? undefined : getLlmTroubleshootingHint(result.errorCode, result.stage, 'discovery', result.details),
           models: result.success ? result.models : (previous[channel.id]?.models || []),
@@ -2152,7 +2153,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         ...previous,
         [channel.id]: {
           status: 'error',
-          text: parsed.message || 'Model listesi alınamadı',
+          text: parsed.message || tl('Model listesi alınamadı', 'The model list could not be fetched'),
           hint: undefined,
           models: previous[channel.id]?.models || [],
         },
@@ -2210,7 +2211,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       [channel.id]: {
         selected,
         status: 'loading',
-        text: 'Çalışma zamanı yetenekleri test ediliyor...',
+        text: tl('Çalışma zamanı yetenekleri test ediliyor...', 'Testing runtime capabilities...'),
         hint: undefined,
         results: {},
       },
@@ -2242,7 +2243,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
           text: Object.keys(capabilityResults).length > 0
             ? summarizeCapabilityResults(capabilityResults)
             : result.success
-              ? 'Yetenek testi sonucu dönmedi'
+              ? tl('Yetenek testi sonucu dönmedi', 'The capability test returned no result')
               : buildLlmFailureText(result),
           hint: getFirstCapabilityHint(capabilityResults)
             || (!result.success ? buildLlmTestHint(result) : undefined),
@@ -2258,7 +2259,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
         [channel.id]: {
           selected,
           status: 'error',
-          text: parsed.message || 'Yetenek testi başarısız',
+          text: parsed.message || tl('Yetenek testi başarısız', 'Capability test failed'),
           hint: undefined,
           results: {},
         },
@@ -2303,14 +2304,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
       >
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-foreground">AI Model Yapılandırması</h3>
-            <Badge variant="info" className="settings-accent-badge">Kanal Yönetimi</Badge>
+            <h3 className="text-base font-semibold text-foreground">{tl('AI Model Yapılandırması', 'AI model configuration')}</h3>
+            <Badge variant="info" className="settings-accent-badge">{tl('Kanal Yönetimi', 'Channel management')}</Badge>
           </div>
           <p className="text-xs text-muted-text">
-            Sağlayıcı kanalı ekledikten sonra model listesini otomatik çekebilir veya manuel girebilirsiniz. Ayarlar otomatik olarak .env dosyasına kaydedilir.
+            {tl('Sağlayıcı kanalı ekledikten sonra model listesini otomatik çekebilir veya manuel girebilirsiniz. Ayarlar otomatik olarak .env dosyasına kaydedilir.', 'After adding a provider channel you can fetch its model list automatically or enter it manually. Settings are saved to the .env file.')}
           </p>
         </div>
-        <span className="text-xs text-muted-text">{isCollapsed ? '▶ Genişlet' : '▼ Daralt'}</span>
+        <span className="text-xs text-muted-text">{isCollapsed ? tl('▶ Genişlet', '▶ Expand') : tl('▼ Daralt', '▼ Collapse')}</span>
       </button>
 
       {!isCollapsed ? (
@@ -2318,14 +2319,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
           <div className="rounded-[1.35rem] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4 shadow-soft-card">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h4 className="text-sm font-medium text-foreground">Hızlı Kanal Ekle</h4>
-                <p className="mt-1 text-xs text-secondary-text">Hazır bir sağlayıcı seçin ve tek tıkla yapılandırma taslağı oluşturun.</p>
+                <h4 className="text-sm font-medium text-foreground">{tl('Hızlı Kanal Ekle', 'Quick add channel')}</h4>
+                <p className="mt-1 text-xs text-secondary-text">{tl('Hazır bir sağlayıcı seçin ve tek tıkla yapılandırma taslağı oluşturun.', 'Choose a preset provider to create a configuration draft in one click.')}</p>
               </div>
-              <Badge variant="default" className="border-[var(--settings-border)] bg-[var(--settings-surface-hover)] text-muted-text">{channels.length} kanal</Badge>
+              <Badge variant="default" className="border-[var(--settings-border)] bg-[var(--settings-surface-hover)] text-muted-text">{channels.length} {tl('kanal', 'channels')}</Badge>
             </div>
             <div className="flex items-center gap-2">
               <Button type="button" variant="settings-primary" className="whitespace-nowrap" disabled={busy} onClick={addChannel}>
-                + Kanal Ekle
+                {tl('+ Kanal Ekle', '+ Add channel')}
               </Button>
               <Select
                 value={addPreset}
@@ -2335,7 +2336,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                   label: preset.label,
                 }))}
                 disabled={busy}
-                placeholder="Sağlayıcı seçin"
+                placeholder={tl('Sağlayıcı seçin', 'Select a provider')}
                 className="flex-1"
               />
             </div>
@@ -2343,16 +2344,16 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-text">Kanal Listesi</span>
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-text">{tl('Kanal Listesi', 'Channel list')}</span>
               {channels.length > 0 ? (
-                <span className="text-[10px] text-muted-text">{channels.filter((c) => c.enabled).length}/{channels.length} etkin</span>
+                <span className="text-[10px] text-muted-text">{channels.filter((c) => c.enabled).length}/{channels.length} {tl('etkin', 'enabled')}</span>
               ) : null}
             </div>
 
             {channels.length === 0 ? (
               <div className="settings-surface-overlay-muted rounded-[1.35rem] border border-dashed settings-border-strong px-4 py-10 text-center">
-                <p className="text-sm font-medium text-secondary-text">Henüz kanal eklenmedi</p>
-                <p className="mt-1 text-xs text-muted-text">Bir sağlayıcı seçip "+ Kanal Ekle" düğmesine tıklayarak başlayın.</p>
+                <p className="text-sm font-medium text-secondary-text">{tl('Henüz kanal eklenmedi', 'No channels yet')}</p>
+                <p className="mt-1 text-xs text-muted-text">{tl('Bir sağlayıcı seçip "+ Kanal Ekle" düğmesine tıklayarak başlayın.', 'Choose a provider and click "+ Add channel" to start.')}</p>
               </div>
             ) : channels.map((channel, index) => (
               <ChannelRow
@@ -2382,8 +2383,8 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
             <div className="rounded-[1.35rem] border border-[var(--settings-border)] bg-[var(--settings-surface)] p-4 shadow-soft-card">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <span className="settings-accent-text text-xs font-medium uppercase tracking-wider">Çalışma Zamanı Parametreleri</span>
-                  <p className="mt-1 text-[11px] text-muted-text">Ana model, yedek modeller, Vision ve Temperature doğrudan çalışma yapılandırmasına yazılır.</p>
+                  <span className="settings-accent-text text-xs font-medium uppercase tracking-wider">{tl('Çalışma Zamanı Parametreleri', 'Runtime parameters')}</span>
+                  <p className="mt-1 text-[11px] text-muted-text">{tl('Ana model, yedek modeller, Vision ve Temperature doğrudan çalışma yapılandırmasına yazılır.', 'The primary model, fallback models, vision and temperature are written directly to the runtime configuration.')}</p>
                 </div>
                 <Badge variant="default" className="border-[var(--settings-border)] bg-[var(--settings-surface-hover)] text-muted-text">Runtime</Badge>
               </div>
@@ -2409,20 +2410,20 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                   <span className="w-8 text-right text-sm text-secondary-text">{runtimeConfig.temperature}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-secondary-text">
-                  Model çıktı rastgeleliğini kontrol eder; 0 deterministik, 2 en yüksek yaratıcılıktır (önerilen: 0.7).
+                  {tl('Model çıktı rastgeleliğini kontrol eder; 0 deterministik, 2 en yüksek yaratıcılıktır (önerilen: 0.7).', 'Controls how random the model output is; 0 is deterministic, 2 is the most creative (recommended: 0.7).')}
                 </p>
               </div>
 
               {availableModels.length === 0 ? (
                 <div className="rounded-xl border border-dashed settings-border-strong settings-surface-overlay-soft px-3 py-2 text-xs text-muted-text">
-                  Aşağıdaki Ana / Yedek / Vision model seçeneklerinin görünmesi için önce en az bir etkin kanal ve model ekleyin.
+                  {tl('Aşağıdaki Ana / Yedek / Vision model seçeneklerinin görünmesi için önce en az bir etkin kanal ve model ekleyin.', 'Add at least one enabled channel and model first to see the primary / fallback / vision model options below.')}
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div>
                     <HelpLabel
                       htmlFor="runtime-primary-model"
-                      label="Ana Model"
+                      label={tl('Ana Model', 'Primary model')}
                       fieldKey="LITELLM_MODEL"
                       helpKey="settings.llm_channel.primary_model"
                       examples={['LITELLM_MODEL=deepseek/deepseek-v4-flash']}
@@ -2432,7 +2433,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                       id="runtime-primary-model"
                       value={runtimeConfig.primaryModel}
                       onChange={setPrimaryModel}
-                      options={buildModelOptions(availableModels, runtimeConfig.primaryModel, 'Otomatik (ilk kullanılabilir model)')}
+                      options={buildModelOptions(availableModels, runtimeConfig.primaryModel, tl('Otomatik (ilk kullanılabilir model)', 'Automatic (first available model)'))}
                       disabled={busy}
                       placeholder=""
                     />
@@ -2441,7 +2442,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                   <div>
                     <HelpLabel
                       htmlFor="runtime-agent-primary-model"
-                      label="Ajan Ana Modeli"
+                      label={tl('Ajan Ana Modeli', 'Agent primary model')}
                       fieldKey="AGENT_LITELLM_MODEL"
                       helpKey="settings.llm_channel.agent_primary_model"
                       examples={['AGENT_LITELLM_MODEL=deepseek/deepseek-v4-pro']}
@@ -2457,7 +2458,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                       options={buildModelOptions(
                         agentSafeModels,
                         agentSelectedModelForOptions,
-                        'Otomatik (standart ana modeli devral)',
+                        tl('Otomatik (standart ana modeli devral)', 'Automatic (use the standard primary model)'),
                       )}
                       disabled={busy}
                       placeholder=""
@@ -2466,7 +2467,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
 
                   <div>
                     <HelpLabel
-                      label="Yedek Modeller"
+                      label={tl('Yedek Modeller', 'Fallback models')}
                       fieldKey="LITELLM_FALLBACK_MODELS"
                       helpKey="settings.llm_channel.fallback_models"
                       examples={['LITELLM_FALLBACK_MODELS=deepseek/deepseek-v4-pro,gemini/gemini-3-flash-preview']}
@@ -2487,14 +2488,14 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                       ))}
                     </div>
                     <p className="mt-1 text-[11px] text-secondary-text">
-                      Yedek modeller yalnızca ana model başarısız olursa devreye girer.
+                      {tl('Yedek modeller yalnızca ana model başarısız olursa devreye girer.', 'Fallback models are used only if the primary model fails.')}
                     </p>
                   </div>
 
                   <div>
                     <HelpLabel
                       htmlFor="runtime-vision-model"
-                      label="Vision Modeli"
+                      label={tl('Vision Modeli', 'Vision model')}
                       fieldKey="VISION_MODEL"
                       helpKey="settings.llm_channel.vision_model"
                       examples={['VISION_MODEL=gemini/gemini-3.1-pro-preview']}
@@ -2507,7 +2508,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
                       options={buildModelOptions(
                         visionSafeModels,
                         visionSelectedModelForOptions,
-                        'Otomatik (varsayılan Vision mantığı)',
+                        tl('Otomatik (varsayılan Vision mantığı)', 'Automatic (default vision logic)'),
                       )}
                       disabled={busy}
                       placeholder=""
@@ -2519,7 +2520,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
           ) : (
             <InlineAlert
               variant="warning"
-              message="Gelişmiş model yönlendirme YAML dosyası algılandı: bu bölüm yalnızca kanal bağlantılarını yönetir; YAML dosyası üzerine yazılmaz."
+              message={tl('Gelişmiş model yönlendirme YAML dosyası algılandı: bu bölüm yalnızca kanal bağlantılarını yönetir; YAML dosyası üzerine yazılmaz.', 'An advanced model routing YAML file was detected: this section only manages channel connections and does not overwrite the YAML file.')}
               className="rounded-[1.35rem] px-4 py-3 text-xs shadow-none"
             />
           )}
@@ -2532,9 +2533,9 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
               disabled={busy || !hasChanges}
               onClick={() => void handleSave()}
             >
-              {isSaving ? 'Kaydediliyor...' : managesRuntimeConfig ? 'AI Ayarlarını Kaydet' : 'Kanal Ayarlarını Kaydet'}
+              {isSaving ? tl('Kaydediliyor...', 'Saving...') : managesRuntimeConfig ? tl('AI Ayarlarını Kaydet', 'Save AI settings') : tl('Kanal Ayarlarını Kaydet', 'Save channel settings')}
             </Button>
-            {!hasChanges ? <span className="text-xs text-muted-text">Kaydedilmemiş değişiklik yok</span> : null}
+            {!hasChanges ? <span className="text-xs text-muted-text">{tl('Kaydedilmemiş değişiklik yok', 'No unsaved changes')}</span> : null}
           </div>
 
           {saveMessage?.type === 'success' ? (
@@ -2548,7 +2549,7 @@ export const LLMChannelEditor: React.FC<LLMChannelEditorProps> = ({
           {saveWarnings.length > 0 ? (
             <InlineAlert
               variant="warning"
-              title="Kaydetme Bildirimi"
+              title={tl('Kaydetme Bildirimi', 'Save notice')}
               message={(
                 <div className="space-y-1">
                   {saveWarnings.map((warning) => (

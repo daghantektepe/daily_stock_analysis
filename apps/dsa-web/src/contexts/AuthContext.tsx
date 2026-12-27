@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { createParsedApiError, getParsedApiError, type ParsedApiError } from '../api/error';
 import { authApi } from '../api/auth';
 import { useStockPoolStore } from '../stores';
+import { tl } from '../i18n/inline';
 
 type AuthContextValue = {
   authEnabled: boolean;
@@ -28,8 +29,8 @@ function extractLoginError(err: unknown): ParsedApiError {
   const parsed = getParsedApiError(err);
   if (parsed.status === 429) {
     return createParsedApiError({
-      title: 'Çok Fazla Giriş Denemesi',
-      message: 'Çok fazla deneme yapıldı, lütfen biraz sonra tekrar deneyin.',
+      title: tl('Çok Fazla Giriş Denemesi', 'Too many login attempts'),
+      message: tl('Çok fazla deneme yapıldı, lütfen biraz sonra tekrar deneyin.', 'Too many attempts. Please try again shortly.'),
       rawMessage: parsed.rawMessage,
       status: parsed.status,
       category: parsed.category,

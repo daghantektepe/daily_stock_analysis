@@ -211,10 +211,3 @@ const REPORT_TEXT = {
 } as const;
 
 export const getReportText = (language?: string | null) => REPORT_TEXT[normalizeReportLanguage(language)];
-
-/** Report languages that ship dedicated copy for secondary report panels. */
-export type ChromeLanguage = Exclude<ReportLanguage, 'tr'>;
-
-/** Turkish reuses the English chrome for secondary panels that only ship zh/en/ko copy. */
-export const toChromeLanguage = (language: ReportLanguage): ChromeLanguage =>
-  language === 'tr' ? 'en' : language;

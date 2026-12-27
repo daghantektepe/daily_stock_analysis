@@ -27,6 +27,40 @@ const STATUS_VARIANT: Record<MarketStructureStatus, BadgeVariant> = {
 };
 
 const TEXT = {
+  tr: {
+    eyebrow: 'PİYASADAKİ YERİ',
+    title: 'Temalar ve hissenin yeri',
+    marketLayer: 'Piyasa temaları',
+    stockLayer: 'Hissenin yeri',
+    activeThemes: 'Etkin temalar',
+    leadingConcepts: 'Öne çıkan temalar',
+    leadingIndustries: 'Öne çıkan sektörler',
+    primaryTheme: 'Ana tema',
+    themePhase: 'Tema aşaması',
+    stockRole: 'Hissenin rolü',
+    riskTags: 'Risk etiketleri',
+    dataQuality: 'Veri kalitesi',
+    missingFields: 'Eksik kanıtlar',
+    empty: 'Yok',
+    status: {
+      ok: 'Var',
+      partial: 'Kısmi',
+      unknown: 'Bilinmiyor',
+      not_supported: 'Desteklenmiyor',
+    },
+    phase: {
+      warming: 'Isınıyor',
+      accelerating: 'Hızlanıyor',
+      cooling: 'Soğuyor',
+      unknown: 'Bilinmiyor',
+    },
+    role: {
+      leader: 'Lider',
+      follower: 'Takipçi',
+      edge: 'Zayıf bağlantı',
+      unknown: 'Bilinmiyor',
+    },
+  },
   zh: {
     eyebrow: '市场位置',
     title: '题材主线与个股位置',
@@ -132,6 +166,11 @@ const TEXT = {
 } as const;
 
 const RISK_TAG_TEXT = {
+  tr: {
+    theme_data_partial: 'Piyasa tema verisi eksik',
+    stock_theme_evidence_partial: 'Hissenin sektörü tema sıralamasıyla eşleşmedi',
+    board_membership_missing: 'Hissenin sektör bilgisi yok, tema içindeki yeri belirlenemiyor',
+  },
   zh: {
     theme_data_partial: '题材主线数据不完整',
     stock_theme_evidence_partial: '个股板块未匹配到市场题材榜单，个股位置按降级证据处理',
@@ -176,13 +215,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
   }
 
   const reportLanguage = normalizeReportLanguage(language);
-  // Turkish reuses the English market-structure chrome.
-  const structureLanguage = reportLanguage === 'tr' ? 'en' : reportLanguage;
-  const text = structureLanguage === 'en'
-    ? TEXT.en
-    : reportLanguage === 'ko'
-      ? TEXT.ko
-      : TEXT.zh;
+  const text = TEXT[reportLanguage];
   const marketTheme = context.marketThemeContext;
   const stockPosition = context.stockMarketPosition;
   if (!marketTheme || !stockPosition) {
@@ -200,7 +233,7 @@ export const MarketStructureCard: React.FC<MarketStructureCardProps> = ({ contex
   const riskTags = valueList(
     stockPosition.riskTags?.map(
       (tag) =>
-        (RISK_TAG_TEXT[structureLanguage] as Record<string, string>)[tag.code]
+        (RISK_TAG_TEXT[reportLanguage] as Record<string, string>)[tag.code]
         || tag.message
         || tag.code,
     ),

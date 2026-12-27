@@ -33,14 +33,14 @@ describe('StockBarItemComponent', () => {
     const meta = screen.getByTestId('history-card-meta');
 
     expect(within(actions).getByText('İzle 62')).toBeInTheDocument();
-    expect(within(actions).getByRole('button', { name: /Delete 贵州茅台股票股份有限公司 history record/ })).toBeInTheDocument();
+    expect(within(actions).getByRole('button', { name: /贵州茅台股票股份有限公司 geçmiş kaydını sil/ })).toBeInTheDocument();
     expect(within(actions).queryByText('CN · İşlem günü değil')).not.toBeInTheDocument();
     expect(within(meta).getByText('CN · İşlem günü değil')).toBeVisible();
 
     expect(screen.getByText('贵州茅台股票股份.')).toBeVisible();
     expect(
       screen.getByRole('button', {
-        name: /^贵州茅台股票股份有限公司 600519 history record$/,
+        name: /^贵州茅台股票股份有限公司 600519 geçmiş kaydı$/,
       }),
     ).toBeInTheDocument();
   });

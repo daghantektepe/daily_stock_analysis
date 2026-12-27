@@ -4,6 +4,7 @@ import { getParsedApiError, type ParsedApiError } from '../api/error';
 import { historyApi } from '../api/history';
 import type { RunFlowEdge, RunFlowEvent, RunFlowNode, RunFlowSnapshot, RunFlowSnapshotSource } from '../types/runFlow';
 import { useTaskStream } from './useTaskStream';
+import { tl } from '../i18n/inline';
 
 interface UseRunFlowSnapshotOptions {
   source?: RunFlowSnapshotSource | null;
@@ -249,9 +250,9 @@ const appendDerivedEdge = (
       providerRunFromEvent(displayEvent, node),
     );
     const label = transitionKind === 'fallback'
-      ? 'Yedek'
+      ? tl('Yedek', 'Fallback')
       : transitionKind === 'retry'
-        ? 'Tekrar'
+        ? tl('Tekrar', 'Retry')
         : 'Çağır';
     const message = metadataString(displayEvent.metadata, 'fallbackFrom', 'fallback_from', 'fallbackTo', 'fallback_to');
     return appendEdge(edges, previousNode.id, nodeId, transitionKind, node.status, label, message);
@@ -260,7 +261,7 @@ const appendDerivedEdge = (
   if (displayEvent.type === 'llm_run' || displayEvent.type === 'llm_run_started') {
     const anchor = nodeById.has('analysis_pipeline') ? 'analysis_pipeline' : 'task_queue';
     return nodeById.has(anchor)
-      ? appendEdge(edges, anchor, nodeId, 'data', node.status, 'Üret')
+      ? appendEdge(edges, anchor, nodeId, 'data', node.status, tl('Üret', 'Generate'))
       : edges;
   }
 
@@ -268,7 +269,7 @@ const appendDerivedEdge = (
     const anchor = latestEventNodeId(events, nodeById, ['llm_run', 'llm_run_started'], displayEvent)
       || (nodeById.has('analysis_pipeline') ? 'analysis_pipeline' : 'task_queue');
     return nodeById.has(anchor)
-      ? appendEdge(edges, anchor, nodeId, 'data', node.status, 'Kaydet')
+      ? appendEdge(edges, anchor, nodeId, 'data', node.status, tl('Kaydet', 'Save'))
       : edges;
   }
 
@@ -277,7 +278,7 @@ const appendDerivedEdge = (
       || latestEventNodeId(events, nodeById, ['llm_run', 'llm_run_started'], displayEvent)
       || (nodeById.has('analysis_pipeline') ? 'analysis_pipeline' : 'task_queue');
     return nodeById.has(anchor)
-      ? appendEdge(edges, anchor, nodeId, 'control', node.status, 'Bildirim')
+      ? appendEdge(edges, anchor, nodeId, 'control', node.status, tl('Bildirim', 'Notify'))
       : edges;
   }
 

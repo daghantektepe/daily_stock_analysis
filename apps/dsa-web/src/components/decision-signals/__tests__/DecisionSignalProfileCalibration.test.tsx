@@ -112,35 +112,35 @@ describe('DecisionSignalProfileCalibration', () => {
   it('keeps profile and child sample gates independent and distinguishes zero from no result', () => {
     renderCalibration();
 
-    expect(screen.getByRole('heading', { name: 'Decision profile history' })).toBeInTheDocument();
-    const balancedButton = screen.getByRole('button', { name: /Balanced.*30 completed/ });
+    expect(screen.getByRole('heading', { name: 'Karar profili geçmişi' })).toBeInTheDocument();
+    const balancedButton = screen.getByRole('button', { name: /Dengeli.*30 tamamlandı/ });
     expect(balancedButton).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByText('0%').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('No calculable result').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('2 historical samples have no decision profile label and are not included in the three profiles.')).toBeInTheDocument();
+    expect(screen.getAllByText('Hesaplanabilir sonuç yok').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('2 geçmiş örneğin karar profili etiketi yok; bunlar üç profile dahil edilmedi.')).toBeInTheDocument();
 
-    const horizonCard = screen.getByRole('heading', { name: '3 days' }).closest('article');
+    const horizonCard = screen.getByRole('heading', { name: '3 gün' }).closest('article');
     expect(horizonCard).not.toBeNull();
-    expect(within(horizonCard as HTMLElement).getByText('Insufficient sample size; for observation only.')).toBeInTheDocument();
-    expect(within(horizonCard as HTMLElement).queryByText('Hit rate')).not.toBeInTheDocument();
+    expect(within(horizonCard as HTMLElement).getByText('Örnek sayısı yetersiz; yalnızca gözlem amaçlıdır.')).toBeInTheDocument();
+    expect(within(horizonCard as HTMLElement).queryByText('İsabet oranı')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Conservative.*29 completed/ }));
-    expect(screen.getByRole('button', { name: /Conservative.*29 completed/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Insufficient sample size; for observation only.')).toBeInTheDocument();
-    expect(screen.getByText('No breakdown samples are available to observe yet.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Temkinli.*29 tamamlandı/ }));
+    expect(screen.getByRole('button', { name: /Temkinli.*29 tamamlandı/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Örnek sayısı yetersiz; yalnızca gözlem amaçlıdır.')).toBeInTheDocument();
+    expect(screen.getByText('Dağılım için henüz gözlenecek örnek yok.')).toBeInTheDocument();
   });
 
   it('switches only between the two frozen user-facing breakdown views', () => {
     renderCalibration();
 
-    const breakdownControls = screen.getByLabelText('Breakdown view');
+    const breakdownControls = screen.getByLabelText('Dağılım görünümü');
     expect(within(breakdownControls).getAllByRole('button')).toHaveLength(2);
-    const actionButton = within(breakdownControls).getByRole('button', { name: 'By suggested action' });
+    const actionButton = within(breakdownControls).getByRole('button', { name: 'Önerilen işleme göre' });
     fireEvent.click(actionButton);
 
     expect(actionButton).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: 'Al' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: '3 days' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '3 gün' })).not.toBeInTheDocument();
   });
 
   it('renders the same controls and disclosure in English', () => {

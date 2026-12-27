@@ -6,6 +6,7 @@ import { ApiErrorAlert, AppPage, Card, EmptyState, PageHeader, StatCard } from '
 import { useUiLanguage } from '../contexts/UiLanguageContext';
 import type { UiLanguage, UiTextKey, UiTextParams } from '../i18n/uiText';
 import { cn } from '../utils/cn';
+import { tl } from '../i18n/inline';
 
 type Translate = (key: UiTextKey, params?: UiTextParams) => string;
 
@@ -83,11 +84,11 @@ const ModelUsageCard: React.FC<{ model: UsageModelBreakdown; language: UiLanguag
       </div>
       <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
         <div>
-          <p className="text-xs text-secondary-text">Prompt</p>
+          <p className="text-xs text-secondary-text">{tl('Girdi', 'Prompt')}</p>
           <p className="mt-1 font-medium text-foreground">{formatNumber(model.promptTokens, language)}</p>
         </div>
         <div>
-          <p className="text-xs text-secondary-text">Completion</p>
+          <p className="text-xs text-secondary-text">{tl('Yanıt', 'Completion')}</p>
           <p className="mt-1 font-medium text-foreground">{formatNumber(model.completionTokens, language)}</p>
         </div>
         <div>
@@ -261,9 +262,9 @@ const TokenUsagePage: React.FC = () => {
                         <th className="px-4 py-3 font-medium">{t('usage.table.time')}</th>
                         <th className="px-4 py-3 font-medium">{t('usage.table.type')}</th>
                         <th className="px-4 py-3 font-medium">{t('usage.table.model')}</th>
-                        <th className="px-4 py-3 text-right font-medium">Prompt</th>
-                        <th className="px-4 py-3 text-right font-medium">Completion</th>
-                        <th className="px-4 py-3 text-right font-medium">Total</th>
+                        <th className="px-4 py-3 text-right font-medium">{tl('Girdi', 'Prompt')}</th>
+                        <th className="px-4 py-3 text-right font-medium">{tl('Yanıt', 'Completion')}</th>
+                        <th className="px-4 py-3 text-right font-medium">{tl('Toplam', 'Total')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/60">

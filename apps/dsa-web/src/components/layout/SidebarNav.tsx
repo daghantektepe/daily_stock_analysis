@@ -133,7 +133,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({
   const itemLabelClass = 'min-w-0 flex-1 truncate text-left';
 
   return (
-    <div className="flex h-full w-full min-w-0 flex-col">
+    <div className={cn('flex w-full min-w-0 flex-col', isRail ? 'min-h-0' : 'h-full')}>
       <div
         className={cn(
           'flex shrink-0 items-center',

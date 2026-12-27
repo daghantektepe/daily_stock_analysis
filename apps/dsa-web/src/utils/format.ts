@@ -1,3 +1,5 @@
+import { tl } from '../i18n/inline';
+
 export const formatDateTime = (value?: string | null): string => {
   if (!value) return '—';
   const date = new Date(value);
@@ -51,10 +53,10 @@ export const getTodayInShanghai = (): string =>
 
 export const formatReportType = (value?: string): string => {
   if (!value) return '—';
-  if (value === 'simple') return 'Basit';
-  if (value === 'detailed') return 'Standart';
-  if (value === 'full') return 'Tam';
-  if (value === 'brief') return 'Özet';
-  if (value === 'market_review') return 'Piyasa';
+  if (value === 'simple') return tl('Basit', 'Simple');
+  if (value === 'detailed') return tl('Standart', 'Standard');
+  if (value === 'full') return tl('Tam', 'Exact');
+  if (value === 'brief') return tl('Özet', 'Summary');
+  if (value === 'market_review') return tl('Piyasa', 'Market');
   return value;
 };

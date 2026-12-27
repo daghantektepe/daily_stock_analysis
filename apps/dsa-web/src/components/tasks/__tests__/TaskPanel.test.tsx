@@ -59,13 +59,13 @@ describe('TaskPanel', () => {
       />,
     );
 
-    expect(screen.getByText('Analysis tasks')).toBeInTheDocument();
-    expect(screen.getByText('1 processing')).toBeInTheDocument();
-    expect(screen.getByText('1 pending')).toBeInTheDocument();
+    expect(screen.getByText('Analiz görevleri')).toBeInTheDocument();
+    expect(screen.getByText('1 işleniyor')).toBeInTheDocument();
+    expect(screen.getByText('1 bekliyor')).toBeInTheDocument();
     expect(screen.getByText('贵州茅台')).toBeInTheDocument();
     expect(screen.getByText('AAPL')).toBeInTheDocument();
-    expect(screen.getByLabelText('Task status: Processing')).toBeInTheDocument();
-    expect(screen.getByText('Diagnostics')).toBeInTheDocument();
+    expect(screen.getByLabelText('Görev durumu: İşleniyor')).toBeInTheDocument();
+    expect(screen.getByText('Tanılama')).toBeInTheDocument();
     expect(screen.getAllByText('trace-task-1')).toHaveLength(2);
     expect(screen.queryByText(/İstenen aşama:/)).not.toBeInTheDocument();
     expect(container.querySelector('.home-panel-card')).toBeTruthy();
@@ -92,21 +92,21 @@ describe('TaskPanel', () => {
       />,
     );
 
-    const collapseButton = screen.getByRole('button', { name: 'Collapse task panel' });
+    const collapseButton = screen.getByRole('button', { name: 'Görev panelini daralt' });
     expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
 
     fireEvent.click(collapseButton);
 
-    const expandButton = screen.getByRole('button', { name: 'Expand task panel' });
+    const expandButton = screen.getByRole('button', { name: 'Görev panelini genişlet' });
     expect(expandButton).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 processing');
-    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 pending');
-    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('Avg 40%');
+    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 işleniyor');
+    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 bekliyor');
+    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('Ort. %40');
     expect(screen.queryByTestId('task-panel-item')).not.toBeInTheDocument();
 
     fireEvent.click(expandButton);
 
-    expect(screen.getByRole('button', { name: 'Collapse task panel' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Görev panelini daralt' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getAllByTestId('task-panel-item')).toHaveLength(2);
   });
 
@@ -137,9 +137,9 @@ describe('TaskPanel', () => {
 
     const diagnosticsSummary = screen.getByTestId('task-panel-diagnostics-summary');
     expect(diagnosticsSummary).toHaveClass('grid-cols-[auto_minmax(0,1fr)_auto]');
-    expect(screen.getByText('Diagnostics')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByText('Tanılama')).toHaveClass('whitespace-nowrap');
     expect(screen.getByText('c5b9665a64...')).toHaveClass('truncate');
-    expect(screen.getByRole('button', { name: 'View 长飞光纤 run flow' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '长飞光纤 çalışma akışını gör' })).toBeInTheDocument();
   });
 
   it('opens the run-flow view from an active task icon button', () => {
@@ -151,7 +151,7 @@ describe('TaskPanel', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View 贵州茅台 run flow' }));
+    fireEvent.click(screen.getByRole('button', { name: '贵州茅台 çalışma akışını gör' }));
 
     expect(onOpenRunFlow).toHaveBeenCalledWith(baseTask);
   });
@@ -170,8 +170,8 @@ describe('TaskPanel', () => {
     );
 
     expect(screen.getByText('贵州茅台')).toBeInTheDocument();
-    expect(screen.getByLabelText('Task status: Cancel requested')).toBeInTheDocument();
-    expect(screen.queryByText('Failed')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Görev durumu: İptal istendi')).toBeInTheDocument();
+    expect(screen.queryByText('Başarısız')).not.toBeInTheDocument();
   });
 
   it('does not keep cancelled terminal tasks in the active task panel', () => {

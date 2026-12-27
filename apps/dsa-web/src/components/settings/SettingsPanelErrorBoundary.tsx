@@ -3,6 +3,7 @@ import type { ErrorInfo, ReactNode } from 'react';
 import { InlineAlert } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import { cn } from '../../utils/cn';
+import { tl } from '../../i18n/inline';
 
 interface SettingsPanelErrorBoundaryProps {
   title: string;
@@ -47,8 +48,8 @@ function getSafeErrorSummary(error: unknown) {
     ? error.message
     : typeof error === 'string'
       ? error
-      : 'Bilinmeyen arayüz hatası';
-  const normalized = rawMessage.replace(/\s+/g, ' ').trim() || 'Bilinmeyen arayüz hatası';
+      : tl('Bilinmeyen arayüz hatası', 'Unknown interface error');
+  const normalized = rawMessage.replace(/\s+/g, ' ').trim() || tl('Bilinmeyen arayüz hatası', 'Unknown interface error');
   const sanitized = sanitizeUrlLikeText(normalized)
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [redacted]')
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, '[redacted-key]')
@@ -133,10 +134,10 @@ export const SettingsPanelErrorBoundary = (props: SettingsPanelErrorBoundaryProp
         errorSummaryPrefix: 'Error summary: ',
       }
     : {
-        loadFailedSuffix: ' yüklenemedi',
-        runtimeErrorMessage: 'Bu ayar bölümünde bir arayüz hatası oluştu; diğer ayarlar kullanılmaya devam edebilir.',
-        defaultDiagnosticHint: 'Sorunu incelemek için sürüm bilgisini, çalışma ortamını ve açılan sekmeyi paylaşın.',
-        errorSummaryPrefix: 'Hata özeti: ',
+        loadFailedSuffix: tl(' yüklenemedi', ' could not be loaded'),
+        runtimeErrorMessage: tl('Bu ayar bölümünde bir arayüz hatası oluştu; diğer ayarlar kullanılmaya devam edebilir.', 'An interface error occurred in this settings section; the other settings still work.'),
+        defaultDiagnosticHint: tl('Sorunu incelemek için sürüm bilgisini, çalışma ortamını ve açılan sekmeyi paylaşın.', 'To investigate, share the version, the runtime environment and the tab you opened.'),
+        errorSummaryPrefix: tl('Hata özeti: ', 'Error summary: '),
       };
 
   return <SettingsPanelErrorBoundaryImpl {...props} labels={labels} />;

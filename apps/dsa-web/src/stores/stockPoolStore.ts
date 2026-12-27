@@ -7,6 +7,7 @@ import type { AnalysisReport, HistoryItem, HistoryListResponse, ReportLanguage, 
 import { getRecentStartDate, getTodayInShanghai } from '../utils/format';
 import { normalizeStockCode } from '../utils/stockCode';
 import { isObviouslyInvalidStockQuery, looksLikeStockCode, validateStockCode } from '../utils/validation';
+import { tl } from '../i18n/inline';
 
 const PAGE_SIZE = 20;
 const STOCK_HISTORY_PAGE_SIZE = 20;
@@ -879,12 +880,12 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
     const skills = options?.skills;
 
     if (!stockCodeInput) {
-      set({ inputError: 'Lütfen bir hisse kodu girin', duplicateError: null });
+      set({ inputError: tl('Lütfen bir hisse kodu girin', 'Enter a stock code'), duplicateError: null });
       return;
     }
 
     if (selectionSource !== 'autocomplete' && isObviouslyInvalidStockQuery(stockCodeInput)) {
-      set({ inputError: 'Lütfen geçerli bir hisse kodu veya adı girin', duplicateError: null });
+      set({ inputError: tl('Lütfen geçerli bir hisse kodu veya adı girin', 'Enter a valid stock code or name'), duplicateError: null });
       return;
     }
 
@@ -934,7 +935,7 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
 
       if (error instanceof DuplicateTaskError) {
         set({
-          duplicateError: `${error.stockCode} hissesi analiz ediliyor, lütfen tamamlanmasını bekleyin`,
+          duplicateError: tl(`${error.stockCode} hissesi analiz ediliyor, lütfen tamamlanmasını bekleyin`, `${error.stockCode} is being analyzed; please wait until it finishes`),
         });
         return;
       }
@@ -973,7 +974,7 @@ export const useStockPoolStore = create<StockPoolState>((set, get) => ({
 
   syncTaskFailed: (task) => {
     get().syncTaskUpdated(task);
-    set({ error: getParsedApiError(task.error || 'Analiz başarısız') });
+    set({ error: getParsedApiError(task.error || tl('Analiz başarısız', 'Analysis failed')) });
   },
 
   refreshActiveTasks: async () => {

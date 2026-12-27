@@ -18,6 +18,7 @@ import { QuantPaperBookCard } from './QuantPaperBookCard';
 import { QuantTearsheetCard } from './QuantTearsheetCard';
 import { StrategyEquityChart } from './StrategyEquityChart';
 import { TournamentLeaderboard } from './TournamentLeaderboard';
+import { tl } from '../../i18n/inline';
 
 export const TournamentTabPanel: React.FC = () => {
   const [tournament, setTournament] = useState<TournamentResponse | null>(null);
@@ -49,7 +50,7 @@ export const TournamentTabPanel: React.FC = () => {
       if (paperData && Array.isArray(paperData.books)) setPaperBooks(paperData.books);
       if (forwardData) {
         setForwardItems(Array.isArray(forwardData.items) ? forwardData.items : []);
-        setForwardError(forwardData.ok ? null : forwardData.error ?? 'İleri doğrulama okunamadı.');
+        setForwardError(forwardData.ok ? null : forwardData.error ?? tl('İleri doğrulama okunamadı.', 'The forward validation could not be read.'));
       }
       if (v4Data) setResearchV4(v4Data);
       if (v5Data) setResearchV5(v5Data);
@@ -114,7 +115,7 @@ export const TournamentTabPanel: React.FC = () => {
 
   const askCopilotStrategicPlan = () => {
     openCopilotDrawer(
-      'dsa_get_strategy_tournament ve dsa_get_paa_allocation MCP araçlarını kullanarak 25 stratejilik turnuva şampiyonlarını (PAA Çöküş Kalkanı, Meta-Portföy A/B) ve canlı piyasa rejimini birlikte yorumla; bugün için en güvenli sermaye dağılımını çıkar.',
+      tl('dsa_get_strategy_tournament ve dsa_get_paa_allocation MCP araçlarını kullanarak 25 stratejilik turnuva şampiyonlarını (PAA Çöküş Kalkanı, Meta-Portföy A/B) ve canlı piyasa rejimini birlikte yorumla; bugün için en güvenli sermaye dağılımını çıkar.', "Use the dsa_get_strategy_tournament and dsa_get_paa_allocation MCP tools to interpret the champions of the 25-strategy tournament (PAA Crash Shield, Meta-Portfolio A/B) together with the live market regime, and give today's safest capital allocation. Answer in English."),
     );
   };
 
@@ -123,8 +124,8 @@ export const TournamentTabPanel: React.FC = () => {
       {error ? <ApiErrorAlert error={error} /> : null}
 
       <SectionCard
-        title="25 Stratejili Çoklu Evren Ampirik Turnuvası & PAA Çöküş Kalkanı"
-        subtitle="Örneklem dışı (2022 → bugün) sıfır lookahead, çift yönlü işlem maliyeti düşülmüş net performans ve Bailey–López de Prado DSR (N=25)"
+        title={tl('25 Stratejili Çoklu Evren Ampirik Turnuvası & PAA Çöküş Kalkanı', '25-strategy multi-universe empirical tournament & PAA Crash Shield')}
+        subtitle={tl('Örneklem dışı (2022 → bugün) sıfır lookahead, çift yönlü işlem maliyeti düşülmüş net performans ve Bailey–López de Prado DSR (N=25)', 'Out of sample (2022 → today), no lookahead, net of two-way trading costs, with Bailey–López de Prado DSR (N=25)')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -133,7 +134,7 @@ export const TournamentTabPanel: React.FC = () => {
               onClick={askCopilotStrategicPlan}
             >
               <Terminal className="mr-1.5 h-3.5 w-3.5" />
-              Copilot ile Yorumla
+              {tl('Copilot ile Yorumla', 'Interpret with Copilot')}
             </Button>
             <Button
               variant="primary"
@@ -143,38 +144,38 @@ export const TournamentTabPanel: React.FC = () => {
               onClick={() => void handleForceRefresh()}
             >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              Canlı Veriyle Yenile
+              {tl('Canlı Veriyle Yenile', 'Refresh with live data')}
             </Button>
           </div>
         }
       >
         {loading && !tournament ? (
           <div className="py-10 text-center text-xs text-secondary-text">
-            25 strateji turnuva verisi yükleniyor...
+            {tl('25 strateji turnuva verisi yükleniyor...', 'Loading the 25-strategy tournament data...')}
           </div>
         ) : tournament && tournament.strategies.length > 0 ? (
           <div className="space-y-4">
             {/* Top KPI Cards */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
-                label="Turnuva Kapsamı"
-                value={`${tournament.total_strategies} Strateji`}
-                hint={`${tournament.total_assets} varlık · ${tournament.total_asset_days.toLocaleString('tr-TR')} varlık-gün`}
+                label={tl('Turnuva Kapsamı', 'Tournament scope')}
+                value={tl(`${tournament.total_strategies} Strateji`, `${tournament.total_strategies} strategies`)}
+                hint={tl(`${tournament.total_assets} varlık · ${tournament.total_asset_days.toLocaleString('tr-TR')} varlık-gün`, `${tournament.total_assets} assets · ${tournament.total_asset_days.toLocaleString('tr-TR')} asset-days`)}
                 icon={<Trophy className="h-4 w-4 text-primary" />}
               />
               <StatCard
-                label="PAA Çöküş Kalkanı"
+                label={tl('PAA Çöküş Kalkanı', 'PAA Crash Shield')}
                 value={tournament.paa ? `${tournament.paa.oos.cagr_pct >= 0 ? '+' : ''}${tournament.paa.oos.cagr_pct.toFixed(1)}%` : '--'}
                 hint={
                   tournament.paa
-                    ? `BIL üstü Sharpe ${(tournament.paa.oos.excess_sharpe ?? tournament.paa.oos.sharpe).toFixed(2)} · MaxDD ${tournament.paa.oos.max_drawdown_pct.toFixed(1)}%`
+                    ? tl(`BIL üstü Sharpe ${(tournament.paa.oos.excess_sharpe ?? tournament.paa.oos.sharpe).toFixed(2)} · MaxDD ${tournament.paa.oos.max_drawdown_pct.toFixed(1)}%`, `Sharpe over BIL ${(tournament.paa.oos.excess_sharpe ?? tournament.paa.oos.sharpe).toFixed(2)} · MaxDD ${tournament.paa.oos.max_drawdown_pct.toFixed(1)}%`)
                     : ''
                 }
                 icon={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
                 tone="success"
               />
               <StatCard
-                label="Meta-Portföy B (ETF+Kripto)"
+                label={tl('Meta-Portföy B (ETF+Kripto)', 'Meta-Portfolio B (ETF+Crypto)')}
                 value={
                   tournament.meta_portfolio_b
                     ? `${tournament.meta_portfolio_b.oos.cagr_pct >= 0 ? '+' : ''}${tournament.meta_portfolio_b.oos.cagr_pct.toFixed(1)}%`
@@ -182,15 +183,15 @@ export const TournamentTabPanel: React.FC = () => {
                 }
                 hint={
                   tournament.meta_portfolio_b
-                    ? `BIL üstü Sharpe ${(tournament.meta_portfolio_b.oos.excess_sharpe ?? tournament.meta_portfolio_b.oos.sharpe).toFixed(2)} · MaxDD ${tournament.meta_portfolio_b.oos.max_drawdown_pct.toFixed(1)}%`
+                    ? tl(`BIL üstü Sharpe ${(tournament.meta_portfolio_b.oos.excess_sharpe ?? tournament.meta_portfolio_b.oos.sharpe).toFixed(2)} · MaxDD ${tournament.meta_portfolio_b.oos.max_drawdown_pct.toFixed(1)}%`, `Sharpe over BIL ${(tournament.meta_portfolio_b.oos.excess_sharpe ?? tournament.meta_portfolio_b.oos.sharpe).toFixed(2)} · MaxDD ${tournament.meta_portfolio_b.oos.max_drawdown_pct.toFixed(1)}%`)
                     : ''
                 }
                 icon={<Sparkles className="h-4 w-4 text-sky-400" />}
                 tone="primary"
               />
               <StatCard
-                label="Genel OOS Şampiyon"
-                value={tournament.champion ? `BIL üstü Sharpe ${(tournament.champion.oos.excess_sharpe ?? tournament.champion.oos.sharpe).toFixed(2)}` : '--'}
+                label={tl('Genel OOS Şampiyon', 'Overall OOS champion')}
+                value={tournament.champion ? tl(`BIL üstü Sharpe ${(tournament.champion.oos.excess_sharpe ?? tournament.champion.oos.sharpe).toFixed(2)}`, `Sharpe over BIL ${(tournament.champion.oos.excess_sharpe ?? tournament.champion.oos.sharpe).toFixed(2)}`) : '--'}
                 hint={tournament.champion?.name || ''}
                 icon={<Trophy className="h-4 w-4 text-amber-400" />}
                 tone="warning"
@@ -205,14 +206,14 @@ export const TournamentTabPanel: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-emerald-400" />
                       <span className="text-xs font-semibold text-foreground">
-                        Canlı PAA Çöküş Kalkanı ({paa.as_of_date})
+                        {tl('Canlı PAA Çöküş Kalkanı (', 'Live PAA Crash Shield (')}{paa.as_of_date})
                       </span>
                       <span className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
                         {paa.regime_label}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-secondary-text">
-                      12 riskli ETF&apos;den <strong>{paa.risk_assets_below_sma252}</strong> tanesi 252G ortalamasının altında → Koruma oranı: <strong>%{paa.crash_protection_pct}</strong>
+                      {tl("12 riskli ETF'den", 'Of 12 risky ETFs,')} <strong>{paa.risk_assets_below_sma252}</strong> {tl('tanesi 252G ortalamasının altında → Koruma oranı:', 'are below their 252-day average → protection share:')} <strong>{tl('%', '')}{paa.crash_protection_pct}{tl('', '%')}</strong>
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -221,7 +222,7 @@ export const TournamentTabPanel: React.FC = () => {
                         key={sym}
                         className="rounded-lg border border-border/70 bg-card/90 px-2.5 py-1 font-mono text-xs font-semibold text-foreground"
                       >
-                        {sym} %{pct}
+                        {sym} {tl('%', '')}{pct}{tl('', '%')}
                       </span>
                     ))}
                   </div>
@@ -239,19 +240,19 @@ export const TournamentTabPanel: React.FC = () => {
             <TournamentLeaderboard strategies={tournament.strategies} />
             {tournament.bist_usd_reference?.usdtry_start ? (
               <p className="text-[11px] text-secondary-text" data-testid="bist-usd-reference">
-                BIST satırları dolar bazlıdır: USD/TRY {tournament.bist_usd_reference.usdtry_start.toFixed(2)} →{' '}
-                {tournament.bist_usd_reference.usdtry_end?.toFixed(2)} (yıllık %
-                {(tournament.bist_usd_reference.usdtry_annual_change_pct ?? 0).toFixed(1)} kur artışı)
+                {tl('BIST satırları dolar bazlıdır: USD/TRY', 'BIST rows are in US dollars: USD/TRY')} {tournament.bist_usd_reference.usdtry_start.toFixed(2)} →{' '}
+                {tournament.bist_usd_reference.usdtry_end?.toFixed(2)} {tl('(yıllık %', '(yearly rate rise %')}
+                {(tournament.bist_usd_reference.usdtry_annual_change_pct ?? 0).toFixed(1)} {tl('kur artışı)', ')')}
                 {tournament.bist_usd_reference.index_usd
-                  ? `; ${tournament.bist_usd_reference.index_symbol} TL %${(tournament.bist_usd_reference.index_try_cagr_pct ?? 0).toFixed(1)} → USD %${tournament.bist_usd_reference.index_usd.cagr_pct.toFixed(1)} yıllık`
+                  ? tl(`; ${tournament.bist_usd_reference.index_symbol} TL %${(tournament.bist_usd_reference.index_try_cagr_pct ?? 0).toFixed(1)} → USD %${tournament.bist_usd_reference.index_usd.cagr_pct.toFixed(1)} yıllık`, `; ${tournament.bist_usd_reference.index_symbol} TL ${(tournament.bist_usd_reference.index_try_cagr_pct ?? 0).toFixed(1)}% → USD ${tournament.bist_usd_reference.index_usd.cagr_pct.toFixed(1)}% per year`)
                   : ''}
-                . Karar, kur etkisi çıkarılmış getirinin BIL üstü Sharpe&apos;ı ile verilir.
+                {tl(". Karar, kur etkisi çıkarılmış getirinin BIL üstü Sharpe'ı ile verilir.", '. The verdict uses the Sharpe over BIL of the return without the currency effect.')}
               </p>
             ) : null}
           </div>
         ) : (
           <div className="py-8 text-center text-xs text-secondary-text">
-            Turnuva henüz çalıştırılmadı. Sağ üstteki &ldquo;Canlı Veriyle Yenile&rdquo; butonuna tıklayın.
+            {tl('Turnuva henüz çalıştırılmadı. Sağ üstteki “Canlı Veriyle Yenile” butonuna tıklayın.', 'The tournament has not been run yet. Click “Refresh with live data” at the top right.')}
           </div>
         )}
       </SectionCard>
@@ -277,35 +278,35 @@ export const TournamentTabPanel: React.FC = () => {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground">
-              Short testi (ters ETF):{' '}
+              {tl('Short testi (ters ETF):', 'Short test (inverse ETF):')}{' '}
               {researchV4.short_vs_control.short_adds_value
-                ? 'değer katıyor'
-                : 'değer katmıyor'}
+                ? tl('değer katıyor', 'adds value')
+                : tl('değer katmıyor', 'adds no value')}
             </span>
             <span className="font-mono text-[11px]">
-              {researchV4.data_start ?? '2008'} → {researchV4.data_end ?? 'güncel'} · Sanal sınava alınmadı
+              {researchV4.data_start ?? '2008'} → {researchV4.data_end ?? tl('güncel', 'current')} {tl('· Sanal sınava alınmadı', '· Not entered in the paper test')}
             </span>
           </div>
           <p className="mt-1 leading-relaxed">
-            Krizde korur (2008:{' '}
+            {tl('Krizde korur (2008:', 'Protects in a crisis (2008:')}{' '}
             <strong className="font-mono text-foreground">
               {researchV4.short_vs_control.long_short.return_2008_pct != null
                 ? `${researchV4.short_vs_control.long_short.return_2008_pct > 0 ? '+' : ''}${researchV4.short_vs_control.long_short.return_2008_pct.toFixed(1)}%`
                 : '—'}
             </strong>
-            ) ama toplamda BIL üstü Sharpe{' '}
+            {tl(') ama toplamda BIL üstü Sharpe', ') but overall Sharpe over BIL')}{' '}
             <strong className="font-mono text-foreground">
               {researchV4.short_vs_control.long_short.excess_sharpe_5bps != null
                 ? researchV4.short_vs_control.long_short.excess_sharpe_5bps.toFixed(2).replace('.', ',')
                 : '—'}
             </strong>
-            &apos;e karşı{' '}
+            {tl("'e karşı", ' vs')}{' '}
             <strong className="font-mono text-foreground">
               {researchV4.short_vs_control.long_only_control.excess_sharpe_5bps != null
                 ? researchV4.short_vs_control.long_only_control.excess_sharpe_5bps.toFixed(2).replace('.', ',')
                 : '—'}
             </strong>{' '}
-            (long-only kontrol).
+            {tl('(long-only kontrol).', '(long-only control).')}
           </p>
         </div>
       ) : null}
@@ -318,35 +319,35 @@ export const TournamentTabPanel: React.FC = () => {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground">
-              Korelasyon testi (Min-Corr vs 1/vol):{' '}
+              {tl('Korelasyon testi (Min-Corr vs 1/vol):', 'Correlation test (Min-Corr vs 1/vol):')}{' '}
               {researchV5.mincorr_vs_control.mincorr_adds_value
-                ? 'değer katıyor'
-                : 'değer katmıyor'}
+                ? tl('değer katıyor', 'adds value')
+                : tl('değer katmıyor', 'adds no value')}
             </span>
             <span className="font-mono text-[11px]">
-              {researchV5.data_start ?? '2008'} → {researchV5.data_end ?? 'güncel'} · Sanal sınava alınmadı
+              {researchV5.data_start ?? '2008'} → {researchV5.data_end ?? tl('güncel', 'current')} {tl('· Sanal sınava alınmadı', '· Not entered in the paper test')}
             </span>
           </div>
           <p className="mt-1 leading-relaxed">
-            MaxDD ve 2022 krizini hafif iyileştirir (2022:{' '}
+            {tl('MaxDD ve 2022 krizini hafif iyileştirir (2022:', 'Slightly improves MaxDD and the 2022 crisis (2022:')}{' '}
             <strong className="font-mono text-foreground">
               {researchV5.mincorr_vs_control.mincorr.return_2022_pct != null
                 ? `${researchV5.mincorr_vs_control.mincorr.return_2022_pct > 0 ? '+' : ''}${researchV5.mincorr_vs_control.mincorr.return_2022_pct.toFixed(1)}%`
                 : '—'}
             </strong>
-            ) ama 25 bps işlem maliyetinde BIL üstü Sharpe{' '}
+            {tl(') ama 25 bps işlem maliyetinde BIL üstü Sharpe', ') but at 25 bps trading cost the Sharpe over BIL is')}{' '}
             <strong className="font-mono text-foreground">
               {researchV5.mincorr_vs_control.mincorr.excess_sharpe_25bps != null
                 ? researchV5.mincorr_vs_control.mincorr.excess_sharpe_25bps.toFixed(2).replace('.', ',')
                 : '—'}
             </strong>
-            &apos;e karşı{' '}
+            {tl("'e karşı", ' vs')}{' '}
             <strong className="font-mono text-foreground">
               {researchV5.mincorr_vs_control.invvol_control.excess_sharpe_25bps != null
                 ? researchV5.mincorr_vs_control.invvol_control.excess_sharpe_25bps.toFixed(2).replace('.', ',')
                 : '—'}
             </strong>{' '}
-            (1/vol kontrol); yapısal 3-rejim v3_trp korundu.
+            {tl('(1/vol kontrol); yapısal 3-rejim v3_trp korundu.', '(1/vol control); the structural 3-regime v3_trp was kept.')}
           </p>
         </div>
       ) : null}

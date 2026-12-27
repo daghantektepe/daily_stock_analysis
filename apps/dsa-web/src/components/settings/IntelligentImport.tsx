@@ -7,6 +7,7 @@ import { Badge, Button, InlineAlert } from '../common';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
 import type { UiLanguage } from '../../i18n/uiText';
 import { parseStockListValue } from '../../utils/stockList';
+import { tl } from '../../i18n/inline';
 
 const IMG_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 const IMG_MAX = 5 * 1024 * 1024; // 5MB
@@ -25,12 +26,12 @@ type ItemWithChecked = ExtractItem & { id: string; checked: boolean };
 
 function getConfidenceMeta(confidence: 'high' | 'medium' | 'low', language: UiLanguage) {
   if (confidence === 'high') {
-    return { label: language === 'en' ? 'High' : 'Yüksek', badge: 'success' as const };
+    return { label: language === 'en' ? 'High' : tl('Yüksek', 'High'), badge: 'success' as const };
   }
   if (confidence === 'low') {
-    return { label: language === 'en' ? 'Low' : 'Düşük', badge: 'warning' as const };
+    return { label: language === 'en' ? 'Low' : tl('Düşük', 'Low'), badge: 'warning' as const };
   }
-  return { label: language === 'en' ? 'Medium' : 'Orta', badge: 'default' as const };
+  return { label: language === 'en' ? 'Medium' : tl('Orta', 'Medium'), badge: 'default' as const };
 }
 
 function normalizeConfidence(confidence?: string | null): 'high' | 'medium' | 'low' {

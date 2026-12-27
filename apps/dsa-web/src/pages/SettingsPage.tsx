@@ -36,6 +36,7 @@ import type {
   SystemConfigUpdateItem,
 } from '../types/systemConfig';
 import type { UiLanguage, UiTextKey } from '../i18n/uiText';
+import { tl } from '../i18n/inline';
 
 type DesktopWindow = Window & {
   dsaDesktop?: {
@@ -1397,7 +1398,7 @@ const SettingsPage: React.FC = () => {
   const settingsPanelDiagnosticHint = isDesktopRuntime
     ? uiLanguage === 'en'
       ? <>Check and provide the desktop log <code>desktop.log</code>, plus the release version, Windows version, and trigger path.</>
-      : <>Masaüstü günlüğünü (<code>desktop_exe.log</code>) ve Windows sürüm bilgisini kontrol edin.</>
+      : <>{tl('Masaüstü günlüğünü (', 'Check the desktop log (')}<code>desktop_exe.log</code>{tl(') ve Windows sürüm bilgisini kontrol edin.', ') and the Windows version.')}</>
     : t('settings.diagnosticHintWeb');
   const activeCategoryTitle = getCategoryTitle(activeCategory as SystemConfigCategory, t('settings.activePanelTitle'), uiLanguage);
   const activeCategoryDescription = getCategoryDescription(activeCategory as SystemConfigCategory, '', uiLanguage);

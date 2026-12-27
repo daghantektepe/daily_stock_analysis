@@ -265,11 +265,11 @@ describe('HomePage', () => {
     expect(dashboard.firstElementChild?.className).toContain('min-h-0');
     expect(dashboard.querySelector('.flex-1.flex.min-h-0.overflow-hidden')).toBeTruthy();
     expect(screen.getByTestId('home-dashboard-scroll')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Hisse kodu veya adı yazın, ör. THYAO, NVDA, AAPL')).toBeInTheDocument();
     expect(await screen.findByText('趋势维持强势')).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: 'Full analysis report',
+        name: 'Tam analiz raporu',
       }),
     ).toBeInTheDocument();
     expect(historyApi.getMarkdown).not.toHaveBeenCalled();
@@ -292,7 +292,7 @@ describe('HomePage', () => {
     );
 
     const fullReportButton = await screen.findByRole('button', {
-      name: 'Full analysis report',
+      name: 'Tam analiz raporu',
     });
     expect(historyApi.getMarkdown).not.toHaveBeenCalled();
 
@@ -318,10 +318,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Start analysis')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Start analysis', level: 3 })).toBeInTheDocument();
-    expect(screen.getByText('Enter a stock code to analyze, or pick a historical report from the left.')).toBeInTheDocument();
-    expect(screen.getByText('No stock records')).toBeInTheDocument();
+    expect(await screen.findByText('Analize başlayın')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Analize başlayın', level: 3 })).toBeInTheDocument();
+    expect(screen.getByText('Analiz etmek için bir hisse kodu yazın veya soldan geçmiş bir rapor seçin.')).toBeInTheDocument();
+    expect(screen.getByText('Hisse kaydı yok')).toBeInTheDocument();
   });
 
   it('opens the run-flow drawer from an active task in TaskPanel', async () => {
@@ -356,13 +356,13 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View 贵州茅台 run flow' }));
+    fireEvent.click(await screen.findByRole('button', { name: '贵州茅台 çalışma akışını gör' }));
 
     await waitFor(() => {
       expect(analysisApi.getTaskFlow).toHaveBeenCalledWith('task-1');
     });
     expect(await screen.findByTestId('run-flow-panel')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台 run flow')).toBeInTheDocument();
+    expect(screen.getByText('贵州茅台 çalışma akışı')).toBeInTheDocument();
   });
 
   it('opens the run-flow drawer from completed report diagnostics', async () => {
@@ -387,7 +387,7 @@ describe('HomePage', () => {
       expect(historyApi.getRecordFlow).toHaveBeenCalledWith(1);
     });
     expect(await screen.findByTestId('run-flow-panel')).toBeInTheDocument();
-    expect(screen.getByText('贵州茅台 history run flow')).toBeInTheDocument();
+    expect(screen.getByText('贵州茅台 geçmiş çalışma akışı')).toBeInTheDocument();
   });
 
   it('shows market review history in the stock bar', async () => {
@@ -432,7 +432,7 @@ describe('HomePage', () => {
     const newerStockButton = await screen.findByRole('button', { name: /AAPL/ });
     const marketButton = await screen.findByRole('button', { name: /MARKET/ });
     expect(newerStockButton.compareDocumentPosition(marketButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByText('Market review history')).not.toBeInTheDocument();
+    expect(screen.queryByText('Piyasa özeti geçmişi')).not.toBeInTheDocument();
     expect(historyApi.getList).toHaveBeenCalledWith({
       stockCode: 'MARKET',
       reportType: 'market_review',
@@ -474,10 +474,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
-    expect(await screen.findByLabelText('Analyzed today')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pending only' })).toBeDisabled();
+    expect(await screen.findByLabelText('Bugün analiz edildi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yalnızca bekleyenler' })).toBeDisabled();
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
   });
 
@@ -520,9 +520,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
-    const rowButton = await screen.findByRole('button', { name: 'Open the latest analysis details for 600519' });
+    const rowButton = await screen.findByRole('button', { name: '600519 için en son analiz ayrıntılarını aç' });
     fireEvent.click(rowButton);
 
     await waitFor(() => {
@@ -561,8 +561,8 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove 600519 from watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    fireEvent.click(await screen.findByRole('button', { name: '600519 hissesini izleme listesinden çıkar' }));
 
     await waitFor(() => {
       expect(systemConfigApi.removeFromWatchlist).toHaveBeenCalledWith('600519');
@@ -600,11 +600,11 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    const rowButton = await screen.findByRole('button', { name: 'No analysis details for AAPL yet. Run an analysis first.' });
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    const rowButton = await screen.findByRole('button', { name: 'AAPL için henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.' });
     fireEvent.click(rowButton);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No analysis details yet. Run an analysis first.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.');
     expect(historyApi.getDetail).not.toHaveBeenCalled();
   });
 
@@ -652,9 +652,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    expect(await screen.findByLabelText('Not analyzed today')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pending only' })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    expect(await screen.findByLabelText('Bugün analiz edilmedi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yalnızca bekleyenler' })).toBeEnabled();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
     act(() => {
@@ -669,15 +669,15 @@ describe('HomePage', () => {
       });
     });
 
-    expect(await screen.findByLabelText('Today status unknown')).toBeInTheDocument();
-    const analyzePendingButton = screen.getByRole('button', { name: 'Pending only' });
+    expect(await screen.findByLabelText('Bugünkü durum bilinmiyor')).toBeInTheDocument();
+    const analyzePendingButton = screen.getByRole('button', { name: 'Yalnızca bekleyenler' });
     expect(analyzePendingButton).toBeDisabled();
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh watchlist items' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesi hisselerini yenile' }));
 
-    expect(await screen.findByLabelText('Analyzed today')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugün analiz edildi')).toBeInTheDocument();
     expect(historyApi.getStockBarList).toHaveBeenCalledTimes(3);
   });
 
@@ -734,9 +734,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    expect(await screen.findByLabelText('Not analyzed today')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pending only' })).toBeEnabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    expect(await screen.findByLabelText('Bugün analiz edilmedi')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yalnızca bekleyenler' })).toBeEnabled();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
     act(() => {
@@ -751,8 +751,8 @@ describe('HomePage', () => {
       });
     });
 
-    expect(await screen.findByLabelText('Checking today status')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for AAPL' })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
 
     await act(async () => {
       rejectCompletionStockBar(new Error('temporary stock-bar failure'));
@@ -760,15 +760,15 @@ describe('HomePage', () => {
       await Promise.resolve();
     });
 
-    expect(await screen.findByLabelText('Today status unknown')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum bilinmiyor')).toBeInTheDocument();
     const unavailableDetailButton = screen.getByRole('button', {
-      name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.',
+      name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.',
     });
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for AAPL' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
     fireEvent.click(unavailableDetailButton);
-    expect(await screen.findByRole('alert')).toHaveTextContent('The latest analysis details could not be confirmed. Please try again later.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.');
     expect(historyApi.getDetail).not.toHaveBeenCalled();
-    const analyzePendingButton = screen.getByRole('button', { name: 'Pending only' });
+    const analyzePendingButton = screen.getByRole('button', { name: 'Yalnızca bekleyenler' });
     expect(analyzePendingButton).toBeDisabled();
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
@@ -806,13 +806,13 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    expect(await screen.findByRole('button', { name: 'Open the latest analysis details for 600519' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    expect(await screen.findByRole('button', { name: '600519 için en son analiz ayrıntılarını aç' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh watchlist items' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesi hisselerini yenile' }));
 
-    expect(await screen.findByLabelText('Checking today status')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for 600519' })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '600519 için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
     expect(historyApi.getDetail).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -823,7 +823,7 @@ describe('HomePage', () => {
       await stockBarRefreshPromise;
     });
 
-    expect(await screen.findByRole('button', { name: 'Open the latest analysis details for 600519' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '600519 için en son analiz ayrıntılarını aç' })).toBeInTheDocument();
   });
 
   it('stays unsettled when a completion refresh is superseded by a manual refresh', async () => {
@@ -865,8 +865,8 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    expect(await screen.findByRole('button', { name: 'Open the latest analysis details for AAPL' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    expect(await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).toBeInTheDocument();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
     act(() => {
@@ -880,9 +880,9 @@ describe('HomePage', () => {
         createdAt: '2026-03-18T08:00:00Z',
       });
     });
-    expect(await screen.findByLabelText('Checking today status')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh watchlist items' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesi hisselerini yenile' }));
 
     await act(async () => {
       resolveCompletionRefresh({ total: 0, items: [] });
@@ -890,8 +890,8 @@ describe('HomePage', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByLabelText('Checking today status')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for AAPL' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
 
     await act(async () => {
       resolveManualRefresh({
@@ -910,7 +910,7 @@ describe('HomePage', () => {
       await manualRefreshPromise;
     });
 
-    expect(await screen.findByRole('button', { name: 'Open the latest analysis details for AAPL' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).toBeInTheDocument();
   });
 
   it('falls back to watchlist history lookup when watchlist code is outside stock-bar window', async () => {
@@ -987,15 +987,15 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
-    expect(await screen.findByLabelText('Analyzed today')).toBeInTheDocument();
-    const analyzePendingButton = screen.getByRole('button', { name: 'Pending only' });
+    expect(await screen.findByLabelText('Bugün analiz edildi')).toBeInTheDocument();
+    const analyzePendingButton = screen.getByRole('button', { name: 'Yalnızca bekleyenler' });
     expect(analyzePendingButton).toBeDisabled();
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
-    expect(screen.queryByText('No analysis results today')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.queryByText('Bugün analiz sonucu yok')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bugün' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
   });
 
@@ -1112,7 +1112,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
@@ -1120,9 +1120,9 @@ describe('HomePage', () => {
         { signal: expect.any(AbortSignal) },
       );
     });
-    expect(await screen.findByLabelText('Checking today status')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
 
-    const analyzePendingButton = screen.getByRole('button', { name: 'Pending only' });
+    const analyzePendingButton = screen.getByRole('button', { name: 'Yalnızca bekleyenler' });
     expect(analyzePendingButton).toBeDisabled();
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
@@ -1145,7 +1145,7 @@ describe('HomePage', () => {
       });
       await aaplHistoryPromise;
     });
-    expect(await screen.findByLabelText('Analyzed today')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugün analiz edildi')).toBeInTheDocument();
   });
 
   it('does not show no-detail feedback while watchlist fallback history lookup is still pending', async () => {
@@ -1205,7 +1205,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
         { stockCode: 'AAPL', limit: 1 },
@@ -1213,11 +1213,11 @@ describe('HomePage', () => {
       );
     });
 
-    const loadingRow = await screen.findByRole('button', { name: 'Looking up the latest analysis details for AAPL' });
+    const loadingRow = await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntıları aranıyor' });
     fireEvent.click(loadingRow);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
-    expect(screen.queryByText('No analysis details yet. Run an analysis first.')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
+    expect(screen.queryByText('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.')).not.toBeInTheDocument();
     expect(historyApi.getDetail).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -1239,7 +1239,7 @@ describe('HomePage', () => {
       await aaplHistoryPromise;
     });
 
-    const readyRow = await screen.findByRole('button', { name: 'Open the latest analysis details for AAPL' });
+    const readyRow = await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' });
     fireEvent.click(readyRow);
     await waitFor(() => {
       expect(historyApi.getDetail).toHaveBeenCalledWith(12);
@@ -1273,7 +1273,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
@@ -1282,13 +1282,13 @@ describe('HomePage', () => {
       );
     });
 
-    const loadingRow = await screen.findByRole('button', { name: 'Looking up the latest analysis details for AAPL' });
-    expect(screen.getByLabelText('Checking today status')).toBeInTheDocument();
+    const loadingRow = await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntıları aranıyor' });
+    expect(screen.getByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
     fireEvent.click(loadingRow);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
-    expect(screen.queryByText('No analysis details yet. Run an analysis first.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pending only' })).toBeDisabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
+    expect(screen.queryByText('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yalnızca bekleyenler' })).toBeDisabled();
 
     await act(async () => {
       resolveAaplHistory({
@@ -1300,7 +1300,7 @@ describe('HomePage', () => {
       await aaplHistoryPromise;
     });
 
-    expect(await screen.findByLabelText('Today status unknown')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum bilinmiyor')).toBeInTheDocument();
   });
 
   it('does not show no-detail feedback while a failed stock-bar refresh still has a pending fallback detail lookup', async () => {
@@ -1348,7 +1348,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith(
         { stockCode: 'AAPL', limit: 1 },
@@ -1356,11 +1356,11 @@ describe('HomePage', () => {
       );
     });
 
-    const loadingRow = await screen.findByRole('button', { name: 'Looking up the latest analysis details for AAPL' });
+    const loadingRow = await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntıları aranıyor' });
     fireEvent.click(loadingRow);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Looking up the latest analysis details. Please wait.');
-    expect(screen.queryByText('No analysis details yet. Run an analysis first.')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('En son analiz ayrıntıları aranıyor. Lütfen bekleyin.');
+    expect(screen.queryByText('Henüz analiz ayrıntısı yok. Önce bir analiz çalıştırın.')).not.toBeInTheDocument();
 
     await act(async () => {
       resolveAaplHistory({
@@ -1382,11 +1382,11 @@ describe('HomePage', () => {
     });
 
     expect(await screen.findByRole('button', {
-      name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.',
+      name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.',
     })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for AAPL' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
     expect(historyApi.getDetail).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Today status unknown')).toBeInTheDocument();
+    expect(screen.getByLabelText('Bugünkü durum bilinmiyor')).toBeInTheDocument();
   });
 
   it('retries a failed per-code lookup but keeps detail blocked while upstream state is unknown', async () => {
@@ -1431,16 +1431,16 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    expect(await screen.findByRole('button', { name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    expect(await screen.findByRole('button', { name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh watchlist items' }));
+    fireEvent.click(screen.getByRole('button', { name: 'İzleme listesi hisselerini yenile' }));
 
     await waitFor(() => expect(aaplLookupCount).toBe(2));
     expect(await screen.findByRole('button', {
-      name: 'The latest analysis details for AAPL could not be confirmed. Please try again later.',
+      name: 'AAPL için en son analiz ayrıntıları doğrulanamadı. Lütfen daha sonra yeniden deneyin.',
     })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open the latest analysis details for AAPL' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'AAPL için en son analiz ayrıntılarını aç' })).not.toBeInTheDocument();
   });
 
   it('waits for stock-bar load before launching watchlist fallback lookups', async () => {
@@ -1464,9 +1464,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
-    expect(await screen.findByLabelText('Checking today status')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Bugünkü durum denetleniyor')).toBeInTheDocument();
     expect(
       vi.mocked(historyApi.getList).mock.calls.some(([params]) => params?.stockCode === 'AAPL'),
     ).toBe(false);
@@ -1521,10 +1521,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
 
-    expect(await screen.findByLabelText('Today status unknown')).toBeInTheDocument();
-    const analyzePendingButton = screen.getByRole('button', { name: 'Pending only' });
+    expect(await screen.findByLabelText('Bugünkü durum bilinmiyor')).toBeInTheDocument();
+    const analyzePendingButton = screen.getByRole('button', { name: 'Yalnızca bekleyenler' });
     expect(analyzePendingButton).toBeDisabled();
     fireEvent.click(analyzePendingButton);
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
@@ -1608,7 +1608,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bugün' }));
 
     await waitFor(() => {
       expect(historyApi.getList).toHaveBeenCalledWith({
@@ -1670,10 +1670,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const collapseButton = await screen.findByRole('button', { name: 'Collapse task panel' });
+    const collapseButton = await screen.findByRole('button', { name: 'Görev panelini daralt' });
     fireEvent.click(collapseButton);
 
-    expect(await screen.findByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 processing');
+    expect(await screen.findByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 işleniyor');
     expect(screen.queryByTestId('task-panel-item')).not.toBeInTheDocument();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
@@ -1691,9 +1691,9 @@ describe('HomePage', () => {
       });
     });
 
-    expect(await screen.findByRole('button', { name: 'Expand task panel' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 processing');
-    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 pending');
+    expect(await screen.findByRole('button', { name: 'Görev panelini genişlet' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 işleniyor');
+    expect(screen.getByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 bekliyor');
     expect(screen.queryByTestId('task-panel-item')).not.toBeInTheDocument();
   });
 
@@ -1752,11 +1752,11 @@ describe('HomePage', () => {
         </MemoryRouter>,
       );
 
-      expect(await screen.findByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 processing');
+      expect(await screen.findByTestId('task-panel-collapsed-summary')).toHaveTextContent('1 işleniyor');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Expand task panel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Görev panelini genişlet' }));
 
-      expect(await screen.findByRole('button', { name: 'Collapse task panel' })).toHaveAttribute('aria-expanded', 'true');
+      expect(await screen.findByRole('button', { name: 'Görev panelini daralt' })).toHaveAttribute('aria-expanded', 'true');
     } finally {
       sessionGetItemSpy.mockRestore();
       sessionSetItemSpy.mockRestore();
@@ -1811,7 +1811,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bugün' }));
 
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
   });
@@ -1856,9 +1856,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bugün' }));
 
-    expect(await screen.findByText('Failed to load today ranking')).toBeInTheDocument();
+    expect(await screen.findByText('Bugünkü sıralama yüklenemedi')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Apple/ })).not.toBeInTheDocument();
   });
 
@@ -1922,7 +1922,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bugün' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
 
     const taskStreamOptions = vi.mocked(useTaskStream).mock.calls.at(-1)?.[0];
@@ -1976,7 +1976,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bugün' }));
     expect(await screen.findByRole('button', { name: /Apple/ })).toBeInTheDocument();
 
     refreshed = true;
@@ -2010,11 +2010,11 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü analiz et' }));
 
-    expect(await screen.findByText('Submitted 51 task(s), 0 already running')).toBeInTheDocument();
+    expect(await screen.findByText('51 görev başlatıldı, 0 görev zaten çalışıyor')).toBeInTheDocument();
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(2);
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[0]?.[0].stockCodes).toHaveLength(50);
     expect(vi.mocked(analysisApi.analyzeAsync).mock.calls[1]?.[0].stockCodes).toHaveLength(1);
@@ -2045,13 +2045,13 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü analiz et' }));
 
-    const status = await screen.findByText(/Confirmed 45 submitted task\(s\) and 5 already running; 1 stock\(s\) remain unconfirmed/);
-    expect(status).toHaveTextContent('Further submission stopped and the task list was refreshed');
-    expect(status).toHaveTextContent('Reason: Sunucu dış servise bağlanırken zaman aşımına uğradı');
+    const status = await screen.findByText(/45 görevin başladığı, 5 görevin zaten çalıştığı doğrulandı; 1 hisse doğrulanamadı/);
+    expect(status).toHaveTextContent('Gönderim durduruldu ve görev listesi yenilendi');
+    expect(status).toHaveTextContent('Neden: Sunucu dış servise bağlanırken zaman aşımına uğradı');
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(2);
     expect(vi.mocked(analysisApi.getTasks).mock.calls.length).toBeGreaterThan(taskRefreshCallsBeforeSubmit);
   });
@@ -2074,12 +2074,12 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü analiz et' }));
 
-    const status = await screen.findByText(/Confirmed 40 submitted task\(s\) and 0 already running; 11 stock\(s\) remain unconfirmed/);
-    expect(status).toHaveTextContent('The batch API received 50 stock(s) in this chunk but confirmed only 40');
+    const status = await screen.findByText(/40 görevin başladığı, 0 görevin zaten çalıştığı doğrulandı; 11 hisse doğrulanamadı/);
+    expect(status).toHaveTextContent('Bu grupta 50 hisse gönderildi ama yalnızca 40 tanesi doğrulandı');
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1);
     expect(vi.mocked(analysisApi.getTasks).mock.calls.length).toBeGreaterThan(taskRefreshCallsBeforeSubmit);
   });
@@ -2094,12 +2094,12 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
     const taskRefreshCallsBeforeSubmit = vi.mocked(analysisApi.getTasks).mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü analiz et' }));
 
     expect(await screen.findByText(/Sunucu dış servise bağlanırken zaman aşımına uğradı/)).toBeInTheDocument();
-    expect(screen.queryByText(/already running.*remain unconfirmed/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/zaten çalıştığı doğrulandı.*doğrulanamadı/)).not.toBeInTheDocument();
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1);
     expect(vi.mocked(analysisApi.getTasks).mock.calls.length).toBeGreaterThan(taskRefreshCallsBeforeSubmit);
   });
@@ -2116,10 +2116,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Watchlist' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze all' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'İzleme listesi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tümünü analiz et' }));
 
-    expect(await screen.findByText('Submitted 0 task(s), 1 already running')).toBeInTheDocument();
+    expect(await screen.findByText('0 görev başlatıldı, 1 görev zaten çalışıyor')).toBeInTheDocument();
     expect(analysisApi.analyzeAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -2158,7 +2158,7 @@ describe('HomePage', () => {
 
     expect(await screen.findByRole('button', { name: /MARKET/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete 大盘复盘 history record' }));
+    fireEvent.click(screen.getByRole('button', { name: '大盘复盘 geçmiş kaydını sil' }));
 
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /MARKET/ })).not.toBeInTheDocument();
@@ -2183,9 +2183,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const input = await screen.findByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL');
+    const input = await screen.findByPlaceholderText('Hisse kodu veya adı yazın, ör. THYAO, NVDA, AAPL');
     fireEvent.change(input, { target: { value: '600519' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analiz et' }));
 
     await waitFor(() => {
       expect(screen.getByText(/600519 hissesi analiz ediliyor/)).toBeInTheDocument();
@@ -2207,7 +2207,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    await screen.findByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL');
+    await screen.findByPlaceholderText('Hisse kodu veya adı yazın, ör. THYAO, NVDA, AAPL');
 
     act(() => {
       useStockPoolStore.setState({ duplicateError: '股票 600519 正在分析中，请等待完成' });
@@ -2341,12 +2341,12 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const regionSelector = await screen.findByRole('button', { name: 'Select market review regions' });
-    expect(regionSelector).toHaveTextContent('Server default');
-    expect(regionSelector).not.toHaveTextContent('A-shares');
+    const regionSelector = await screen.findByRole('button', { name: 'Piyasa özeti bölgelerini seçin' });
+    expect(regionSelector).toHaveTextContent('Sunucu varsayılanı');
+    expect(regionSelector).not.toHaveTextContent('Çin (A hisseleri)');
     expect(systemConfigApi.getConfig).not.toHaveBeenCalled();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Market review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Piyasa özeti' }));
 
     await waitFor(() => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
@@ -2354,7 +2354,7 @@ describe('HomePage', () => {
         regions: undefined,
       });
     });
-    expect(await screen.findByText('Market review completed')).toBeInTheDocument();
+    expect(await screen.findByText('Piyasa özeti tamamlandı')).toBeInTheDocument();
     expect(await screen.findByText('市场复盘报告示例文本')).toBeInTheDocument();
     expect(analysisApi.getStatus).toHaveBeenCalledWith('task-1');
   });
@@ -2386,10 +2386,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Select market review regions' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /A-shares/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /US/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Market review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Piyasa özeti bölgelerini seçin' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Çin \(A hisseleri\)/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /ABD/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Piyasa özeti' }));
 
     await waitFor(() => {
       expect(analysisApi.triggerMarketReview).toHaveBeenCalledWith({
@@ -2494,7 +2494,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Market review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Piyasa özeti' }));
 
     expect(await screen.findByRole('button', { name: 'Copy Markdown Source' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy Plain Text' })).toBeInTheDocument();
@@ -2541,13 +2541,13 @@ describe('HomePage', () => {
     });
     dashboardScroll.scrollTop = 480;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Market review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Piyasa özeti' }));
 
     await waitFor(() => {
       expect(scrollToMock).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
     });
     expect(dashboardScroll.scrollTop).toBe(0);
-    expect(await screen.findByText('Market review completed')).toBeInTheDocument();
+    expect(await screen.findByText('Piyasa özeti tamamlandı')).toBeInTheDocument();
   });
 
   it('keeps market review results in the main dashboard scroll area', async () => {
@@ -2625,7 +2625,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Market review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Piyasa özeti' }));
 
     const dashboardScroll = screen.getByTestId('home-dashboard-scroll');
     const marketReviewReport = await screen.findByTestId('market-review-report');
@@ -2640,7 +2640,7 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: '风险提示' })).toBeInTheDocument();
     expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText('# A股市场复盘')).not.toBeInTheDocument();
-    expect(screen.queryByText('Start analysis')).not.toBeInTheDocument();
+    expect(screen.queryByText('Analize başlayın')).not.toBeInTheDocument();
   });
 
   it('shows first-run setup gaps and links to settings', async () => {
@@ -2681,9 +2681,9 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Base configuration incomplete')).toBeInTheDocument();
-    expect(screen.getByText(/Missing LLM 主渠道、自选股/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Configure' }));
+    expect(await screen.findByText('Temel kurulum eksik')).toBeInTheDocument();
+    expect(screen.getByText(/Eksik: LLM 主渠道, 自选股/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ayarla' }));
     expect(navigateMock).toHaveBeenCalledWith('/settings');
   });
 
@@ -2702,7 +2702,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const followUpButton = await screen.findByRole('button', { name: 'Ask AI' });
+    const followUpButton = await screen.findByRole('button', { name: "AI'a sor" });
     fireEvent.click(followUpButton);
 
     expect(navigateMock).toHaveBeenCalledWith(
@@ -2724,7 +2724,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const historyButtons = await screen.findAllByRole('button', { name: 'History' });
+    const historyButtons = await screen.findAllByRole('button', { name: 'Geçmiş' });
     const trigger = historyButtons.find((button) => !button.hasAttribute('aria-pressed'));
     expect(trigger).toBeDefined();
     fireEvent.click(trigger!);
@@ -2789,24 +2789,24 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const historyTrendButton = await screen.findByRole('button', { name: 'History trend' });
+    const historyTrendButton = await screen.findByRole('button', { name: 'Geçmiş eğilim' });
     fireEvent.click(historyTrendButton);
 
-    const range30Button = await screen.findByRole('button', { name: 'Last 30 days' });
+    const range30Button = await screen.findByRole('button', { name: 'Son 30 gün' });
     fireEvent.click(range30Button);
 
     await waitFor(() => {
-      expect(screen.getByText('No more same-stock history')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'All history' })).toBeInTheDocument();
+      expect(screen.getByText('Bu hisse için başka geçmiş yok')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Tüm geçmiş' })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'All history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tüm geçmiş' }));
 
     await waitFor(() => {
-      expect(screen.queryByText('No more same-stock history')).not.toBeInTheDocument();
+      expect(screen.queryByText('Bu hisse için başka geçmiş yok')).not.toBeInTheDocument();
     });
     expect(screen.getAllByRole('button', { name: /贵州茅台/ }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/2 runs/)).toBeInTheDocument();
+    expect(screen.getByText(/2 analiz/)).toBeInTheDocument();
 
     const historyCalls = vi.mocked(historyApi.getList).mock.calls.filter((call) => call[0]?.stockCode === '600519');
     expect(historyCalls).toHaveLength(3);
@@ -2848,7 +2848,7 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Analysis tasks')).toBeInTheDocument();
+    expect(await screen.findByText('Analiz görevleri')).toBeInTheDocument();
     expect(screen.getByText('正在抓取最新行情')).toBeInTheDocument();
   });
 
@@ -2875,11 +2875,11 @@ describe('HomePage', () => {
     await screen.findByText('趋势维持强势');
 
     // Type something else in the search box
-    const input = screen.getByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL');
+    const input = screen.getByPlaceholderText('Hisse kodu veya adı yazın, ör. THYAO, NVDA, AAPL');
     fireEvent.change(input, { target: { value: 'AAPL' } });
 
     // Click "Reanalyze"
-    const reanalyzeButton = screen.getByRole('button', { name: 'Reanalyze' });
+    const reanalyzeButton = screen.getByRole('button', { name: 'Yeniden analiz et' });
     fireEvent.click(reanalyzeButton);
 
     // Verify that analyzeAsync is called with the report's stock code, not the search box text
@@ -2916,12 +2916,12 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Strategy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Strateji' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: /成长质量/ }));
 
-    const input = screen.getByPlaceholderText('Enter a stock code or name, e.g. 600519, Kweichow Moutai, AAPL');
+    const input = screen.getByPlaceholderText('Hisse kodu veya adı yazın, ör. THYAO, NVDA, AAPL');
     fireEvent.change(input, { target: { value: '600519' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Analyze' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Analiz et' }));
 
     await waitFor(() => {
       expect(analysisApi.analyzeAsync).toHaveBeenCalledWith(expect.objectContaining({
@@ -2952,10 +2952,10 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    const trigger = await screen.findByRole('button', { name: 'Strategy' });
+    const trigger = await screen.findByRole('button', { name: 'Strateji' });
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
 
-    const defaultOption = await screen.findByRole('menuitemradio', { name: /Default strategy/ });
+    const defaultOption = await screen.findByRole('menuitemradio', { name: /Varsayılan strateji/ });
     await waitFor(() => {
       expect(defaultOption).toHaveFocus();
     });
@@ -3008,10 +3008,10 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { name: '行业/主题轮动' })).toBeInTheDocument();
     expect(screen.getByText('赚钱效应')).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reanalyze' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ask AI' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rerun market review' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'History trend' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yeniden analiz et' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "AI'a sor" })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Piyasa özetini yeniden çalıştır' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Geçmiş eğilim' })).toBeInTheDocument();
     expect(historyApi.getMarkdown).toHaveBeenCalledWith(marketReviewHistoryReport.meta.id);
 
     expect(analysisApi.analyzeAsync).not.toHaveBeenCalled();
@@ -3090,10 +3090,10 @@ describe('HomePage', () => {
 
     await screen.findByText('趋势维持强势');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Market review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Piyasa özeti' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Market review completed')).toBeInTheDocument();
+      expect(screen.getByText('Piyasa özeti tamamlandı')).toBeInTheDocument();
       expect(screen.getByText('市场复盘报告示例文本')).toBeInTheDocument();
     });
 
@@ -3102,7 +3102,7 @@ describe('HomePage', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('市场复盘报告示例文本')).not.toBeInTheDocument();
-      expect(screen.queryByText('Market review completed')).not.toBeInTheDocument();
+      expect(screen.queryByText('Piyasa özeti tamamlandı')).not.toBeInTheDocument();
     });
     expect(await screen.findByText('大盘复盘摘要')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '市场情绪与赚钱效应' })).toBeInTheDocument();

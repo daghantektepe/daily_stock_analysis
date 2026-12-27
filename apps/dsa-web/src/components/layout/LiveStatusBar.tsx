@@ -6,6 +6,7 @@ import { alphaApi, type AlphaOverviewResponse } from '../../api/alpha';
 import { useExperienceMode } from '../../contexts/ExperienceModeContext';
 import { OPEN_COMMAND_PALETTE_EVENT } from './commandPaletteEvents';
 import { openCopilotDrawer } from '../chat/copilotEvents';
+import { tl } from '../../i18n/inline';
 
 const POLL_INTERVAL_MS = 30000;
 
@@ -99,7 +100,7 @@ export const LiveStatusBar: React.FC = () => {
       >
         <span className="flex items-center gap-2 truncate">
           <Search className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span className="truncate">Hızlı arama: Hisse (NVDA, AAPL, THYAO), tarama veya sayfa...</span>
+          <span className="truncate">{tl('Hızlı arama: Hisse (NVDA, AAPL, THYAO), tarama veya sayfa...', 'Quick search: stock (NVDA, AAPL, THYAO), scan or page...')}</span>
         </span>
         <kbd className="hidden shrink-0 rounded border border-border/70 bg-card px-1.5 py-0.5 font-mono text-[10px] text-secondary-text sm:inline">
           Ctrl+K
@@ -109,7 +110,7 @@ export const LiveStatusBar: React.FC = () => {
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <div
           role="group"
-          aria-label="Görünüm modu seçimi"
+          aria-label={tl('Görünüm modu seçimi', 'View mode selection')}
           className="inline-flex items-center rounded-xl border border-border/70 bg-background/70 p-0.5"
         >
           <button
@@ -123,7 +124,7 @@ export const LiveStatusBar: React.FC = () => {
             }`}
           >
             <Sparkles className="h-3 w-3" />
-            <span>Basit Mod</span>
+            <span>{tl('Basit Mod', 'Simple mode')}</span>
           </button>
           <button
             type="button"
@@ -136,7 +137,7 @@ export const LiveStatusBar: React.FC = () => {
             }`}
           >
             <Zap className="h-3 w-3" />
-            <span>Uzman</span>
+            <span>{tl('Uzman', 'Expert')}</span>
           </button>
         </div>
 
@@ -144,11 +145,11 @@ export const LiveStatusBar: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleInstallPwa()}
-            aria-label="Bağımsız tarayıcı uygulaması olarak yükle (PWA)"
+            aria-label={tl('Bağımsız tarayıcı uygulaması olarak yükle (PWA)', 'Install as a standalone browser app (PWA)')}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 font-medium text-sky-400 transition-colors hover:bg-sky-500/20"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Uygulama Yükle</span>
+            <span>{tl('Uygulama Yükle', 'Install app')}</span>
           </button>
         ) : null}
 
@@ -173,13 +174,13 @@ export const LiveStatusBar: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1 font-medium text-primary transition-colors hover:bg-primary/20"
             >
               <Compass className="h-3.5 w-3.5" />
-              <span>Fırsat Bulucu</span>
+              <span>{tl('Fırsat Bulucu', 'Opportunity finder')}</span>
             </Link>
 
             <Link
               to="/paper-trading"
               className="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-background/60 px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-hover"
-              aria-label="Yalnızca sanal işlem defteri; gerçek emir gönderilmez"
+              aria-label={tl('Yalnızca sanal işlem defteri; gerçek emir gönderilmez', 'Paper trading book only; no real orders are sent')}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -188,7 +189,7 @@ export const LiveStatusBar: React.FC = () => {
               />
               <TrendingUp className="h-3.5 w-3.5 text-secondary-text" />
               <span>
-                SANAL DEFTER{overview ? ` · ${overview.open_position_count} Açık` : ''}
+                {tl('SANAL DEFTER', 'PAPER BOOK')}{overview ? tl(` · ${overview.open_position_count} Açık`, ` · ${overview.open_position_count} open`) : ''}
               </span>
             </Link>
 
@@ -198,7 +199,7 @@ export const LiveStatusBar: React.FC = () => {
                 className="inline-flex items-center gap-1 rounded-xl border border-border/60 bg-background/60 px-2.5 py-1 text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
               >
                 <Bell className="h-3.5 w-3.5 text-primary" />
-                <span>{overview.recent_alerts_count} KAP/Haber</span>
+                <span>{overview.recent_alerts_count} {tl('KAP/Haber', 'KAP/news')}</span>
               </Link>
             ) : null}
 
@@ -206,10 +207,10 @@ export const LiveStatusBar: React.FC = () => {
               <Link
                 to="/settings"
                 className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-400 transition-colors hover:bg-amber-500/20"
-                aria-label="Yönetici şifresi kapalı; uzak erişimde ayarlardan aktifleştirin"
+                aria-label={tl('Yönetici şifresi kapalı; uzak erişimde ayarlardan aktifleştirin', 'The admin password is off; enable it in settings for remote access')}
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Auth Kapalı</span>
+                <span className="hidden sm:inline">{tl('Auth Kapalı', 'Auth off')}</span>
               </Link>
             ) : null}
           </>

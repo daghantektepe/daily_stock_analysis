@@ -1,3 +1,5 @@
+import { tl } from '../i18n/inline';
+
 interface ValidationResult {
   valid: boolean;
   message?: string;
@@ -35,14 +37,14 @@ export const validateStockCode = (value: string): ValidationResult => {
   const normalized = value.trim().toUpperCase();
 
   if (!normalized) {
-    return { valid: false, message: 'Lütfen bir hisse kodu girin', normalized };
+    return { valid: false, message: tl('Lütfen bir hisse kodu girin', 'Enter a stock code'), normalized };
   }
 
   const valid = looksLikeStockCode(normalized);
 
   return {
     valid,
-    message: valid ? undefined : 'Geçersiz hisse kodu biçimi',
+    message: valid ? undefined : tl('Geçersiz hisse kodu biçimi', 'Invalid stock code format'),
     normalized,
   };
 };

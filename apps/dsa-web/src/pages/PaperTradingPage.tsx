@@ -46,6 +46,7 @@ import {
   StatCard,
 } from '../components/common';
 import { BrokerAdaptersPanel } from '../components/bridges/BrokerAdaptersPanel';
+import { tl } from '../i18n/inline';
 
 function fmtNumber(value: number | null | undefined, digits = 2): string {
   if (value == null || Number.isNaN(value)) return '--';
@@ -65,17 +66,17 @@ function actionBadge(action: string) {
   const norm = (action || '').toLowerCase();
   switch (norm) {
     case 'buy':
-      return <Badge variant="success">AL (Buy)</Badge>;
+      return <Badge variant="success">{tl('AL (Buy)', 'BUY')}</Badge>;
     case 'add':
-      return <Badge variant="success">EKLE (Add)</Badge>;
+      return <Badge variant="success">{tl('EKLE (Add)', 'ADD')}</Badge>;
     case 'reduce':
-      return <Badge variant="warning">AZALT (Reduce)</Badge>;
+      return <Badge variant="warning">{tl('AZALT (Reduce)', 'REDUCE')}</Badge>;
     case 'sell':
-      return <Badge variant="danger">SAT (Sell)</Badge>;
+      return <Badge variant="danger">{tl('SAT (Sell)', 'SELL')}</Badge>;
     case 'stop_loss':
-      return <Badge variant="danger" glow>ZARAR KES (Stop)</Badge>;
+      return <Badge variant="danger" glow>{tl('ZARAR KES (Stop)', 'STOP LOSS')}</Badge>;
     case 'take_profit':
-      return <Badge variant="success" glow>KÂR AL (Target)</Badge>;
+      return <Badge variant="success" glow>{tl('KÂR AL (Target)', 'TAKE PROFIT')}</Badge>;
     default:
       return <Badge variant="default">{action}</Badge>;
   }
@@ -83,12 +84,12 @@ function actionBadge(action: string) {
 
 function alertKindBadge(item: KapAlertItem) {
   if (item.kind === 'rumor') {
-    return <Badge variant="warning" glow>SÖYLENTİ ({item.source_count} kaynak)</Badge>;
+    return <Badge variant="warning" glow>{tl('SÖYLENTİ (', 'RUMOR (')}{item.source_count} {tl('kaynak)', 'sources)')}</Badge>;
   }
   if (item.kind === 'news') {
-    return <Badge variant="info" glow>ÇOK KAYNAKLI HABER ({item.source_count} kaynak)</Badge>;
+    return <Badge variant="info" glow>{tl('ÇOK KAYNAKLI HABER (', 'MULTI-SOURCE NEWS (')}{item.source_count} {tl('kaynak)', 'sources)')}</Badge>;
   }
-  return <Badge variant="success">RESMÎ KAP</Badge>;
+  return <Badge variant="success">{tl('RESMÎ KAP', 'OFFICIAL KAP')}</Badge>;
 }
 
 function computeStopRangeProgress(pos: PaperPositionItem): number | null {
@@ -194,7 +195,7 @@ const PaperTradingPage: React.FC = () => {
     try {
       const res = await paperTradingApi.placeOrder(pendingConfirm.payload);
       setActionMsg(
-        `Sanal emir işlendi: ${res.action.toUpperCase()} ${res.stock_code} x${res.quantity} @ ${fmtNumber(res.price)}`,
+        tl(`Sanal emir işlendi: ${res.action.toUpperCase()} ${res.stock_code} x${res.quantity} @ ${fmtNumber(res.price)}`, `Paper order executed: ${res.action.toUpperCase()} ${res.stock_code} x${res.quantity} @ ${fmtNumber(res.price)}`),
       );
       setPendingConfirm(null);
       setShowOrderBox(false);
@@ -222,8 +223,8 @@ const PaperTradingPage: React.FC = () => {
     const tp = orderTakeProfit.trim() ? Number(orderTakeProfit) : undefined;
 
     setPendingConfirm({
-      title: `Sanal AL Emri Onayı: ${code}`,
-      message: `${code} için sanal AL emri girilsin mi?${qty ? ` Adet: ${qty}.` : ' Adet ATR risk planına göre otomatik hesaplanacak.'}${price ? ` Fiyat: ${price}.` : ' Fiyat son kapanışa göre alınacak.'}`,
+      title: tl(`Sanal AL Emri Onayı: ${code}`, `Confirm paper BUY order: ${code}`),
+      message: tl(`${code} için sanal AL emri girilsin mi?${qty ? ` Adet: ${qty}.` : tl(' Adet ATR risk planına göre otomatik hesaplanacak.', ' The quantity will be calculated automatically from the ATR risk plan.')}${price ? ` Fiyat: ${price}.` : tl(' Fiyat son kapanışa göre alınacak.', ' The last close will be used as the price.')}`, `Place a paper BUY order for ${code}?${qty ? ` Adet: ${qty}.` : tl(' Adet ATR risk planına göre otomatik hesaplanacak.', ' The quantity will be calculated automatically from the ATR risk plan.')}${price ? ` Fiyat: ${price}.` : tl(' Fiyat son kapanışa göre alınacak.', ' The last close will be used as the price.')}`),
       payload: {
         stock_code: code,
         action: 'buy',
@@ -246,7 +247,7 @@ const PaperTradingPage: React.FC = () => {
         stop_loss: sl,
         take_profit: tp,
       });
-      setActionMsg(`${stockCode} için Zarar Kes / Kâr Al hedefleri güncellendi.`);
+      setActionMsg(tl(`${stockCode} için Zarar Kes / Kâr Al hedefleri güncellendi.`, `Stop-loss / take-profit targets updated for ${stockCode}.`));
       setEditingStopsCode(null);
       await loadAll(true);
     } catch (err) {
@@ -260,17 +261,17 @@ const PaperTradingPage: React.FC = () => {
   const currencies = Object.entries(summary?.totals_by_currency || {});
   const outcomes = summary?.signal_outcomes;
   const horizonLabels: Record<string, string> = {
-    '1d': '1 Gün',
-    '3d': '3 Gün',
-    '5d': '5 Gün',
-    '10d': '10 Gün',
+    '1d': tl('1 Gün', '1 day'),
+    '3d': tl('3 Gün', '3 days'),
+    '5d': tl('5 Gün', '5 days'),
+    '10d': tl('10 Gün', '10 days'),
   };
 
   return (
     <AppPage>
       <PageHeader
-        title="Sanal İşlem, Kıyaslar ve KAP / Haber Uyarıları"
-        description="Karar sinyallerinin sanal işlem defteri, ATR bazlı zarar kes / kâr al takibi, BIST 100 & SPY kıyasları ve canlı KAP / haber akışı."
+        title={tl('Sanal İşlem, Kıyaslar ve KAP / Haber Uyarıları', 'Paper trading, benchmarks and KAP / news alerts')}
+        description={tl('Karar sinyallerinin sanal işlem defteri, ATR bazlı zarar kes / kâr al takibi, BIST 100 & SPY kıyasları ve canlı KAP / haber akışı.', 'Paper trading book for decision signals, ATR-based stop-loss / take-profit tracking, BIST 100 & SPY benchmarks and a live KAP / news feed.')}
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -281,10 +282,10 @@ const PaperTradingPage: React.FC = () => {
                   ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
                   : 'border-border bg-card/70 text-secondary-text'
               }`}
-              title="Görünür sekmede 30 saniyede bir otomatik güncelleme"
+              title={tl('Görünür sekmede 30 saniyede bir otomatik güncelleme', 'Updates every 30 seconds while the tab is visible')}
             >
               <Activity className="h-3.5 w-3.5" />
-              {livePolling ? 'Canlı 30s Açık' : 'Canlı 30s Kapalı'}
+              {livePolling ? tl('Canlı 30s Açık', 'Live 30s on') : tl('Canlı 30s Kapalı', 'Live 30s off')}
             </button>
             <Button
               variant="secondary"
@@ -292,7 +293,7 @@ const PaperTradingPage: React.FC = () => {
               onClick={() => setShowOrderBox((prev) => !prev)}
             >
               <Plus className="mr-1.5 h-4 w-4" />
-              Yeni Sanal Emir
+              {tl('Yeni Sanal Emir', 'New paper order')}
             </Button>
             <Button
               variant="secondary"
@@ -301,7 +302,7 @@ const PaperTradingPage: React.FC = () => {
               disabled={loading}
             >
               <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Yenile
+              {tl('Yenile', 'Refresh')}
             </Button>
           </div>
         )}
@@ -311,7 +312,7 @@ const PaperTradingPage: React.FC = () => {
       {actionMsg ? (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200 flex items-center justify-between">
           <span>{actionMsg}</span>
-          <button type="button" onClick={() => setActionMsg(null)} aria-label="Kapat">
+          <button type="button" onClick={() => setActionMsg(null)} aria-label={tl('Kapat', 'Close')}>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -319,10 +320,10 @@ const PaperTradingPage: React.FC = () => {
 
       {/* Quick Manual Order Box */}
       {showOrderBox ? (
-        <SectionCard title="Yeni Sanal İşlem Emri (Simülasyon)" subtitle="Gerçek Emir Gönderilmez">
+        <SectionCard title={tl('Yeni Sanal İşlem Emri (Simülasyon)', 'New paper order (simulation)')} subtitle={tl('Gerçek Emir Gönderilmez', 'No real order is sent')}>
           <form onSubmit={handleOpenManualOrderConfirm} className="grid grid-cols-1 gap-3 sm:grid-cols-6 items-end">
             <div>
-              <label className="mb-1 block text-[11px] text-secondary-text">Hisse Kodu *</label>
+              <label className="mb-1 block text-[11px] text-secondary-text">{tl('Hisse Kodu *', 'Stock code *')}</label>
               <input
                 type="text"
                 required
@@ -333,31 +334,31 @@ const PaperTradingPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-secondary-text">Adet (Opsiyonel)</label>
+              <label className="mb-1 block text-[11px] text-secondary-text">{tl('Adet (Opsiyonel)', 'Quantity (optional)')}</label>
               <input
                 type="number"
                 step="any"
                 min="0.01"
                 value={orderQty}
                 onChange={(e) => setOrderQty(e.target.value)}
-                placeholder="ATR otomatik"
+                placeholder={tl('ATR otomatik', 'Automatic (ATR)')}
                 className="input-surface h-9 w-full rounded-lg border border-border bg-base/50 px-3 text-xs text-foreground"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-secondary-text">Fiyat (Opsiyonel)</label>
+              <label className="mb-1 block text-[11px] text-secondary-text">{tl('Fiyat (Opsiyonel)', 'Price (optional)')}</label>
               <input
                 type="number"
                 step="any"
                 min="0.01"
                 value={orderPrice}
                 onChange={(e) => setOrderPrice(e.target.value)}
-                placeholder="Son kapanış"
+                placeholder={tl('Son kapanış', 'Last close')}
                 className="input-surface h-9 w-full rounded-lg border border-border bg-base/50 px-3 text-xs text-foreground"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-secondary-text">Zarar Kes (ZK)</label>
+              <label className="mb-1 block text-[11px] text-secondary-text">{tl('Zarar Kes (ZK)', 'Stop loss (SL)')}</label>
               <input
                 type="number"
                 step="any"
@@ -369,7 +370,7 @@ const PaperTradingPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] text-secondary-text">Kâr Al (KA)</label>
+              <label className="mb-1 block text-[11px] text-secondary-text">{tl('Kâr Al (KA)', 'Take profit (TP)')}</label>
               <input
                 type="number"
                 step="any"
@@ -382,10 +383,10 @@ const PaperTradingPage: React.FC = () => {
             </div>
             <div className="flex gap-2">
               <Button type="submit" size="sm" variant="primary" className="flex-1">
-                Sanal AL
+                {tl('Sanal AL', 'Paper BUY')}
               </Button>
               <Button type="button" size="sm" variant="ghost" onClick={() => setShowOrderBox(false)}>
-                Vazgeç
+                {tl('Vazgeç', 'Cancel')}
               </Button>
             </div>
           </form>
@@ -395,8 +396,8 @@ const PaperTradingPage: React.FC = () => {
       {/* Risk Guardrails & Broker Bridge Strip */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <SectionCard
-          title="Risk Kalkanı & ABD Piyasa Rejimi"
-          subtitle="Kantitatif giriş kapısı, sektör/pozisyon limitleri ve drawdown devre kesici"
+          title={tl('Risk Kalkanı & ABD Piyasa Rejimi', 'Risk shield & US market regime')}
+          subtitle={tl('Kantitatif giriş kapısı, sektör/pozisyon limitleri ve drawdown devre kesici', 'Quantitative entry gate, sector/position limits and drawdown circuit breaker')}
         >
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Badge
@@ -408,44 +409,44 @@ const PaperTradingPage: React.FC = () => {
                     : 'success'
               }
             >
-              Rejim: {(summary?.risk_status?.market_regime?.regime ?? (summary?.risk_status?.market_regime_filter ? 'kontrol ediliyor' : 'serbest')).toUpperCase()}
+              {tl('Rejim:', 'Regime:')} {(summary?.risk_status?.market_regime?.regime ?? (summary?.risk_status?.market_regime_filter ? tl('kontrol ediliyor', 'checking') : 'serbest')).toUpperCase()}
             </Badge>
             <Badge variant={summary?.risk_status?.circuit_breaker_triggered ? 'danger' : 'info'}>
-              Drawdown: {summary?.risk_status?.current_drawdown_pct != null ? `%${summary.risk_status.current_drawdown_pct.toFixed(2)}` : '%0.00'}
-              {summary?.risk_status?.max_drawdown_pct != null ? ` / Maks %${summary.risk_status.max_drawdown_pct}` : ''}
+              Drawdown: {summary?.risk_status?.current_drawdown_pct != null ? tl(`%${summary.risk_status.current_drawdown_pct.toFixed(2)}`, `${summary.risk_status.current_drawdown_pct.toFixed(2)}%`) : '%0.00'}
+              {summary?.risk_status?.max_drawdown_pct != null ? tl(` / Maks %${summary.risk_status.max_drawdown_pct}`, ` / Max ${summary.risk_status.max_drawdown_pct}%`) : ''}
             </Badge>
             <Badge variant="default">
-              Pozisyon Limiti: {summary?.open_position_count ?? 0}/{summary?.risk_status?.max_open_positions ?? '∞'}
+              {tl('Pozisyon Limiti:', 'Position limit:')} {summary?.open_position_count ?? 0}/{summary?.risk_status?.max_open_positions ?? '∞'}
             </Badge>
             <Badge variant="default">
-              Sektör Tavanı: {summary?.risk_status?.max_sector_positions ?? '∞'}
+              {tl('Sektör Tavanı:', 'Sector cap:')} {summary?.risk_status?.max_sector_positions ?? '∞'}
             </Badge>
             <Badge variant={summary?.risk_status?.quant_gate_enabled ? 'success' : 'default'}>
-              Quant Kapı: {summary?.risk_status?.quant_gate_enabled ? `Aktif (≥${summary.risk_status.quant_min_score ?? 40})` : 'Kapalı'}
+              {tl('Quant Kapı:', 'Quant gate:')} {summary?.risk_status?.quant_gate_enabled ? tl(`Aktif (≥${summary.risk_status.quant_min_score ?? 40})`, `On (≥${summary.risk_status.quant_min_score ?? 40})`) : tl('Kapalı', 'Off')}
             </Badge>
           </div>
         </SectionCard>
 
         <SectionCard
-          title="Alpaca US Broker Köprüsü"
-          subtitle="Gerçek ABD piyasa defteri, bracket stop/kâr-al ve emir yönlendirme"
+          title={tl('Alpaca US Broker Köprüsü', 'Alpaca US broker bridge')}
+          subtitle={tl('Gerçek ABD piyasa defteri, bracket stop/kâr-al ve emir yönlendirme', 'Real US market book, bracket stop/take-profit and order routing')}
         >
           {alpacaStatus?.configured ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={alpacaStatus.paper ? 'info' : 'danger'}>
-                  {alpacaStatus.paper ? 'PAPER MOD' : 'CANLI HESAP'}
+                  {alpacaStatus.paper ? tl('PAPER MOD', 'PAPER MODE') : tl('CANLI HESAP', 'LIVE ACCOUNT')}
                 </Badge>
                 <Badge variant={alpacaStatus.clock?.is_open ? 'success' : 'default'}>
-                  Piyasa: {alpacaStatus.clock?.is_open ? 'Açık' : 'Kapalı'}
+                  {tl('Piyasa:', 'Market:')} {alpacaStatus.clock?.is_open ? tl('Açık', 'Open') : tl('Kapalı', 'Off')}
                 </Badge>
                 <Badge variant={alpacaStatus.auto_execute ? 'warning' : 'default'}>
-                  Oto-Emir: {alpacaStatus.auto_execute ? 'Açık' : 'Manuel'}
+                  {tl('Oto-Emir:', 'Auto order:')} {alpacaStatus.auto_execute ? tl('Açık', 'Open') : tl('Manuel', 'Manual')}
                 </Badge>
               </div>
               {alpacaStatus.account ? (
                 <span className="font-mono text-foreground">
-                  Özsermaye: ${fmtNumber(alpacaStatus.account.equity)} | Nakit: ${fmtNumber(alpacaStatus.account.cash)}
+                  {tl('Özsermaye: $', 'Equity: $')}{fmtNumber(alpacaStatus.account.equity)} {tl('| Nakit: $', '| Cash: $')}{fmtNumber(alpacaStatus.account.cash)}
                 </span>
               ) : alpacaStatus.error ? (
                 <span className="text-danger">{alpacaStatus.error}</span>
@@ -453,8 +454,8 @@ const PaperTradingPage: React.FC = () => {
             </div>
           ) : (
             <p className="text-xs text-secondary-text">
-              Bağlı değil. Ücretsiz ABD Paper Trading için <code>.env</code> dosyasına <code>ALPACA_API_KEY</code> ve{' '}
-              <code>ALPACA_SECRET_KEY</code> ekleyebilirsin.
+              {tl('Bağlı değil. Ücretsiz ABD Paper Trading için', 'Not connected. For free US paper trading, open')} <code>.env</code> {tl('dosyasına', 'and add')} <code>ALPACA_API_KEY</code> {tl('ve', 'and')}{' '}
+              <code>ALPACA_SECRET_KEY</code> {tl('ekleyebilirsin.', 'to it.')}
             </p>
           )}
         </SectionCard>
@@ -463,37 +464,37 @@ const PaperTradingPage: React.FC = () => {
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
-          label="Sanal İşlem Durumu"
-          value={summary?.enabled ? 'Aktif' : 'Pasif'}
-          hint={`Bütçe: ${fmtNumber(summary?.position_size, 0)} | Risk: %${fmtNumber(summary?.risk_pct, 1)}`}
+          label={tl('Sanal İşlem Durumu', 'Paper trading status')}
+          value={summary?.enabled ? tl('Aktif', 'On') : tl('Pasif', 'Off')}
+          hint={tl(`Bütçe: ${fmtNumber(summary?.position_size, 0)} | Risk: %${fmtNumber(summary?.risk_pct, 1)}`, `Budget: ${fmtNumber(summary?.position_size, 0)} | Risk: ${fmtNumber(summary?.risk_pct, 1)}%`)}
         />
         <StatCard
-          label="Toplam / Açık İşlem"
+          label={tl('Toplam / Açık İşlem', 'Total / open trades')}
           value={`${summary?.trade_count ?? 0} / ${summary?.open_position_count ?? 0}`}
-          hint={`Kapanan: ${summary?.closed_trade_count ?? 0}`}
+          hint={tl(`Kapanan: ${summary?.closed_trade_count ?? 0}`, `Closed: ${summary?.closed_trade_count ?? 0}`)}
         />
         <StatCard
-          label="Kazanma Oranı"
-          value={summary?.win_rate_pct != null ? `%${summary.win_rate_pct.toFixed(0)}` : '--'}
+          label={tl('Kazanma Oranı', 'Win rate')}
+          value={summary?.win_rate_pct != null ? tl(`%${summary.win_rate_pct.toFixed(0)}`, `${summary.win_rate_pct.toFixed(0)}%`) : '--'}
           hint={`ZK: ${summary?.stop_loss_count ?? 0} | KA: ${summary?.take_profit_count ?? 0}`}
         />
         <StatCard
-          label="Sinyal İsabeti (±%2)"
-          value={outcomes?.hit_rate_pct != null ? `%${outcomes.hit_rate_pct.toFixed(0)}` : '--'}
-          hint={`${outcomes?.completed ?? 0} değerlendirme (${outcomes?.hit ?? 0} doğru / ${outcomes?.miss ?? 0} yanlış)`}
+          label={tl('Sinyal İsabeti (±%2)', 'Signal accuracy (±2%)')}
+          value={outcomes?.hit_rate_pct != null ? tl(`%${outcomes.hit_rate_pct.toFixed(0)}`, `${outcomes.hit_rate_pct.toFixed(0)}%`) : '--'}
+          hint={tl(`${outcomes?.completed ?? 0} değerlendirme (${outcomes?.hit ?? 0} doğru / ${outcomes?.miss ?? 0} yanlış)`, `${outcomes?.completed ?? 0} evaluated (${outcomes?.hit ?? 0} right / ${outcomes?.miss ?? 0} wrong)`)}
         />
         <StatCard
-          label="KAP & Haber Uyarıları"
+          label={tl('KAP & Haber Uyarıları', 'KAP & news alerts')}
           value={`${kapAlerts.length}`}
-          hint="Son önemli bildirim, teyitli haber ve söylentiler"
+          hint={tl('Son önemli bildirim, teyitli haber ve söylentiler', 'Latest important filings, confirmed news and rumors')}
         />
       </div>
 
       {/* Equity Curve Chart */}
       {equityPoints.length > 0 ? (
         <SectionCard
-          title="Sanal Portföy Getiri & K/Z Eğrisi (Son 90 Gün)"
-          subtitle={equityCurrencies.length > 0 ? `Birimler: ${equityCurrencies.join(', ')}` : 'Simülasyon Performansı'}
+          title={tl('Sanal Portföy Getiri & K/Z Eğrisi (Son 90 Gün)', 'Paper portfolio return & P/L curve (last 90 days)')}
+          subtitle={equityCurrencies.length > 0 ? tl(`Birimler: ${equityCurrencies.join(', ')}`, `Units: ${equityCurrencies.join(', ')}`) : tl('Simülasyon Performansı', 'Simulation performance')}
         >
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -533,7 +534,7 @@ const PaperTradingPage: React.FC = () => {
                 <Area
                   type="monotone"
                   dataKey="return_pct"
-                  name="Getiri %"
+                  name={tl('Getiri %', 'Return %')}
                   stroke="#10b981"
                   strokeWidth={2}
                   fill="url(#paperReturnGrad)"
@@ -548,41 +549,41 @@ const PaperTradingPage: React.FC = () => {
       {/* Currency Totals & Benchmark Comparison */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard
-          title="Para Birimi Bazında Kâr / Zarar"
-          subtitle="Sanal Muhasebe"
+          title={tl('Para Birimi Bazında Kâr / Zarar', 'Profit / loss by currency')}
+          subtitle={tl('Sanal Muhasebe', 'Paper accounting')}
         >
           {currencies.length === 0 ? (
             <EmptyState
-              title="Henüz sanal işlem kaydı yok"
-              description="PAPER_TRADING_ENABLED=true iken yeni analiz sinyalleri otomatik olarak sanal deftere işlenir."
+              title={tl('Henüz sanal işlem kaydı yok', 'No paper trades yet')}
+              description={tl('PAPER_TRADING_ENABLED=true iken yeni analiz sinyalleri otomatik olarak sanal deftere işlenir.', 'With PAPER_TRADING_ENABLED=true, new analysis signals are entered in the paper book automatically.')}
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {currencies.map(([currency, totals]) => (
                 <Card key={currency} variant="bordered" padding="sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-foreground">{currency} Portföyü</span>
+                    <span className="text-sm font-semibold text-foreground">{currency} {tl('Portföyü', 'Portfolio')}</span>
                     <Badge variant={totals.realized_pnl + totals.unrealized_pnl >= 0 ? 'success' : 'danger'}>
-                      Toplam: {fmtNumber(totals.realized_pnl + totals.unrealized_pnl)} {currency}
+                      {tl('Toplam:', 'Total:')} {fmtNumber(totals.realized_pnl + totals.unrealized_pnl)} {currency}
                     </Badge>
                   </div>
                   <div className="mt-3 space-y-1.5 text-xs text-secondary-text">
                     <div className="flex justify-between">
-                      <span>Açık Maliyet:</span>
+                      <span>{tl('Açık Maliyet:', 'Open cost:')}</span>
                       <span className="font-mono text-foreground">{fmtNumber(totals.cost)} {currency}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Piyasa Değeri:</span>
+                      <span>{tl('Piyasa Değeri:', 'Market value:')}</span>
                       <span className="font-mono text-foreground">{fmtNumber(totals.market_value)} {currency}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Gerçekleşen K/Z:</span>
+                      <span>{tl('Gerçekleşen K/Z:', 'Realized P/L:')}</span>
                       <span className={`font-mono ${totals.realized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {fmtNumber(totals.realized_pnl)} {currency}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Gerçekleşmeyen K/Z:</span>
+                      <span>{tl('Gerçekleşmeyen K/Z:', 'Unrealized P/L:')}</span>
                       <span className={`font-mono ${totals.unrealized_pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {fmtNumber(totals.unrealized_pnl)} {currency}
                       </span>
@@ -595,13 +596,13 @@ const PaperTradingPage: React.FC = () => {
         </SectionCard>
 
         <SectionCard
-          title="Endeks & Dolar Kıyaslaması"
-          subtitle="BIST 100 / SPY / USD Bazlı"
+          title={tl('Endeks & Dolar Kıyaslaması', 'Index & dollar comparison')}
+          subtitle={tl('BIST 100 / SPY / USD Bazlı', 'BIST 100 / SPY / in USD')}
         >
           {benchmarks.length === 0 ? (
             <EmptyState
-              title="Kıyas verisi bekleniyor"
-              description="İşlemler biriktikçe strateji getirisi endeks ve USD bazında karşılaştırılır."
+              title={tl('Kıyas verisi bekleniyor', 'Waiting for benchmark data')}
+              description={tl('İşlemler biriktikçe strateji getirisi endeks ve USD bazında karşılaştırılır.', 'As trades accumulate, the strategy return is compared with the index and in USD.')}
             />
           ) : (
             <div className="space-y-3">
@@ -615,34 +616,34 @@ const PaperTradingPage: React.FC = () => {
                       </span>
                     </div>
                     <Badge variant={(bm.excess_return_pct ?? 0) >= 0 ? 'success' : 'danger'} glow>
-                      Endekse Fark: {fmtPct(bm.excess_return_pct)}
+                      {tl('Endekse Fark:', 'vs index:')} {fmtPct(bm.excess_return_pct)}
                     </Badge>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
                     <div>
-                      <p className="text-secondary-text">Strateji Getirisi ({bm.currency})</p>
+                      <p className="text-secondary-text">{tl('Strateji Getirisi (', 'Strategy return (')}{bm.currency})</p>
                       <p className={`mt-0.5 font-mono text-sm font-semibold ${bm.strategy_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {fmtPct(bm.strategy_return_pct)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-secondary-text">{bm.benchmark_name} Gölge Getirisi</p>
+                      <p className="text-secondary-text">{bm.benchmark_name} {tl('Gölge Getirisi', 'Shadow return')}</p>
                       <p className="mt-0.5 font-mono text-sm font-semibold text-foreground">
                         {fmtPct(bm.benchmark_return_pct)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-secondary-text">Dolar Bazında Getiri (USD)</p>
+                      <p className="text-secondary-text">{tl('Dolar Bazında Getiri (USD)', 'Return in dollars (USD)')}</p>
                       <p className={`mt-0.5 font-mono text-sm font-semibold ${(bm.usd_return_pct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                         {fmtPct(bm.usd_return_pct)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-secondary-text">USD/TRY Kur Değişimi</p>
+                      <p className="text-secondary-text">{tl('USD/TRY Kur Değişimi', 'USD/TRY change')}</p>
                       <p className="mt-0.5 font-mono text-xs text-foreground">{fmtPct(bm.fx_change_pct)}</p>
                     </div>
                     <div>
-                      <p className="text-secondary-text">Bağlanan Sermaye</p>
+                      <p className="text-secondary-text">{tl('Bağlanan Sermaye', 'Capital invested')}</p>
                       <p className="mt-0.5 font-mono text-xs text-foreground">
                         {fmtNumber(bm.capital_deployed)} {bm.currency}
                       </p>
@@ -658,17 +659,16 @@ const PaperTradingPage: React.FC = () => {
               {(outcomes.completed ?? 0) > 0 ? (
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-foreground">Ufuk Bazında Sinyal İsabeti (±%2 nötr bant)</p>
+                    <p className="font-semibold text-foreground">{tl('Ufuk Bazında Sinyal İsabeti (±%2 nötr bant)', 'Signal accuracy by horizon (±2% neutral band)')}</p>
                     {(outcomes.duplicate_checks_merged ?? 0) > 0 ? (
                       <span className="text-[11px] text-secondary-text">
-                        Aynı gün tekrarlanan {outcomes.duplicate_checks_merged} kontrol birleştirildi
+                        {tl('Aynı gün tekrarlanan', 'Repeated on the same day:')} {outcomes.duplicate_checks_merged} {tl('kontrol birleştirildi', 'checks merged')}
                       </span>
                     ) : null}
                   </div>
                   {(outcomes.hit ?? 0) + (outcomes.miss ?? 0) < 30 ? (
                     <p className="mt-1 text-[11px] text-secondary-text">
-                      Not: yönlü sonuç sayısı {(outcomes.hit ?? 0) + (outcomes.miss ?? 0)} (&lt; 30); isabet oranı henüz
-                      istatistiksel olarak anlamlı değil.
+                      {tl('Not: yönlü sonuç sayısı', 'Note: directional outcomes so far:')} {(outcomes.hit ?? 0) + (outcomes.miss ?? 0)} {tl('(< 30); isabet oranı henüz istatistiksel olarak anlamlı değil.', '(< 30); the accuracy is not statistically meaningful yet.')}
                     </p>
                   ) : null}
                   <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -678,10 +678,10 @@ const PaperTradingPage: React.FC = () => {
                         <div key={hKey} className="rounded-lg border border-border/40 px-2.5 py-1.5">
                           <span className="text-secondary-text">{hLabel}</span>
                           <p className="mt-0.5 font-mono text-sm font-semibold text-foreground">
-                            {bucket?.hit_rate_pct != null ? `%${bucket.hit_rate_pct.toFixed(0)}` : '--'}
+                            {bucket?.hit_rate_pct != null ? tl(`%${bucket.hit_rate_pct.toFixed(0)}`, `${bucket.hit_rate_pct.toFixed(0)}%`) : '--'}
                           </p>
                           <p className="text-[11px] text-secondary-text">
-                            Ort: {fmtPct(bucket?.avg_stock_return_pct)} ({bucket?.hit ?? 0}/
+                            {tl('Ort:', 'Avg:')} {fmtPct(bucket?.avg_stock_return_pct)} ({bucket?.hit ?? 0}/
                             {(bucket?.hit ?? 0) + (bucket?.miss ?? 0)})
                           </p>
                         </div>
@@ -697,8 +697,8 @@ const PaperTradingPage: React.FC = () => {
                 const primaryGroups = bench.groups ?? {};
                 const primaryEntries = (
                   [
-                    ['buy', 'Al Sinyalleri'],
-                    ['sell', 'Azalt / Sat Sinyalleri'],
+                    ['buy', tl('Al Sinyalleri', 'Buy signals')],
+                    ['sell', tl('Azalt / Sat Sinyalleri', 'Reduce / sell signals')],
                   ] as const
                 ).filter(([k]) => (primaryGroups[k]?.n ?? 0) > 0);
 
@@ -709,8 +709,8 @@ const PaperTradingPage: React.FC = () => {
                     const hGroups = bench.by_horizon[hKey] ?? {};
                     const found = (
                       [
-                        ['buy', 'Al Sinyalleri'],
-                        ['sell', 'Azalt / Sat Sinyalleri'],
+                        ['buy', tl('Al Sinyalleri', 'Buy signals')],
+                        ['sell', tl('Azalt / Sat Sinyalleri', 'Reduce / sell signals')],
                       ] as const
                     ).filter(([k]) => (hGroups[k]?.n ?? 0) > 0);
                     if (found.length > 0) {
@@ -742,8 +742,8 @@ const PaperTradingPage: React.FC = () => {
                   >
                     <p className="font-semibold text-foreground">
                       {primaryEntries.length > 0
-                        ? 'Endekse Göre Sinyal Başarısı (10 Gün · BIST 100 / SPY)'
-                        : `Endekse Göre Sinyal Başarısı (10g henüz dolmadı · ${previewHorizonLabel} ön izleme)`}
+                        ? tl('Endekse Göre Sinyal Başarısı (10 Gün · BIST 100 / SPY)', 'Signal performance vs index (10 days · BIST 100 / SPY)')
+                        : tl(`Endekse Göre Sinyal Başarısı (10g henüz dolmadı · ${previewHorizonLabel} ön izleme)`, `Signal performance vs index (10 days not reached yet · ${previewHorizonLabel} preview)`)}
                     </p>
                     {activeEntries.length > 0 ? (
                       <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -753,19 +753,18 @@ const PaperTradingPage: React.FC = () => {
                           const ci = bucket.beat_rate_ci90_pct;
                           const ciText =
                             bucket.sample_sufficient && Array.isArray(ci) && ci.length === 2
-                              ? `%90 GA %${Number(ci[0]).toFixed(0)}–%${Number(ci[1]).toFixed(0)}`
-                              : 'örnek yetersiz (<30)';
+                              ? tl(`%90 GA %${Number(ci[0]).toFixed(0)}–%${Number(ci[1]).toFixed(0)}`, `90% CI ${Number(ci[0]).toFixed(0)}%–${Number(ci[1]).toFixed(0)}%`)
+                              : tl('örnek yetersiz (<30)', 'too few samples (<30)');
                           return (
                             <div key={key} className="rounded border border-border/40 px-2.5 py-1.5">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-secondary-text">{label}</span>
                                 <span className="font-mono font-semibold text-foreground">
-                                  {bucket.beat_rate_pct != null ? `%${bucket.beat_rate_pct.toFixed(0)}` : '--'} endeksi
-                                  geçti
+                                  {bucket.beat_rate_pct != null ? tl(`%${bucket.beat_rate_pct.toFixed(0)}`, `${bucket.beat_rate_pct.toFixed(0)}%`) : '--'} {tl('endeksi geçti', 'beat the index')}
                                 </span>
                               </div>
                               <p className="mt-0.5 text-[11px] text-secondary-text">
-                                n={bucket.n ?? 0} · ort. fark {fmtPct(bucket.avg_excess_pct)} · {ciText}
+                                n={bucket.n ?? 0} {tl('· ort. fark', '· avg. difference')} {fmtPct(bucket.avg_excess_pct)} · {ciText}
                               </p>
                             </div>
                           );
@@ -774,7 +773,7 @@ const PaperTradingPage: React.FC = () => {
                     ) : null}
                     {noBenchCount > 0 ? (
                       <p className="mt-1 text-[11px] text-secondary-text">
-                        Endekse göre: {noBenchMarkets.join(', ')} pazarı için endeks yok (n={noBenchCount})
+                        {tl('Endekse göre:', 'vs index:')} {noBenchMarkets.join(', ')} {tl('pazarı için endeks yok (n=', 'market has no index (n=')}{noBenchCount})
                       </p>
                     ) : null}
                   </div>
@@ -799,26 +798,26 @@ const PaperTradingPage: React.FC = () => {
 
       {/* Open Positions with ATR Risk Management + Interactive Controls */}
       <SectionCard
-        title="Açık Pozisyonlar ve ATR Risk Seviyeleri"
-        subtitle="ZK ← Fiyat → KA Takibi & Hızlı Kontrol"
+        title={tl('Açık Pozisyonlar ve ATR Risk Seviyeleri', 'Open positions and ATR risk levels')}
+        subtitle={tl('ZK ← Fiyat → KA Takibi & Hızlı Kontrol', 'SL ← price → TP tracking & quick controls')}
       >
         {(summary?.positions?.length ?? 0) === 0 ? (
           <EmptyState
-            title="Açık sanal pozisyon bulunmuyor"
-            description="Yeni bir AL sinyali oluştuğunda veya üstten 'Yeni Sanal Emir' girdiğinizde pozisyon burada listelenir."
+            title={tl('Açık sanal pozisyon bulunmuyor', 'No open paper positions')}
+            description={tl("Yeni bir AL sinyali oluştuğunda veya üstten 'Yeni Sanal Emir' girdiğinizde pozisyon burada listelenir.", "Positions appear here when a new BUY signal arrives or you place a 'New paper order' above.")}
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-border/60 text-secondary-text">
-                  <th className="pb-2 pr-3 font-medium">Hisse</th>
-                  <th className="pb-2 px-3 font-medium text-right">Adet</th>
-                  <th className="pb-2 px-3 font-medium text-right">Maliyet / Son Fiyat</th>
-                  <th className="pb-2 px-3 font-medium min-w-[160px]">ZK ← Konum → KA</th>
-                  <th className="pb-2 px-3 font-medium text-right">ATR / Maks. Risk</th>
-                  <th className="pb-2 px-3 font-medium text-right">Gerçekleşmeyen K/Z</th>
-                  <th className="pb-2 pl-3 font-medium text-right">İşlem</th>
+                  <th className="pb-2 pr-3 font-medium">{tl('Hisse', 'Stock')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Adet', 'Quantity')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Maliyet / Son Fiyat', 'Cost / last price')}</th>
+                  <th className="pb-2 px-3 font-medium min-w-[160px]">{tl('ZK ← Konum → KA', 'SL ← position → TP')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('ATR / Maks. Risk', 'ATR / max. risk')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Gerçekleşmeyen K/Z', 'Unrealized P/L')}</th>
+                  <th className="pb-2 pl-3 font-medium text-right">{tl('İşlem', 'Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -835,7 +834,7 @@ const PaperTradingPage: React.FC = () => {
                       <td className="py-2.5 px-3 text-right font-mono text-foreground">
                         <div>{fmtNumber(pos.avg_cost)}</div>
                         <div className="text-[11px] text-secondary-text">
-                          {pos.last_close != null ? `${fmtNumber(pos.last_close)} ${pos.currency || ''}` : 'Maliyette'}
+                          {pos.last_close != null ? `${fmtNumber(pos.last_close)} ${pos.currency || ''}` : tl('Maliyette', 'At cost')}
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
@@ -847,7 +846,7 @@ const PaperTradingPage: React.FC = () => {
                                 step="any"
                                 value={editSlValue}
                                 onChange={(e) => setEditSlValue(e.target.value)}
-                                placeholder="ZK"
+                                placeholder={tl('ZK', 'SL')}
                                 className="w-20 rounded border border-border bg-base/60 px-1.5 py-0.5 font-mono text-[11px] text-rose-300"
                               />
                               <input
@@ -855,7 +854,7 @@ const PaperTradingPage: React.FC = () => {
                                 step="any"
                                 value={editTpValue}
                                 onChange={(e) => setEditTpValue(e.target.value)}
-                                placeholder="KA"
+                                placeholder={tl('KA', 'TP')}
                                 className="w-20 rounded border border-border bg-base/60 px-1.5 py-0.5 font-mono text-[11px] text-emerald-300"
                               />
                             </div>
@@ -866,14 +865,14 @@ const PaperTradingPage: React.FC = () => {
                                 onClick={() => void handleSaveStops(pos.stock_code)}
                                 className="rounded bg-primary/20 px-2 py-0.5 text-[10px] text-primary hover:bg-primary/30"
                               >
-                                Kaydet
+                                {tl('Kaydet', 'Save')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingStopsCode(null)}
                                 className="rounded bg-hover px-2 py-0.5 text-[10px] text-secondary-text"
                               >
-                                İptal
+                                {tl('İptal', 'Cancel')}
                               </button>
                             </div>
                           </div>
@@ -895,7 +894,7 @@ const PaperTradingPage: React.FC = () => {
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-secondary-text">
-                        <div>{pos.atr_pct != null ? `%${pos.atr_pct.toFixed(1)}` : '--'}</div>
+                        <div>{pos.atr_pct != null ? tl(`%${pos.atr_pct.toFixed(1)}`, `${pos.atr_pct.toFixed(1)}%`) : '--'}</div>
                         <div className="text-[11px]">
                           {pos.max_loss_amount != null ? `${fmtNumber(pos.max_loss_amount)} ${pos.currency || ''}` : '--'}
                         </div>
@@ -915,7 +914,7 @@ const PaperTradingPage: React.FC = () => {
                               setEditTpValue(pos.take_profit != null ? String(pos.take_profit) : '');
                             }}
                             className="rounded border border-border/70 px-1.5 py-1 text-[11px] text-secondary-text hover:text-foreground"
-                            title="ZK / KA Düzenle"
+                            title={tl('ZK / KA Düzenle', 'Edit SL / TP')}
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
@@ -923,8 +922,8 @@ const PaperTradingPage: React.FC = () => {
                             type="button"
                             onClick={() =>
                               setPendingConfirm({
-                                title: `${pos.stock_code} Pozisyonunu Yarıla`,
-                                message: `${pos.stock_code} açık pozisyonunun yaklaşık yarısı (${Math.floor(pos.quantity / 2) || pos.quantity} adet) sanal olarak satılsın mı?`,
+                                title: tl(`${pos.stock_code} Pozisyonunu Yarıla`, `Halve the ${pos.stock_code} position`),
+                                message: tl(`${pos.stock_code} açık pozisyonunun yaklaşık yarısı (${Math.floor(pos.quantity / 2) || pos.quantity} adet) sanal olarak satılsın mı?`, `Sell about half of the open ${pos.stock_code} position (${Math.floor(pos.quantity / 2) || pos.quantity} shares) on paper?`),
                                 payload: { stock_code: pos.stock_code, action: 'reduce' },
                               })
                             }
@@ -936,15 +935,15 @@ const PaperTradingPage: React.FC = () => {
                             type="button"
                             onClick={() =>
                               setPendingConfirm({
-                                title: `${pos.stock_code} Pozisyonunu Kapat`,
-                                message: `${pos.stock_code} (${pos.quantity} adet) tamamen sanal olarak satılsın mı?`,
+                                title: tl(`${pos.stock_code} Pozisyonunu Kapat`, `Close the ${pos.stock_code} position`),
+                                message: tl(`${pos.stock_code} (${pos.quantity} adet) tamamen sanal olarak satılsın mı?`, `Sell all of ${pos.stock_code} (${pos.quantity} shares) on paper?`),
                                 payload: { stock_code: pos.stock_code, action: 'sell' },
                               })
                             }
                             className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
                           >
                             <TrendingDown className="h-3 w-3" />
-                            Kapat
+                            {tl('Kapat', 'Close')}
                           </button>
                         </div>
                       </td>
@@ -958,16 +957,16 @@ const PaperTradingPage: React.FC = () => {
       </SectionCard>
 
       <SectionCard
-        title="Kamuya açıklanmış adaylar"
-        subtitle="Form 4 ve KAP. Emir değildir."
+        title={tl('Kamuya açıklanmış adaylar', 'Publicly disclosed candidates')}
+        subtitle={tl('Form 4 ve KAP. Emir değildir.', 'Form 4 and KAP. Not an order.')}
       >
         <p className="mb-3 text-xs text-secondary-text" data-testid="disclosure-candidate-note">
-          {disclosureNote || 'Tek bir açıklama al veya sat emri değildir. Gizli bilgi kabul edilmez.'}
+          {disclosureNote || tl('Tek bir açıklama al veya sat emri değildir. Gizli bilgi kabul edilmez.', 'A single disclosure is not a buy or sell order. No inside information is accepted.')}
         </p>
         {disclosureCandidates.length === 0 ? (
           <EmptyState
-            title="Kayıtlı aday yok"
-            description="Açık piyasa yönetici alımı, gerçekleşen geri alım veya sayısal bilanço sürprizi geldiğinde burada görünür. Satışlar ve program açıklamaları elenir."
+            title={tl('Kayıtlı aday yok', 'No candidates recorded')}
+            description={tl('Açık piyasa yönetici alımı, gerçekleşen geri alım veya sayısal bilanço sürprizi geldiğinde burada görünür. Satışlar ve program açıklamaları elenir.', 'Open-market insider purchases, completed buybacks and numeric earnings surprises appear here. Sales and program announcements are filtered out.')}
           />
         ) : (
           <div className="space-y-2">
@@ -977,7 +976,7 @@ const PaperTradingPage: React.FC = () => {
                   <span className="font-mono text-xs font-bold text-primary">{item.symbol}</span>
                   <Badge variant="default">{item.kind}</Badge>
                   <Badge variant={item.status === 'candidate' ? 'warning' : 'default'}>{item.status}</Badge>
-                  <Badge variant="danger">emir yok</Badge>
+                  <Badge variant="danger">{tl('emir yok', 'no order')}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-foreground">{item.reason}</p>
               </Card>
@@ -988,13 +987,13 @@ const PaperTradingPage: React.FC = () => {
 
       {/* KAP Disclosures, Multi-Source News & Rumor Alerts */}
       <SectionCard
-        title="KAP Bildirimleri, Çok Kaynaklı Haberler ve Söylenti Uyarıları"
-        subtitle="Canlı Bildirim & Haber Akışı"
+        title={tl('KAP Bildirimleri, Çok Kaynaklı Haberler ve Söylenti Uyarıları', 'KAP filings, multi-source news and rumor alerts')}
+        subtitle={tl('Canlı Bildirim & Haber Akışı', 'Live filings & news feed')}
       >
         {kapAlerts.length === 0 ? (
           <EmptyState
-            title="Henüz KAP veya haber uyarısı yok"
-            description="İzlenen BIST hisseleri için yeni önemli KAP bildirimi, çok kaynaklı haber veya söylenti tespit edildiğinde burada listelenir."
+            title={tl('Henüz KAP veya haber uyarısı yok', 'No KAP or news alerts yet')}
+            description={tl('İzlenen BIST hisseleri için yeni önemli KAP bildirimi, çok kaynaklı haber veya söylenti tespit edildiğinde burada listelenir.', 'New important KAP filings, multi-source news and rumors about the BIST stocks you follow are listed here.')}
           />
         ) : (
           <div className="space-y-2.5">
@@ -1014,7 +1013,7 @@ const PaperTradingPage: React.FC = () => {
                 {item.kind === 'rumor' ? (
                   <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-400">
                     <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                    Resmî KAP teyidi yoktur; birden fazla yayında geçen kulis/iddia haberidir.
+                    {tl('Resmî KAP teyidi yoktur; birden fazla yayında geçen kulis/iddia haberidir.', 'No official KAP confirmation; this is a rumor reported by more than one outlet.')}
                   </p>
                 ) : null}
                 {item.details ? (
@@ -1022,7 +1021,7 @@ const PaperTradingPage: React.FC = () => {
                 ) : null}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-secondary-text">
                   <span>
-                    Kaynaklar: <strong className="text-foreground">{(item.sources || []).join(', ') || 'KAP'}</strong>
+                    {tl('Kaynaklar:', 'Sources:')} <strong className="text-foreground">{(item.sources || []).join(', ') || 'KAP'}</strong>
                   </span>
                   {item.url ? (
                     <a
@@ -1031,7 +1030,7 @@ const PaperTradingPage: React.FC = () => {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
-                      Kaynağı Aç <ExternalLink className="h-3 w-3" />
+                      {tl('Kaynağı Aç', 'Open source')} <ExternalLink className="h-3 w-3" />
                     </a>
                   ) : null}
                 </div>
@@ -1043,26 +1042,26 @@ const PaperTradingPage: React.FC = () => {
 
       {/* Recent Paper Trades History */}
       <SectionCard
-        title="Sanal İşlem Geçmişi"
-        subtitle="Gerçekleşen Emirler"
+        title={tl('Sanal İşlem Geçmişi', 'Paper trade history')}
+        subtitle={tl('Gerçekleşen Emirler', 'Executed orders')}
       >
         {trades.length === 0 ? (
           <EmptyState
-            title="Henüz işlem gerçekleşmedi"
-            description="Sanal işlem defterinde kayıtlı alım veya satım bulunmuyor."
+            title={tl('Henüz işlem gerçekleşmedi', 'No trades yet')}
+            description={tl('Sanal işlem defterinde kayıtlı alım veya satım bulunmuyor.', 'The paper trading book has no buys or sells.')}
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-border/60 text-secondary-text">
-                  <th className="pb-2 pr-3 font-medium">Tarih</th>
-                  <th className="pb-2 px-3 font-medium">Hisse</th>
-                  <th className="pb-2 px-3 font-medium">İşlem Türü</th>
-                  <th className="pb-2 px-3 font-medium text-right">Adet</th>
-                  <th className="pb-2 px-3 font-medium text-right">Fiyat</th>
-                  <th className="pb-2 px-3 font-medium text-right">Zarar Kes / Kâr Al</th>
-                  <th className="pb-2 pl-3 font-medium text-right">Tutar</th>
+                  <th className="pb-2 pr-3 font-medium">{tl('Tarih', 'Date')}</th>
+                  <th className="pb-2 px-3 font-medium">{tl('Hisse', 'Stock')}</th>
+                  <th className="pb-2 px-3 font-medium">{tl('İşlem Türü', 'Trade type')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Adet', 'Quantity')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Fiyat', 'Price')}</th>
+                  <th className="pb-2 px-3 font-medium text-right">{tl('Zarar Kes / Kâr Al', 'Stop loss / take profit')}</th>
+                  <th className="pb-2 pl-3 font-medium text-right">{tl('Tutar', 'Amount')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
@@ -1095,10 +1094,10 @@ const PaperTradingPage: React.FC = () => {
 
       <ConfirmDialog
         isOpen={pendingConfirm !== null}
-        title={pendingConfirm?.title || 'Sanal Emir Onayı'}
+        title={pendingConfirm?.title || tl('Sanal Emir Onayı', 'Confirm paper order')}
         message={pendingConfirm?.message || ''}
-        confirmText={savingAction ? 'Uygulanıyor...' : 'Evet, Sanal İşlemi Uygula'}
-        cancelText="İptal"
+        confirmText={savingAction ? tl('Uygulanıyor...', 'Applying...') : tl('Evet, Sanal İşlemi Uygula', 'Yes, apply the paper trade')}
+        cancelText={tl('İptal', 'Cancel')}
         confirmDisabled={savingAction}
         cancelDisabled={savingAction}
         onConfirm={() => void executeConfirmedOrder()}

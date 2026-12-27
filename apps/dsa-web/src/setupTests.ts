@@ -1,4 +1,10 @@
 import '@testing-library/jest-dom';
+import { beforeEach } from 'vitest';
+import { setInlineLanguage } from './i18n/inline';
+
+// jsdom reports an English browser; tests expect the default Turkish UI.
+setInlineLanguage('tr');
+beforeEach(() => setInlineLanguage('tr'));
 
 class MemoryStorageMock implements Storage {
   private readonly values = new Map<string, string>();

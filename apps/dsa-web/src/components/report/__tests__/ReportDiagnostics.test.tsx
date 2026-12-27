@@ -58,24 +58,24 @@ describe('ReportDiagnostics', () => {
     render(<ReportDiagnostics recordId={1} />);
 
     expect(historyApi.getDiagnostics).toHaveBeenCalledWith(1);
-    expect(await screen.findByText('Run Status')).toBeInTheDocument();
+    expect(await screen.findByText('Çalışma durumu')).toBeInTheDocument();
     const panel = screen.getByTestId('run-diagnostics');
     expect(panel).not.toHaveAttribute('open');
-    expect(screen.getByText('Degraded')).toBeInTheDocument();
+    expect(screen.getByText('Kısmen aksadı')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Run Status'));
+    fireEvent.click(screen.getByText('Çalışma durumu'));
 
     expect(panel).toHaveAttribute('open');
-    expect(screen.getByText('Recent failure')).toBeInTheDocument();
-    expect(screen.getByText('Not configured')).toBeInTheDocument();
+    expect(screen.getByText('Yakın zamanda hata')).toBeInTheDocument();
+    expect(screen.getByText('Ayarlanmamış')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tanı bilgilerini kopyala' }));
 
     await waitFor(() => {
       expect(navigator.clipboard.writeText).toHaveBeenCalledWith(diagnosticSummary.copyText);
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Kopyalandı' })).toBeInTheDocument();
     });
   });
 
@@ -94,8 +94,8 @@ describe('ReportDiagnostics', () => {
 
     render(<ReportDiagnostics recordId={1} onOpenRunFlow={onOpenRunFlow} />);
 
-    fireEvent.click(await screen.findByText('Run Status'));
-    fireEvent.click(screen.getByRole('button', { name: 'View run flow for history record 1' }));
+    fireEvent.click(await screen.findByText('Çalışma durumu'));
+    fireEvent.click(screen.getByRole('button', { name: '1 numaralı geçmiş kaydın çalışma akışını gör' }));
 
     expect(onOpenRunFlow).toHaveBeenCalledWith(1);
   });
@@ -112,6 +112,6 @@ describe('ReportDiagnostics', () => {
     await waitFor(() => {
       expect(historyApi.getDiagnostics).toHaveBeenCalledTimes(2);
     });
-    expect(await screen.findByText('Run Status')).toBeInTheDocument();
+    expect(await screen.findByText('Çalışma durumu')).toBeInTheDocument();
   });
 });

@@ -38,14 +38,14 @@ describe('LoginPage', () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText('Admin password'), { target: { value: 'passwd6' } });
-    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'passwd7' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Finish setup and sign in' }));
+    fireEvent.change(screen.getByLabelText('Yönetici şifresi'), { target: { value: 'passwd6' } });
+    fireEvent.change(screen.getByLabelText('Şifre tekrarı'), { target: { value: 'passwd7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kurulumu bitir ve giriş yap' }));
 
     expect(await screen.findByText('İki şifre birbiriyle eşleşmiyor')).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Admin password')).toHaveAttribute('data-appearance', 'login');
-    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('data-appearance', 'login');
+    expect(screen.getByLabelText('Yönetici şifresi')).toHaveAttribute('data-appearance', 'login');
+    expect(screen.getByLabelText('Şifre tekrarı')).toHaveAttribute('data-appearance', 'login');
   });
 
   it('navigates to redirect after a successful login', async () => {
@@ -57,11 +57,11 @@ describe('LoginPage', () => {
 
     render(<LoginPage />);
 
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'passwd6' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enter workspace' }));
+    fireEvent.change(screen.getByLabelText('Şifre'), { target: { value: 'passwd6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Çalışma alanına gir' }));
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/settings', { replace: true }));
-    expect(screen.getByLabelText('Password')).toHaveAttribute('data-appearance', 'login');
+    expect(screen.getByLabelText('Şifre')).toHaveAttribute('data-appearance', 'login');
   });
 
   it('does not override login theme tokens inline so light mode can take effect', () => {
