@@ -230,6 +230,126 @@ class TestMidasTelegramDirectReporting(unittest.TestCase):
         held2 = {p.symbol for p in self.midas_svc.get_held_positions()}
         self.assertEqual(held2, {"THYAO.IS", "NVDA", "BTC-USD"})
 
+    # ---- Guided buy/sell dialog ----
+
+    def _dialog(self, prices=None):
+        """Bot whose messages are captured; ``say`` types text, ``tap`` presses a button by label."""
+        prices = {"THYAO.IS": 300.0, "NVDA": 140.0} if prices is None else prices
+        runner = TelegramBotRunner("dummy-token", {"12345"}, self.report_svc, midas_service=self.midas_svc)
+        sent: list[tuple[str, list]] = []
+        runner.send_text = lambda cid, txt, inline_keyboard=None, quick_keyboard=False: (
+            sent.append((txt, inline_keyboard or [])) or True
+        )
+        runner.answer_callback = lambda _cb_id: None
+        patcher = patch(
+            "src.services.midas_gist_bridge.fetch_live_position_prices",
+            lambda positions, **_: {p.symbol: {"price": prices[p.symbol]} for p in positions if p.symbol in prices},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        def say(text, chat=12345):
+            runner.handle_update({"message": {"chat": {"id": chat}, "text": text}})
+            return sent[-1] if sent else None
+
+        def tap(label, keyboard=None):
+            data = next(b["callback_data"] for row in (keyboard or sent[-1][1]) for b in row if label in b["text"])
+            self.assertLessEqual(len(data.encode()), 64)
+            runner.handle_update({"callback_query": {"id": "x", "message": {"chat": {"id": 12345}}, "data": data}})
+            return sent[-1]
+
+        return runner, sent, say, tap
+
+    def _held(self):
+        return {p.symbol: (p.quantity, p.avg_cost) for p in self.midas_svc.get_held_positions()}
+
+    def test_guided_buy_then_sell_half_then_undo(self) -> None:
+        _, _, say, tap = self._dialog()
+        self.assertIn("Hangi hisseyi aldınız", say("🟢 Aldım")[0])
+        self.assertIn("Kaç adet", say("thyao")[0])
+        self.assertIn("Hangi fiyattan", say("101")[0])
+        self.assertIn("101 adet × 300 = 30,300.00 TRY", tap("Son fiyat")[0])
+        self.assertEqual(self._held(), {})  # nothing is written before the confirm tap
+        self.assertIn("Alış kaydedildi", tap("Onayla")[0])
+        self.assertEqual(self._held(), {"THYAO.IS": (101.0, 300.0)})
+
+        say("🔴 Sattım")
+        self.assertIn("elinizde 101", tap("THYAO")[0])
+        tap("%50 · 50")  # BIST sells whole shares only
+        preview = say("312,50")[0]
+        self.assertIn("Kalan: 51 adet", preview)
+        self.assertIn("+625.00 TRY", preview)
+        done = tap("Onayla")
+        self.assertEqual(self._held()["THYAO.IS"][0], 51.0)
+        self.assertIn("geri alındı", tap("geri al")[0])
+        self.assertEqual(self._held()["THYAO.IS"][0], 101.0)
+        tap("geri al", done[1])  # a second tap on the old button must not delete anything else
+        self.assertEqual(self._held()["THYAO.IS"][0], 101.0)
+
+    def test_guided_sell_rejects_more_than_held_and_unknown_position(self) -> None:
+        _, _, say, tap = self._dialog()
+        self.assertIn("Kayıtlı hisseniz yok", say("🔴 Sattım")[0])
+        self.midas_svc.record_quick_trade(side="buy", raw_symbol="THYAO", quantity=10, price=290)
+        self.assertIn("portföyünüzde kayıtlı değil", say("NVDA 3 sattım")[0])
+        tap("THYAO")
+        self.assertIn("satılamaz", say("11")[0])
+        self.assertIn("Kalan: 0 adet", (say("10"), say("305"))[1][0])
+
+    def test_partial_sentence_only_asks_for_what_is_missing(self) -> None:
+        _, _, say, _ = self._dialog()
+        self.assertIn("Hangi fiyattan", say("THYAO 1.000 adet aldım")[0])
+        self.assertIn("1000 adet × 1250 ", say("1250")[0])
+        self.assertIn("çok uzak", say("/aldim THYAO 5 1250")[0])
+        self.assertIn("5 adet × 312.5 =", say("/aldim THYAO 5 312,50")[0])
+        self.assertIn("Kaç adet", say("NVDA 142 dolardan aldım")[0])
+        self.assertIn("3 adet × 142 =", say("3")[0])
+
+    def test_cost_is_never_offered_as_last_price(self) -> None:
+        _, _, say, _ = self._dialog(prices={})  # quote service down, no stored close
+        self.midas_svc.record_quick_trade(side="buy", raw_symbol="THYAO", quantity=10, price=290)
+        text, keyboard = say("THYAO 5 sattım")
+        self.assertIn("Hangi fiyattan", text)
+        self.assertEqual([b["text"] for row in keyboard for b in row], ["❌ Vazgeç"])
+
+    def test_unknown_symbol_needs_a_second_look(self) -> None:
+        _, _, say, tap = self._dialog()
+        say("🟢 Aldım")
+        self.assertIn("fiyat bulamadım", say("THYAOO")[0])
+        self.assertIn("Kaç adet", say("THYAO")[0])
+        tap("Vazgeç")
+        self.assertEqual(self._held(), {})
+
+    def test_dialog_stops_on_cancel_other_command_expiry_and_stranger(self) -> None:
+        runner, sent, say, tap = self._dialog()
+        _, old_keyboard = say("THYAO aldım")
+        tap("Vazgeç")
+        self.assertIn("süresi dolmuş", tap("50", old_keyboard)[0])
+        say("THYAO aldım")
+        say("/tarihler")
+        self.assertNotIn("12345", runner._trade_drafts)
+        say("THYAO aldım")
+        runner._trade_drafts["12345"]["ts"] -= runner.PENDING_TTL_SECONDS + 1
+        self.assertNotIn("Hangi fiyattan", say("50")[0])
+        before = len(sent)
+        say("🟢 Aldım", chat=999)
+        self.assertEqual(len(sent), before)
+        self.assertEqual(self._held(), {})
+
+    def test_new_position_without_any_data_is_not_called_hold(self) -> None:
+        self.midas_svc.sync_position(raw_symbol="BALSU", quantity=1000, avg_cost=18.4)
+        report = self.midas_svc.format_portfolio_report()
+        self.assertIn("VERİ BEKLENİYOR", report)
+        self.assertNotIn("Trend/destek korunuyor", report)
+
+    def test_bist_thousands_and_full_share_list(self) -> None:
+        parsed = parse_bulk_portfolio_text("BALSU 1.000 18,425\nNVDA 1.234 135.20")
+        self.assertEqual(
+            [(s.symbol, s.quantity, s.avg_cost) for s in parsed.snapshots],
+            [("BALSU.IS", 1000.0, 18.425), ("NVDA", 1.234, 135.2)],
+        )
+        action = parse_natural_portfolio_message("THYAO 1.000 adet 312,50 aldım")
+        self.assertEqual((action.quantity, action.price), (1000.0, 312.5))
+
 
 if __name__ == "__main__":
     unittest.main()

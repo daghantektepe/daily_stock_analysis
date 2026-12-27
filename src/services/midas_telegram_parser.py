@@ -12,6 +12,7 @@ from src.services.midas_portfolio_service import (
     ParsedPositionSnapshot,
     _parse_tr_or_us_number,
     normalize_midas_symbol,
+    parse_trade_quantity,
 )
 
 _TR_FOLD_MAP = str.maketrans("ığüşöç", "igusoc")
@@ -196,6 +197,7 @@ def parse_bulk_portfolio_text(
 
         tickers: List[str] = []
         numbers: List[float] = []
+        raw_numbers: List[str] = []
         for tok in tokens:
             cleaned = tok.strip().strip(":=;()[]{}\"'")
             if not cleaned or cleaned in ("@", "-", "—", "|"):
@@ -206,6 +208,7 @@ def parse_bulk_portfolio_text(
                 val = _parse_tr_or_us_number(num_candidate)
                 if val is not None:
                     numbers.append(float(val))
+                    raw_numbers.append(num_candidate)
                     continue
             if _is_valid_ticker_token(cleaned):
                 tickers.append(cleaned)
@@ -215,14 +218,14 @@ def parse_bulk_portfolio_text(
             result.ignored_lines += 1
             continue
 
-        qty = numbers[0]
+        sym, market, currency = normalize_midas_symbol(tickers[0], market_hint=line_hint)
+        qty = parse_trade_quantity(raw_numbers[0], market)
         avg_cost = numbers[1]
         if qty < 0 or (qty > 0 and avg_cost <= 0):
             result.warnings.append(f"Satır {line_no} geçersiz adet/maliyet: '{line[:60]}'")
             result.ignored_lines += 1
             continue
 
-        sym, market, currency = normalize_midas_symbol(tickers[0], market_hint=line_hint)
         dedup_snapshots[sym] = ParsedPositionSnapshot(
             symbol=sym,
             market=market,
@@ -301,7 +304,7 @@ def parse_natural_portfolio_message(text: str) -> Optional[NaturalPortfolioActio
     tickers: List[str] = []
     # Match numbers plus immediately trailing currency/Turkish case suffixes so we can classify order
     raw_tokens = raw.split()
-    num_entries: List[Tuple[float, bool, bool]] = []  # (value, has_price_cue, has_qty_cue)
+    num_entries: List[Tuple[str, bool, bool]] = []  # (raw number, has_price_cue, has_qty_cue)
 
     for idx, tok in enumerate(raw_tokens):
         clean_tok = tok.strip(".,;:()[]{}\"")
@@ -317,7 +320,7 @@ def parse_natural_portfolio_message(text: str) -> Optional[NaturalPortfolioActio
                 context_after = f"{tok} {next_tok}"
                 has_px = bool(_PRICE_CUE_RE.search(context_after))
                 has_qty = bool(_QTY_CUE_RE.search(next_tok))
-                num_entries.append((float(val), has_px, has_qty))
+                num_entries.append((m_num.group(1), has_px, has_qty))
                 continue
         if _is_valid_ticker_token(clean_tok):
             tickers.append(clean_tok)
@@ -329,14 +332,16 @@ def parse_natural_portfolio_message(text: str) -> Optional[NaturalPortfolioActio
     # Swap if the first number clearly carries a price cue (e.g. "312,50'den 50 adet")
     # and the second clearly carries an amount cue or lacks price cue.
     if (px1 and not px2 and (qty2 or not qty1)):
-        qty, price = v2, v1
+        raw_qty, raw_price = v2, v1
     else:
-        qty, price = v1, v2
-
-    if qty <= 0 or price <= 0:
-        return None
+        raw_qty, raw_price = v1, v2
 
     sym, mkt, curr = normalize_midas_symbol(tickers[0], market_hint=market_hint)
+    qty = parse_trade_quantity(raw_qty, mkt)
+    price = _parse_tr_or_us_number(raw_price)
+    if not qty or qty <= 0 or not price or price <= 0:
+        return None
+
     return NaturalPortfolioAction(
         kind=intent,
         symbol=sym,
@@ -346,6 +351,51 @@ def parse_natural_portfolio_message(text: str) -> Optional[NaturalPortfolioActio
         price=float(price),
         raw_text=raw,
     )
+
+
+def parse_partial_trade_message(text: str) -> Optional[Tuple[str, Optional[str], Optional[str], Optional[str]]]:
+    """Parse an incomplete trade sentence into ``(side, ticker, raw_quantity, raw_price)``.
+
+    ``THYAO 50 sattım`` or a bare ``aldım`` lacks details the button dialog can ask for.
+    """
+    raw = (text or "").strip()
+    if not raw or len(raw) > 180 or raw.startswith("/") or "\n" in raw or "?" in raw:
+        return None
+    low = _fold_tr(raw)
+    if re.search(r"\b(?:aldim|ekledim)\b", low):
+        side = "buy"
+    elif re.search(r"\b(?:sattim|azalttim)\b", low):
+        side = "sell"
+    else:
+        return None
+    tickers, numbers = split_trade_tokens(raw)
+    if len(tickers) > 1 or len(numbers) > 1:
+        return None
+    ticker = tickers[0] if tickers else None
+    if not numbers:
+        return side, ticker, None, None
+    has_price_cue = not _QTY_CUE_RE.search(raw) and bool(
+        _PRICE_CUE_RE.search(raw) or re.search(r"\b(?:dolar|euro|lira)\w*|\d['’]?[dt][ae]n\b", low)
+    )
+    return (side, ticker, None, numbers[0]) if has_price_cue else (side, ticker, numbers[0], None)
+
+
+def split_trade_tokens(text: str) -> Tuple[List[str], List[str]]:
+    """Split free text into ticker tokens and raw number tokens, dropping filler words."""
+    tickers: List[str] = []
+    numbers: List[str] = []
+    for tok in (text or "").split():
+        clean = tok.strip(".,;:()[]{}\"@")
+        m_num = re.match(
+            r"^[₺$€]?(\d+(?:[.,]\d+)*)(?:['’]?[dt][ae]n)?(?:₺|\$|€|tl|try|usd|eur)?$",
+            clean,
+            flags=re.IGNORECASE,
+        )
+        if m_num:
+            numbers.append(m_num.group(1))
+        elif _is_valid_ticker_token(clean):
+            tickers.append(clean)
+    return tickers, numbers
 
 
 def format_natural_action_preview(action: NaturalPortfolioAction) -> str:
@@ -410,4 +460,6 @@ __all__ = [
     "format_natural_action_preview",
     "parse_bulk_portfolio_text",
     "parse_natural_portfolio_message",
+    "parse_partial_trade_message",
+    "split_trade_tokens",
 ]

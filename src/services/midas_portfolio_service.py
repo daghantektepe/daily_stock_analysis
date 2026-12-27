@@ -21,6 +21,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -82,7 +83,7 @@ class HeldPosition:
 
 @dataclass
 class PositionDecision:
-    action_code: str      # EKLE | TUT | AZALT | SAT | AL | IZLE | UZAK_DUR
+    action_code: str      # EKLE | TUT | AZALT | SAT | AL | IZLE | UZAK_DUR | VERI_YOK
     action_label: str     # 🟢 EKLE | 🔵 TUT | 🟠 AZALT | 🔴 SAT ...
     reason: str
     trailing_stop: Optional[float] = None
@@ -111,6 +112,15 @@ class ParsedTradeRow:
     trade_uid: Optional[str] = None
 
 
+@lru_cache(maxsize=1)
+def _bist_roots() -> frozenset:
+    """All listed BIST share codes (3-letter codes are bank debt issuers and clash with US tickers)."""
+    from src.services.bist_screener import load_bist_universe
+
+    listed = (row["symbol"].split(".", 1)[0] for row in load_bist_universe())
+    return KNOWN_BIST_ROOTS | {root for root in listed if len(root) >= 4}
+
+
 def normalize_midas_symbol(raw_symbol: str, *, market_hint: Optional[str] = None) -> Tuple[str, str, str]:
     """Normalize a user/PDF/screenshot symbol into (canonical_symbol, market_bucket, currency)."""
     sym = (raw_symbol or "").strip().upper().replace(" ", "")
@@ -130,7 +140,7 @@ def normalize_midas_symbol(raw_symbol: str, *, market_hint: Optional[str] = None
         return sym, "BIST", "TRY"
     if hint in {"BIST", "TR", "TRY"} and "." not in sym:
         return f"{sym}.IS", "BIST", "TRY"
-    if "." not in sym and sym in KNOWN_BIST_ROOTS and hint not in {"ABD", "US", "USD"}:
+    if "." not in sym and hint not in {"ABD", "US", "USD", "EU"} and sym in _bist_roots():
         return f"{sym}.IS", "BIST", "TRY"
     bucket = classify_market(sym)
     if bucket == "BIST":
@@ -160,6 +170,14 @@ def _parse_tr_or_us_number(raw: str) -> Optional[float]:
         return val if val == val else None
     except ValueError:
         return None
+
+
+def parse_trade_quantity(raw: str, market: str) -> Optional[float]:
+    """Parse a share count; BIST trades whole shares, so ``1.000`` / ``1,000`` mean one thousand there."""
+    text = (raw or "").strip()
+    if market == "BIST" and re.fullmatch(r"[1-9]\d{0,2}(?:[.,]\d{3})+", text):
+        text = re.sub(r"[.,]", "", text)
+    return _parse_tr_or_us_number(text)
 
 
 def compute_trailing_stop(
@@ -229,6 +247,14 @@ def resolve_position_decision(
         if raw_signal == "SAT" or (score is not None and score < 40):
             return PositionDecision("UZAK_DUR", "⚪ UZAK DUR", "Zayıf teknik yapı / risk yüksek", trailing_stop, score)
         return PositionDecision("IZLE", "🟡 İZLE", "Giriş için geri çekilme veya hacimli kırılım bekle", trailing_stop, score)
+
+    if analysis is None and atr_14 is None and ma20 is None:
+        # Freshly imported: the "current price" is only the cost, so no trend claim is possible yet.
+        return PositionDecision(
+            "VERI_YOK",
+            "⚪ VERİ BEKLENİYOR",
+            "Henüz fiyat ve analiz kaydı yok; K/Z ve öneri sonraki gece analizinden sonra gelir",
+        )
 
     below_stop = (
         current_price is not None
@@ -672,6 +698,15 @@ class MidasPortfolioService:
             "quantity": float(quantity),
             "avg_cost": float(avg_cost),
         }
+
+    def undo_trade(self, *, trade_id: int, raw_symbol: str, quantity: float, market_hint: Optional[str] = None) -> bool:
+        """Delete one just-recorded trade; False when it no longer exists or the id now belongs to another trade."""
+        sym, bucket, _ = normalize_midas_symbol(raw_symbol, market_hint=market_hint)
+        account_id, _, _ = self._account_for_market(bucket)
+        for tr in self._list_all_trades(account_id=account_id, symbol=sym):
+            if int(tr["id"]) == int(trade_id) and abs(float(tr["quantity"]) - float(quantity)) < 1e-9:
+                return bool(self.portfolio_service.delete_trade_event(int(trade_id)))
+        return False
 
     def commit_parsed_trades(self, trades: Sequence[ParsedTradeRow]) -> Dict[str, int]:
         inserted = 0

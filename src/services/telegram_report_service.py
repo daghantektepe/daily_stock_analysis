@@ -458,6 +458,7 @@ class TelegramReportService:
                 "• /sinyaller [al|sat|izle|hepsi] [tarih] [borsa]",
                 "",
                 "💼 Midas Portföy & Doğal Değişiklik Bildirimi:",
+                "• /aldim, /sattim — Butonlarla adım adım alış / satış bildirimi",
                 "• /portfoy — BIST, ABD & Kripto varlıkları, K/Z ve net aksiyonlar",
                 "• /portfoy canli — Anlık K/Z, günlük değişim & iz süren stoplar",
                 "• /portfoy toplu — Tek mesajda çok satırlı veya JSON toplu portföy yükleme",
@@ -1198,7 +1199,12 @@ class TelegramReportService:
 
     def _handle_portfolio_command(self, args: Sequence[str], *, raw_text: str = "") -> str:
         from src.services.midas_gist_bridge import format_hourly_portfolio_update, sync_midas_from_gist
-        from src.services.midas_portfolio_service import MidasPortfolioService, _parse_tr_or_us_number
+        from src.services.midas_portfolio_service import (
+            MidasPortfolioService,
+            _parse_tr_or_us_number,
+            normalize_midas_symbol,
+            parse_trade_quantity,
+        )
         from src.services.midas_telegram_parser import _extract_cash_line, parse_bulk_portfolio_text
 
         svc = MidasPortfolioService(db_path=str(self.db_path), report_service=self)
@@ -1210,7 +1216,7 @@ class TelegramReportService:
         if sub in ("al", "buy", "sat", "sell"):
             if len(rest) < 3:
                 return f"Kullanım: /portfoy {sub} SEMBOL ADET FİYAT\nÖrnek: /portfoy {sub} THYAO 50 312.50"
-            qty = _parse_tr_or_us_number(rest[1])
+            qty = parse_trade_quantity(rest[1], normalize_midas_symbol(rest[0])[1])
             px = _parse_tr_or_us_number(rest[2])
             if not qty or qty <= 0 or not px or px <= 0:
                 return "⚠️ Adet ve fiyat 0'dan büyük sayı olmalıdır."
@@ -1229,7 +1235,7 @@ class TelegramReportService:
         if sub in ("ayarla", "set", "guncelle", "güncelle", "sync"):
             if len(rest) < 3:
                 return "Kullanım: /portfoy ayarla SEMBOL ADET ORTALAMA_MALİYET\nÖrnek: /portfoy ayarla THYAO 100 295.50"
-            qty = _parse_tr_or_us_number(rest[1])
+            qty = parse_trade_quantity(rest[1], normalize_midas_symbol(rest[0])[1])
             avg = _parse_tr_or_us_number(rest[2])
             if qty is None or qty < 0 or (qty > 0 and (avg is None or avg <= 0)):
                 return "⚠️ Geçerli adet ve ortalama maliyet girin."
@@ -1264,8 +1270,10 @@ class TelegramReportService:
             clean_body = f"{first_line}{sep}{rest_lines}".strip()
             if not clean_body:
                 return (
-                    "📋 Toplu Portföy Yükleme Şablonu\n\n"
-                    "Aşağıdaki formatta tek mesajla tüm Midas portföyünüzü yükleyebilirsiniz:\n\n"
+                    "📥 Portföyü Yükle (tek seferlik)\n\n"
+                    "En kolayı: Midas'taki portföy ekranının görüntüsünü bu sohbete gönderin. "
+                    "Okuduğum listeyi önce size gösteririm, onaylamadan kaydetmem.\n\n"
+                    "Elle yazmak isterseniz (hisse, adet, ortalama maliyet):\n\n"
                     "/portfoy toplu\n"
                     "THYAO 100 295,50\n"
                     "ASELS 200 68,20\n"
@@ -1274,7 +1282,7 @@ class TelegramReportService:
                     "nakit 15000 TL\n"
                     "nakit 450 USD\n\n"
                     "💡 Eski pozisyonları silip yalnızca bu listeyi bırakmak için ilk satırı `/portfoy toplu sifirla` yazın.\n"
-                    "💡 JSON veya Midas ekran görüntüsü / PDF de gönderebilirsiniz."
+                    "💡 Midas PDF ekstresi de gönderebilirsiniz."
                 )
 
             try:
@@ -1366,7 +1374,9 @@ class TelegramReportService:
                     "• 📄 Midas PDF / CSV hesap ekstresi gönderin",
                     "• 📋 Tek mesajla yapıştırın (`/portfoy toplu` şablonu için yazın)",
                     "",
-                    "2️⃣ Günlük Değişiklik Bildirimi (Slashsız, Onay Butonlu):",
+                    "2️⃣ Alış / Satış Bildirme (Slashsız, Onay Butonlu):",
+                    "• 🟢 Aldım veya 🔴 Sattım butonuna basın, soruları yanıtlayın",
+                    "• Ya da tek cümle yazın; eksik bilgiyi sorarım: `THYAO 50 sattım`",
                     "• `THYAO 50 adet 312,50 aldım`",
                     "• `NVDA 3 adet 142 sattım`",
                     "• `ASELS tamamen sattım`",
@@ -1425,12 +1435,16 @@ class TelegramReportService:
     def portfolio_menu_keyboard() -> List[List[Dict[str, str]]]:
         return [
             [
+                {"text": "🟢 Aldım", "callback_data": "/aldim"},
+                {"text": "🔴 Sattım", "callback_data": "/sattim"},
+            ],
+            [
                 {"text": "🔄 Canlı K/Z", "callback_data": "/portfoy canli"},
                 {"text": "🔵 TUT & Stoplar", "callback_data": "/tut"},
             ],
             [
-                {"text": "🕒 Bildirim Saatleri", "callback_data": "/portfoy saatler"},
-                {"text": "➕ Değişiklik Bildir", "callback_data": "/portfoy yardim"},
+                {"text": "📥 Portföyü Yükle", "callback_data": "/portfoy toplu"},
+                {"text": "❔ Nasıl Kullanılır", "callback_data": "/portfoy yardim"},
             ],
             [
                 {"text": "📊 Son Rapor", "callback_data": "/rapor"},
@@ -1441,6 +1455,10 @@ class TelegramReportService:
     @staticmethod
     def main_menu_keyboard() -> List[List[Dict[str, str]]]:
         return [
+            [
+                {"text": "🟢 Aldım", "callback_data": "/aldim"},
+                {"text": "🔴 Sattım", "callback_data": "/sattim"},
+            ],
             [
                 {"text": "📊 Son Rapor", "callback_data": "/rapor"},
                 {"text": "📅 Tarihler", "callback_data": "/tarihler"},

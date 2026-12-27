@@ -43,6 +43,7 @@ Programı açtığınızda sol menünün en üstünde veya üst çubuktaki **Bas
 - Sınav sayacı `120 / 120` günü tamamlayıp tüm güvenlik kriterlerini geçmeden gerçek parayla otomatik işlem kilidi açılmaz.
 
 ### E. Midas ve Türkiye Köprüleri Özeti
+- **Telegram'dan Alış / Satış Bildirme:** Önce portföyünüzü bir kez yükleyin (`📥 Portföyü Yükle` veya Midas ekran görüntüsünü bota gönderin). Sonra her işlemde `🟢 Aldım` / `🔴 Sattım` butonuna basın: hisse → adet → fiyat → onay. Tek cümle de olur (`THYAO 50 sattım`); bot yalnızca eksik bilgiyi sorar. Onaydan önce hiçbir şey kaydedilmez, son işlem 10 dakika içinde `↩️ Bu işlemi geri al` ile silinebilir. Bot emir göndermez, yalnızca kayıt tutar.
 - **Midas Ekstresi Yükle (CSV / XLSX):** Midas veya aracı kurumunuzdan indirdiğiniz işlem ekstresini yükleyip portföyünüzü tek tıkla içe aktarabilirsiniz.
 - **Canlı TEFAS Fon Karşılaştırması:** Bankanızdan alabileceğiniz Para Piyasası, Altın, Eurobond ve Yabancı Hisse fonlarının güncel getirilerini görebilirsiniz.
 - **Sanal Kripto Testnet (Binance) & Sanal ABD Borsası (Alpaca):** Kripto ve ABD ETF stratejilerinin sanal emir ve kayma (slippage) ölçümlerini izleyebilirsiniz.

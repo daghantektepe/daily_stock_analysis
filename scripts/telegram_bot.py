@@ -11,13 +11,16 @@ Telegram '/' command menu, and handles both slash commands and inline buttons.
 from __future__ import annotations
 
 import logging
+import math
 import os
+import re
 import secrets
 import signal
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import requests
 
@@ -39,6 +42,8 @@ logging.basicConfig(
 logger = logging.getLogger("telegram_bot")
 
 BOT_COMMANDS = [
+    {"command": "aldim", "description": "Alış bildir (butonlarla veya /aldim THYAO 50 312,50)"},
+    {"command": "sattim", "description": "Satış bildir (butonlarla veya /sattim THYAO 50 312,50)"},
     {"command": "rapor", "description": "Günlük özet rapor (/rapor [tarih])"},
     {"command": "borsa", "description": "Borsa bazlı toplu analiz (/borsa bist|abd|eu [tarih])"},
     {"command": "sinyaller", "description": "Toplu AL/SAT/İZLE sinyalleri"},
@@ -54,6 +59,20 @@ BOT_COMMANDS = [
     {"command": "durum", "description": "Sunucu, 120G ileri sınav ve kripto durumu"},
     {"command": "yardim", "description": "Komut menüsü ve butonlar"},
 ]
+
+# Always-visible buttons under the message box; Telegram sends their label back as plain text.
+QUICK_ACTIONS = {
+    "🟢 Aldım": "/aldim",
+    "🔴 Sattım": "/sattim",
+    "💼 Portföyüm": "/portfoy",
+    "📊 Son Rapor": "/rapor",
+}
+QUICK_KEYBOARD = [["🟢 Aldım", "🔴 Sattım"], ["💼 Portföyüm", "📊 Son Rapor"]]
+
+
+def _plain_num(value: float) -> str:
+    """Exact machine-readable number for callback data and button labels."""
+    return f"{float(value):.8f}".rstrip("0").rstrip(".")
 
 
 class TelegramBotRunner:
@@ -82,6 +101,7 @@ class TelegramBotRunner:
         self._stop = False
         self._offset: Optional[int] = None
         self._pending_imports: Dict[str, Dict[str, Any]] = {}
+        self._trade_drafts: Dict[str, Dict[str, Any]] = {}
 
     def _get_midas_service(self):
         if self._midas_service is None:
@@ -124,6 +144,7 @@ class TelegramBotRunner:
         text: str,
         *,
         inline_keyboard: Optional[List[List[Dict[str, str]]]] = None,
+        quick_keyboard: bool = False,
     ) -> bool:
         chunks = chunk_telegram_text(text, max_chars=3900)
         if not chunks:
@@ -137,6 +158,12 @@ class TelegramBotRunner:
             }
             if inline_keyboard and idx == len(chunks) - 1:
                 payload["reply_markup"] = {"inline_keyboard": inline_keyboard}
+            elif quick_keyboard and idx == len(chunks) - 1:
+                payload["reply_markup"] = {
+                    "keyboard": [[{"text": label} for label in row] for row in QUICK_KEYBOARD],
+                    "resize_keyboard": True,
+                    "is_persistent": True,
+                }
             try:
                 resp = self.session.post(
                     f"{self.api_base}/sendMessage",
@@ -207,7 +234,7 @@ class TelegramBotRunner:
         for k in expired:
             self._pending_imports.pop(k, None)
 
-    def _stage_pending_import(self, chat_id: str, kind: str, items: Any, preview_text: str) -> None:
+    def _new_pending(self, chat_id: str, kind: str, items: Any) -> str:
         self._prune_pending_imports()
         token = secrets.token_hex(6)
         self._pending_imports[token] = {
@@ -216,6 +243,10 @@ class TelegramBotRunner:
             "items": items,
             "ts": time.time(),
         }
+        return token
+
+    def _stage_pending_import(self, chat_id: str, kind: str, items: Any, preview_text: str) -> None:
+        token = self._new_pending(chat_id, kind, items)
         kb = [
             [
                 {"text": "✅ Onayla ve Güncelle", "callback_data": f"midas_confirm:{token}"},
@@ -231,10 +262,10 @@ class TelegramBotRunner:
         action, token = data.split(":", 1)
         entry = self._pending_imports.pop(token, None)
         if not entry or str(entry.get("chat_id")) != str(chat_id):
-            self.send_text(str(chat_id), "⏳ Bu içe aktarma isteğinin süresi dolmuş veya iptal edilmiş.")
+            self.send_text(str(chat_id), "⏳ Bu isteğin süresi dolmuş veya işlem zaten tamamlanmış.")
             return True
         if action == "midas_cancel":
-            self.send_text(str(chat_id), "❌ İçe aktarma iptal edildi, portföyünüz değiştirilmedi.")
+            self.send_text(str(chat_id), "❌ İşlem iptal edildi, portföyünüz değiştirilmedi.")
             return True
 
         midas_svc = self._get_midas_service()
@@ -262,8 +293,18 @@ class TelegramBotRunner:
                 + midas_svc.format_portfolio_report()
             )
             self.send_text(str(chat_id), msg, inline_keyboard=self.report_service.portfolio_menu_keyboard())
+        elif kind == "undo_trade":
+            undone = midas_svc.undo_trade(**items)
+            if undone:
+                self.report_service._record_portfolio_touch(source="telegram_undo")
+            self.send_text(
+                str(chat_id),
+                f"↩️ {items['raw_symbol']} işlemi geri alındı." if undone else "⚠️ Geri alınacak işlem bulunamadı.",
+                inline_keyboard=self.report_service.portfolio_menu_keyboard(),
+            )
         elif kind == "natural_action":
             act = items
+            undo_kb: List[List[Dict[str, str]]] = []
             try:
                 if act.kind in ("buy", "sell"):
                     res = midas_svc.record_quick_trade(
@@ -275,7 +316,21 @@ class TelegramBotRunner:
                     )
                     self.report_service._record_portfolio_touch(source="telegram_natural")
                     icon = "🟢 Alış" if act.kind == "buy" else "🔴 Satış"
-                    head = f"✅ {icon} kaydedildi: {res['symbol']} · {act.quantity:g} adet @ {act.price:g} {res['currency']}"
+                    head = (
+                        f"✅ {icon} kaydedildi: {res['symbol']} · "
+                        f"{_plain_num(act.quantity)} adet @ {_plain_num(act.price)} {res['currency']}"
+                    )
+                    undo_token = self._new_pending(
+                        chat_id,
+                        "undo_trade",
+                        {
+                            "trade_id": res["trade_id"],
+                            "raw_symbol": res["symbol"],
+                            "quantity": act.quantity,
+                            "market_hint": res["market"],
+                        },
+                    )
+                    undo_kb = [[{"text": "↩️ Bu işlemi geri al", "callback_data": f"midas_confirm:{undo_token}"}]]
                 elif act.kind == "sell_all":
                     res = midas_svc.sync_position(
                         raw_symbol=act.symbol,
@@ -310,7 +365,7 @@ class TelegramBotRunner:
             self.send_text(
                 str(chat_id),
                 f"{head}\n\n{midas_svc.format_portfolio_report()}",
-                inline_keyboard=self.report_service.portfolio_menu_keyboard(),
+                inline_keyboard=undo_kb + self.report_service.portfolio_menu_keyboard(),
             )
         elif kind == "bulk_portfolio":
             parsed = items
@@ -355,6 +410,256 @@ class TelegramBotRunner:
                 f"{head}\n\n{midas_svc.format_portfolio_report()}",
                 inline_keyboard=self.report_service.portfolio_menu_keyboard(),
             )
+        return True
+
+    # ---- Guided buy/sell dialog: symbol -> quantity -> price -> confirm ----
+
+    def _start_trade(
+        self,
+        chat_id: str,
+        side: str,
+        symbol: Optional[str] = None,
+        raw_qty: Optional[str] = None,
+        raw_price: Optional[str] = None,
+    ) -> None:
+        """Open a draft with whatever is already known and ask for the first missing detail."""
+        self._trade_drafts[chat_id] = {
+            "id": secrets.token_hex(3),
+            "side": side,
+            "symbol": None,
+            "quantity": None,
+            "price": None,
+            "raw_qty": raw_qty,
+            "raw_price": raw_price,
+            "ts": time.time(),
+        }
+        if symbol is None or self._set_trade_symbol(chat_id, symbol):
+            self._continue_trade(chat_id)
+
+    def _active_draft(self, chat_id: str) -> Optional[Dict[str, Any]]:
+        draft = self._trade_drafts.get(chat_id)
+        if draft and time.time() - draft["ts"] <= self.PENDING_TTL_SECONDS:
+            return draft
+        self._trade_drafts.pop(chat_id, None)
+        return None
+
+    def _trade_keyboard(self, draft: Dict[str, Any], buttons: List[Tuple[str, str]], per_row: int = 3):
+        items = [{"text": label, "callback_data": f"trade:{draft['id']}:{data}"} for label, data in buttons]
+        rows = [items[i : i + per_row] for i in range(0, len(items), per_row)]
+        return rows + [[{"text": "❌ Vazgeç", "callback_data": f"trade:{draft['id']}:cancel:"}]]
+
+    def _set_trade_symbol(self, chat_id: str, raw_symbol: str, *, force: bool = False) -> bool:
+        """Resolve the ticker and its last price; False when the user has to pick or retype it."""
+        from src.services.midas_gist_bridge import fetch_live_position_prices
+        from src.services.midas_portfolio_service import normalize_midas_symbol
+
+        draft = self._trade_drafts[chat_id]
+        held = self._get_midas_service().get_held_positions()
+        wanted = raw_symbol.strip().upper()
+        position = next((p for p in held if wanted in (p.symbol.upper(), p.symbol.upper().split(".")[0])), None)
+        if position:
+            symbol, market, currency = position.symbol, position.market, position.currency
+        else:
+            symbol, market, currency = normalize_midas_symbol(wanted)
+            position = next((p for p in held if p.symbol.upper() == symbol), None)
+        if draft["side"] == "sell" and position is None:
+            draft["raw_qty"] = draft["raw_price"] = None  # they described another stock
+            kb = self._trade_keyboard(draft, [(p.symbol.replace(".IS", ""), f"sym:{p.symbol}") for p in held[:30]])
+            self.send_text(chat_id, f"⚠️ {symbol} portföyünüzde kayıtlı değil. Sattığınız hisseyi seçin:", inline_keyboard=kb)
+            return False
+
+        quote = fetch_live_position_prices([SimpleNamespace(symbol=symbol, market=market)]).get(symbol.upper()) or {}
+        last = quote.get("price")
+        if last is None and position is None and not force:
+            matches = self.report_service.search_symbols(raw_symbol, limit=6)
+            buttons = [(m.code, f"sym:{m.code}") for m in matches if m.code.upper() != symbol]
+            if re.fullmatch(r"[A-Z0-9.\-]{2,15}", symbol):  # callback data is capped at 64 bytes
+                buttons.append((f"Yine de {symbol}", f"force:{symbol}"))
+            self.send_text(
+                chat_id,
+                f"🔎 {symbol} için fiyat bulamadım. Bunlardan biri mi? Değilse kodu tekrar yazın.",
+                inline_keyboard=self._trade_keyboard(draft, buttons),
+            )
+            return False
+        if last is None and position and position.current_price != position.avg_cost:
+            last = position.current_price  # stored close; equal to the cost when there is no stored close
+        draft.update(
+            symbol=symbol,
+            market=market,
+            currency=currency,
+            last=last,
+            held=position.quantity if position else 0.0,
+            avg_cost=position.avg_cost if position else 0.0,
+        )
+        return True
+
+    def _parse_trade_price(self, draft: Dict[str, Any], raw: str) -> Optional[float]:
+        """``1.250`` is 1.25 or 1250 depending on the reader; take the one nearer to the last price."""
+        from src.services.midas_portfolio_service import _parse_tr_or_us_number, parse_trade_quantity
+
+        plain, grouped, last = _parse_tr_or_us_number(raw), parse_trade_quantity(raw, "BIST"), draft.get("last")
+        if plain and grouped and last:
+            return min((plain, grouped), key=lambda v: abs(math.log(v / last)))
+        return plain
+
+    def _continue_trade(self, chat_id: str) -> None:
+        from src.services.midas_portfolio_service import parse_trade_quantity
+        from src.services.midas_telegram_parser import NaturalPortfolioAction
+
+        draft = self._trade_drafts[chat_id]
+        selling = draft["side"] == "sell"
+        title = "🔴 Satış" if selling else "🟢 Alış"
+        if not draft["symbol"]:
+            held = self._get_midas_service().get_held_positions()
+            if selling and not held:
+                self._trade_drafts.pop(chat_id, None)
+                self.send_text(
+                    chat_id,
+                    "📭 Kayıtlı hisseniz yok. Önce portföyünüzü bir kez yükleyin.",
+                    inline_keyboard=[[{"text": "📥 Portföyü Yükle", "callback_data": "/portfoy toplu"}]],
+                )
+                return
+            buttons = [(p.symbol.replace(".IS", ""), f"sym:{p.symbol}") for p in held[:30]]
+            ask = "Hangi hisseyi sattınız?" if selling else "Hangi hisseyi aldınız? Kodunu yazın (örn. THYAO)"
+            if held and not selling:
+                ask += " veya seçin"
+            self.send_text(chat_id, f"{title} · {ask}", inline_keyboard=self._trade_keyboard(draft, buttons))
+            return
+
+        name, currency, held_qty = draft["symbol"], draft["currency"], draft["held"]
+        if draft["raw_qty"] is not None:
+            draft["quantity"] = parse_trade_quantity(draft["raw_qty"], draft["market"])
+            draft["raw_qty"] = None
+        if draft["raw_price"] is not None:
+            draft["price"] = self._parse_trade_price(draft, draft["raw_price"])
+            draft["raw_price"] = None
+
+        warning = ""
+        if draft["quantity"] is not None and draft["quantity"] <= 0:
+            draft["quantity"], warning = None, "⚠️ Adet 0'dan büyük olmalı.\n"
+        elif selling and draft["quantity"] is not None and draft["quantity"] > held_qty + 1e-6:
+            warning = f"⚠️ {_plain_num(draft['quantity'])} adet satılamaz, elinizde {_plain_num(held_qty)} adet var.\n"
+            draft["quantity"] = None
+        if draft["quantity"] is None:
+            if selling:
+                buttons = []
+                for label, share in (("%25", 0.25), ("%50", 0.5), ("Tümü", 1.0)):
+                    amount = held_qty * share
+                    if draft["market"] == "BIST" and share < 1:
+                        amount = float(int(amount))
+                    if amount > 0:
+                        buttons.append((f"{label} · {_plain_num(amount)}", f"qty:{_plain_num(amount)}"))
+                ask = f"Kaç adet sattınız? (elinizde {_plain_num(held_qty)})"
+            else:
+                buttons = [(str(n), f"qty:{n}") for n in (1, 5, 10, 50, 100)]
+                ask = "Kaç adet aldınız? Yazın veya seçin"
+            self.send_text(chat_id, f"{warning}{title} · {name}\n{ask}", inline_keyboard=self._trade_keyboard(draft, buttons))
+            return
+
+        if draft["price"] is None or draft["price"] <= 0:
+            draft["price"], last = None, draft["last"]
+            buttons = [(f"Son fiyat: {_plain_num(round(last, 4))}", f"px:{_plain_num(round(last, 4))}")] if last else []
+            self.send_text(
+                chat_id,
+                f"{title} · {name} · {_plain_num(draft['quantity'])} adet\nHangi fiyattan? ({currency}) Yazın"
+                + (" veya son fiyatı seçin" if last else ""),
+                inline_keyboard=self._trade_keyboard(draft, buttons, per_row=1),
+            )
+            return
+
+        qty, price, last = draft["quantity"], draft["price"], draft["last"]
+        lines = [
+            f"{title} — doğru mu?",
+            "",
+            f"• {name} ({draft['market']})",
+            f"• {_plain_num(qty)} adet × {_plain_num(price)} = {qty * price:,.2f} {currency}",
+        ]
+        if selling:
+            lines.append(f"• Kalan: {_plain_num(max(0.0, held_qty - qty))} adet")
+            lines.append(f"• Bu satışın K/Z'si: {(price - draft['avg_cost']) * qty:+,.2f} {currency}")
+        elif held_qty:
+            lines.append(f"• Yeni toplam: {_plain_num(held_qty + qty)} adet")
+        if last and abs(price / last - 1.0) > 0.2:
+            lines.append(f"⚠️ Fiyat son fiyattan ({_plain_num(round(last, 4))}) çok uzak, kontrol edin.")
+        self._trade_drafts.pop(chat_id, None)
+        self._stage_pending_import(
+            chat_id,
+            "natural_action",
+            NaturalPortfolioAction(
+                kind=draft["side"],
+                symbol=name,
+                market=draft["market"],
+                currency=currency,
+                quantity=qty,
+                price=price,
+                raw_text="",
+            ),
+            "\n".join(lines),
+        )
+
+    def _handle_trade_callback(self, chat_id: str, data: str) -> bool:
+        if not data.startswith("trade:"):
+            return False
+        _, draft_id, step, value = (data.split(":", 3) + ["", "", ""])[:4]
+        draft = self._active_draft(chat_id)
+        if not draft or draft["id"] != draft_id:
+            self.send_text(chat_id, "⏳ Bu adımın süresi dolmuş. Baştan başlamak için 🟢 Aldım veya 🔴 Sattım yazın.")
+            return True
+        if step == "cancel":
+            self._trade_drafts.pop(chat_id, None)
+            self.send_text(chat_id, "❌ Vazgeçildi, portföyünüz değişmedi.")
+            return True
+        if step in ("sym", "force"):
+            if not self._set_trade_symbol(chat_id, value, force=step == "force"):
+                return True
+        elif step == "qty":
+            draft["quantity"] = float(value)
+        elif step == "px":
+            draft["price"] = float(value)
+        self._continue_trade(chat_id)
+        return True
+
+    def _handle_trade_command(self, chat_id: str, text: str) -> bool:
+        """``/aldim`` / ``/sattim`` open the dialog; any other command closes an unfinished one."""
+        if not text.startswith("/"):
+            return False
+        from src.services.midas_telegram_parser import split_trade_tokens
+
+        command, _, rest = text.partition(" ")
+        side = {"/aldim": "buy", "/aldım": "buy", "/sattim": "sell", "/sattım": "sell"}.get(command.split("@")[0].lower())
+        if side is None:
+            self._trade_drafts.pop(chat_id, None)
+            return False
+        tickers, numbers = split_trade_tokens(rest)
+        self._start_trade(chat_id, side, *(([tickers[0]] if tickers else [None]) + numbers[:2]))
+        return True
+
+    def _handle_trade_text(self, chat_id: str, text: str) -> bool:
+        """Feed free text into the dialog: a partial sentence opens it, plain answers continue it."""
+        from src.services.midas_telegram_parser import parse_partial_trade_message, split_trade_tokens
+
+        partial = parse_partial_trade_message(text)
+        if partial is not None:
+            self._start_trade(chat_id, *partial)
+            return True
+        draft = self._active_draft(chat_id)
+        if draft is None or "\n" in text:
+            return False
+        tickers, numbers = split_trade_tokens(text)
+        if draft["symbol"] is None:
+            if not tickers:
+                self._continue_trade(chat_id)
+                return True
+            if numbers:
+                draft["raw_qty"], draft["raw_price"] = (numbers + [None])[:2]
+            if not self._set_trade_symbol(chat_id, tickers[0] if len(tickers) == 1 else text):
+                return True
+        else:
+            if draft["quantity"] is None and numbers:
+                draft["raw_qty"] = numbers.pop(0)
+            if draft["price"] is None and numbers:
+                draft["raw_price"] = numbers.pop(0)
+        self._continue_trade(chat_id)
         return True
 
     def _handle_photo_upload(self, chat_id: str, msg: Dict[str, Any]) -> None:
@@ -495,7 +800,9 @@ class TelegramBotRunner:
             if not self.is_authorized(chat_id):
                 logger.warning("Yetkisiz callback_query reddedildi: chat_id=%s", chat_id)
                 return
-            if self._handle_pending_callback(str(chat_id), data):
+            if self._handle_trade_callback(str(chat_id), data) or self._handle_pending_callback(str(chat_id), data):
+                return
+            if self._handle_trade_command(str(chat_id), data):
                 return
             reply_text, kb = self.report_service.handle_command(data)
             self.send_text(str(chat_id), reply_text, inline_keyboard=kb)
@@ -521,6 +828,9 @@ class TelegramBotRunner:
         text = (msg.get("text") or "").strip()
         if not text:
             return
+        text = QUICK_ACTIONS.get(text, text)
+        if self._handle_trade_command(str(chat_id), text):
+            return
 
         if not text.startswith("/"):
             from src.services.midas_telegram_parser import (
@@ -532,6 +842,7 @@ class TelegramBotRunner:
 
             nat_action = parse_natural_portfolio_message(text)
             if nat_action is not None:
+                self._trade_drafts.pop(str(chat_id), None)
                 logger.info("Doğal portföy bildirimi algılandı (chat=%s): %s", chat_id, nat_action.kind)
                 self._stage_pending_import(
                     str(chat_id),
@@ -539,6 +850,9 @@ class TelegramBotRunner:
                     nat_action,
                     format_natural_action_preview(nat_action),
                 )
+                return
+
+            if self._handle_trade_text(str(chat_id), text):
                 return
 
             if "\n" in text or text.startswith("{"):
@@ -565,6 +879,8 @@ class TelegramBotRunner:
                     return
 
         logger.info("Komut alındı (chat=%s): %s", chat_id, text[:80])
+        if text.split()[0].split("@")[0].lower() in ("/start", "/menu", "/yardim"):
+            self.send_text(str(chat_id), "👇 Hızlı butonlar mesaj kutusunun altında.", quick_keyboard=True)
         reply_text, kb = self.report_service.handle_command(text)
         self.send_text(str(chat_id), reply_text, inline_keyboard=kb)
 

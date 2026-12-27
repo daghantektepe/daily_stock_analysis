@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [新功能] Telegram 机器人新增引导式买卖登记（`scripts/telegram_bot.py`）：`🟢 Aldım` / `🔴 Sattım` 按钮或 `/aldim`、`/sattim` 依次询问股票、数量、价格，确认后才写入；不完整语句（如 `THYAO 50 sattım`）只追问缺失项；卖出不得超过持仓，价格偏离最新价 20% 以上会提示，最近一笔可在 10 分钟内撤销；消息框下方新增常驻快捷按钮
+- [改进] 组合菜单以"导入组合 / 使用说明"替换"通知时间"按钮，一次性导入说明以 Midas 截图为首选；Gist 命令保留但不在菜单中展示
+- [修复] 刚导入且尚无价格与分析记录的持仓显示"VERİ BEKLENİYOR"，不再误报 TUT（`resolve_position_decision`）
+- [修复] 组合代码识别覆盖全部 BIST 股票（此前仅约 60 只，`BALSU` 等会被记为美股）；BIST 数量 `1.000` 按一千股解析，不再记为 1 股
+- [修复] 土耳其语环境不再出现中文：复用的大盘复盘标题与推送标题、合并推送标题、Web 任务进度文案均按 `REPORT_LANGUAGE` 输出（`main.py`、`src/report_language.py`、`src/services/task_queue.py`）
+- [修复] 无法识别市场的股票（如 `NOKIA.HE`、`IFX.DE` 等欧洲代码）不再触发并引用 A 股大盘复盘（`src/core/pipeline.py`）
+- [修复] 美股量化评分（`src/services/us_quant_screener.py` `score_us_quant_candidate`）的"平稳上涨"（Frog-in-the-Pan）加分仅在 12-1 月收益为正时给予；此前 ID 为负的平稳下跌股票也会获得最多 15 分
 - [修复] 美股复合筛选（`src/services/us_quant_screener.py` `screen_us_alpha_candidates`）：仅由财报惊喜（PEAD）或 Form 4 内部人买入发现的股票，现须先通过与量化候选相同的价格/流动性评分才可入选，事件只作为加分；此前无价格数据的股票会仅凭财报得分入选
 - [修复] BIST 筛选移除 30 天"疑似退市"跳过名单（`src/services/bist_screener.py`）：Yahoo 偶发一次无数据的在市股票（如 `AKHAN.IS`）此前会被跳过 30 天，现每次扫描都会重新请求；遗留的 `data/cache/bist_delisted_skip.json` 不再使用，可删除
 - [改进] AI 个股分析与 Agent 分析的提示词不再要求输出 11 个未在任何报告中展示的文本字段（`trend_analysis`、`short_term_outlook`、`medium_term_outlook`、`ma_analysis`、顶层 `volume_analysis`、`pattern_analysis`、`sector_position`、`company_highlights`、`market_sentiment`、`hot_topics`、`data_sources`），减少输出 token；结果结构与历史记录读取保持兼容，仪表盘内的 `volume_analysis` 不受影响
