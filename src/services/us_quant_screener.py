@@ -554,7 +554,8 @@ def score_us_quant_candidate(
 
     # 3. Frog-in-the-Pan Information Discreteness (max 15 pts for smooth positive drift)
     if fip_id is not None:
-        if fip_id < 0:
+        # ID is also negative for a smooth decline, so the 12-1m return must be positive
+        if fip_id < 0 and raw_12_1m is not None and raw_12_1m > 0:
             fip_pts = min(15.0, abs(fip_id) * 60.0)
             score += fip_pts
             reasons.append(f"FIP_ID={fip_id:.3f}")

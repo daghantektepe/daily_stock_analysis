@@ -61,6 +61,22 @@ def test_residual_momentum_52w_fip_and_vol_scale() -> None:
     assert vol_w is not None and 0.25 <= vol_w <= 2.0
 
 
+def test_smooth_decline_gets_no_smooth_trend_points() -> None:
+    """FIP ID is negative for steady climbs and steady declines alike; only climbs earn points."""
+    rng = np.random.default_rng(42)
+    mkt_rets = rng.normal(0.0003, 0.008, size=280)
+    noise = rng.normal(0.0, 0.004, size=280)
+    mkt_df = _make_price_df(mkt_rets)
+
+    def has_fip_reason(drift: float) -> bool:
+        cand = score_us_quant_candidate("X", _make_price_df(mkt_rets + drift + noise), mkt_df)
+        assert cand is not None and cand.fip_id is not None and cand.fip_id < 0
+        return any(r.startswith("FIP_ID") for r in cand.reasons)
+
+    assert has_fip_reason(0.004)
+    assert not has_fip_reason(-0.004)
+
+
 def test_score_and_screen_us_quant_ranks_quality_momentum_higher() -> None:
     rng = np.random.default_rng(7)
     n = 280
