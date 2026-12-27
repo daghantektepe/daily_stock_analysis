@@ -696,6 +696,68 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(payload["decision_signal_risk"]["total"], 1)
         self.assertEqual(payload["decision_signal_risk"]["items"][0]["signal"]["action"], "sell")
 
+    def _seed_try_and_usd_accounts(self) -> None:
+        tr_id = self.service.create_account(name="TR", broker="Demo", market="tr", base_currency="TRY")["id"]
+        us_id = self.service.create_account(name="US", broker="Demo", market="us", base_currency="USD")["id"]
+        for account_id, symbol, market, currency in (
+            (tr_id, "THYAO.IS", "tr", "TRY"),
+            (us_id, "AAPL", "us", "USD"),
+        ):
+            self.service.record_cash_ledger(
+                account_id=account_id, event_date=date(2026, 1, 1), direction="in", amount=100.0, currency=currency,
+            )
+            self.service.record_trade(
+                account_id=account_id, symbol=symbol, trade_date=date(2026, 1, 1), side="buy",
+                quantity=1, price=100, market=market, currency=currency,
+            )
+            self._save_close(symbol, date(2026, 1, 1), 100.0)
+
+    def _use_base_currency(self, value: str) -> None:
+        with self.env_path.open("a", encoding="utf-8") as env_file:
+            env_file.write(f"PORTFOLIO_BASE_CURRENCY={value}\n")
+        self.addCleanup(os.environ.pop, "PORTFOLIO_BASE_CURRENCY", None)
+        os.environ.pop("PORTFOLIO_BASE_CURRENCY", None)
+        Config.reset_instance()
+
+    def test_configured_base_currency_drives_total_risk_and_fx_refresh(self) -> None:
+        self._use_base_currency("try")
+        self._seed_try_and_usd_accounts()
+        as_of = date(2026, 1, 1)
+
+        with patch.object(PortfolioService, "_fetch_fx_rate_from_yfinance", return_value=40.0) as fetch:
+            summary = self.service.refresh_fx_rates(as_of=as_of)
+        fetch.assert_called_once_with(from_currency="USD", to_currency="TRY", as_of_date=as_of)
+        self.assertEqual((summary["pair_count"], summary["updated_count"]), (1, 1))
+
+        snapshot = self.service.get_portfolio_snapshot(as_of=as_of, include_realtime=False)
+        self.assertEqual(snapshot["currency"], "TRY")
+        self.assertAlmostEqual(snapshot["total_market_value"], 4100.0, places=6)
+        self.assertFalse(snapshot["fx_stale"])
+
+        report = self.risk_service.get_risk_report(as_of=as_of, include_realtime=False)
+        self.assertEqual(report["currency"], "TRY")
+        top = report["concentration"]["top_positions"][0]
+        self.assertEqual(top["symbol"], "AAPL")
+        self.assertAlmostEqual(top["market_value_base"], 4000.0, places=6)
+        self.assertAlmostEqual(sum(i["weight_pct"] for i in report["concentration"]["top_positions"]), 100.0, places=2)
+        self.assertAlmostEqual(
+            sum(i["weight_pct"] for i in report["sector_concentration"]["top_sectors"]), 100.0, places=2,
+        )
+        self.assertFalse(report["drawdown"]["fx_stale"])
+
+    def test_fx_refresh_fetches_a_pair_shared_by_accounts_once(self) -> None:
+        self._use_base_currency("TRY")
+        for name in ("US", "Crypto"):
+            self.service.create_account(name=name, broker="Demo", market="us", base_currency="USD")
+        with patch.object(PortfolioService, "_fetch_fx_rate_from_yfinance", return_value=40.0) as fetch:
+            summary = self.service.refresh_fx_rates(as_of=date(2026, 1, 1))
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(summary["pair_count"], 1)
+
+    def test_invalid_base_currency_falls_back_to_cny(self) -> None:
+        self._use_base_currency("TL")
+        self.assertEqual(self.service.get_portfolio_snapshot(as_of=date(2026, 1, 1))["currency"], "CNY")
+
     def test_snapshot_does_not_trigger_online_fx_refresh(self) -> None:
         account = self.service.create_account(name="US", broker="Demo", market="us", base_currency="CNY")
         aid = account["id"]
@@ -788,7 +850,7 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertEqual(summary["updated_count"], 0)
         self.assertEqual(summary["stale_count"], 0)
         self.assertEqual(summary["error_count"], 0)
-        get_config_mock.assert_called_once()
+        get_config_mock.assert_called()
         save_fx_rate_mock.assert_not_called()
 
     def test_fx_refresh_disabled_skips_invalid_currency_rows(self) -> None:

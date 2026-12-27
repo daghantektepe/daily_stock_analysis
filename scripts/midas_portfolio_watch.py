@@ -17,6 +17,7 @@ from src.config import get_config, setup_env
 from src.services.automation_service import AutomationService, _latest_and_next_jitter_slot, _resolve_jitter_config, JOBS
 from src.services.midas_gist_bridge import format_hourly_portfolio_update, sync_midas_from_gist
 from src.services.midas_portfolio_service import MidasPortfolioService
+from src.services.portfolio_service import PortfolioService
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if cmd == "sync":
         print(sync_res)
         return 0 if sync_res.get("status") != "error" else 1
+
+    # Portfolio totals only read cached rates, so keep them fresh here (also while the portfolio is empty).
+    try:
+        logger.info("[MidasWatch] Kur yenileme: %s", PortfolioService().refresh_fx_rates())
+    except Exception as exc:
+        logger.warning("[MidasWatch] Kur yenileme başarısız (son kayıtlı kur kullanılacak): %s", exc)
 
     portfolio_svc = MidasPortfolioService(db_path=db_path)
     msg = format_hourly_portfolio_update(

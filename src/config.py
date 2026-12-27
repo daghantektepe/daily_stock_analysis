@@ -1337,6 +1337,7 @@ class Config:
     portfolio_risk_stop_loss_near_ratio: float = 0.8
     portfolio_risk_lookback_days: int = 180
     portfolio_fx_update_enabled: bool = True
+    portfolio_base_currency: str = "CNY"  # Currency of portfolio-wide totals
 
     # Discord 机器人状态
     discord_bot_status: str = "A股智能分析 | /help"
@@ -2594,6 +2595,7 @@ class Config:
                 minimum=1,
             ),
             portfolio_fx_update_enabled=os.getenv('PORTFOLIO_FX_UPDATE_ENABLED', 'true').lower() == 'true',
+            portfolio_base_currency=cls._parse_currency_code(os.getenv('PORTFOLIO_BASE_CURRENCY'), 'CNY'),
             screening_enabled=parse_env_bool(os.getenv('SCREENING_ENABLED'), default=False),
         )
     
@@ -3178,6 +3180,17 @@ class Config:
             return file_value
 
         return env_value or "zh"
+
+    @staticmethod
+    def _parse_currency_code(value: Optional[str], default: str) -> str:
+        """Return an ISO 4217 style code; anything else (e.g. ``TL``) would never match an FX pair."""
+        code = (value or "").strip().upper()
+        if not code:
+            return default
+        if len(code) == 3 and code.isascii() and code.isalpha():
+            return code
+        logger.warning("PORTFOLIO_BASE_CURRENCY=%r is not a 3-letter currency code; using %s", value, default)
+        return default
 
     @classmethod
     def _parse_report_language(cls, value: Optional[str]) -> str:

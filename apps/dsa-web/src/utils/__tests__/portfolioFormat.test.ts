@@ -40,6 +40,7 @@ describe('portfolioFormat', () => {
   it('formats position price fields based on price availability', () => {
     expect(formatPositionPrice(pricedPosition)).toBe('321.1234');
     expect(formatPositionMoney(123, pricedPosition)).toBe('CNY 123,00');
+    expect(formatPositionMoney(123, { ...pricedPosition, valuationCurrency: 'TRY' })).toBe('TL 123,00');
     expect(getPositionPriceLabel(pricedPosition)).toBe('Anlık · longbridge');
 
     const missingPosition = { ...pricedPosition, priceAvailable: false, priceSource: 'missing' };
