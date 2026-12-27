@@ -4,6 +4,7 @@ import { AlertCircle, RefreshCw, Workflow } from 'lucide-react';
 import { Button, EmptyState, InlineAlert } from '../common';
 import { useRunFlowSnapshot } from '../../hooks/useRunFlowSnapshot';
 import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { localizeServerPayload } from '../../i18n/serverText';
 import type { RunFlowNode, RunFlowSnapshotSource } from '../../types/runFlow';
 import { RunFlowEventList } from './RunFlowEventList';
 import { RunFlowGraph } from './RunFlowGraph';
@@ -17,11 +18,18 @@ interface RunFlowPanelProps {
 }
 
 export const RunFlowPanel: React.FC<RunFlowPanelProps> = ({ source, title }) => {
-  const { t } = useUiLanguage();
-  const { snapshot, isLoading, error, refetch } = useRunFlowSnapshot({
+  const { language, t } = useUiLanguage();
+  const { snapshot: serverSnapshot, isLoading, error, refetch } = useRunFlowSnapshot({
     source,
     enabled: Boolean(source),
   });
+  const snapshot = useMemo(() => (serverSnapshot ? {
+    ...serverSnapshot,
+    lanes: localizeServerPayload(serverSnapshot.lanes, language),
+    nodes: localizeServerPayload(serverSnapshot.nodes, language),
+    edges: localizeServerPayload(serverSnapshot.edges, language),
+    events: localizeServerPayload(serverSnapshot.events, language),
+  } : null), [language, serverSnapshot]);
   const [explicitSelectedNodeId, setExplicitSelectedNodeId] = useState<string | null>(null);
   const [isDetailsClosed, setIsDetailsClosed] = useState(false);
   const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(() => new Set());

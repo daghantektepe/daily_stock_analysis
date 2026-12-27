@@ -380,8 +380,8 @@ describe('HomePage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByText('运行状态'));
-    fireEvent.click(screen.getByRole('button', { name: '查看历史记录 1 运行流' }));
+    fireEvent.click(await screen.findByText('Çalışma durumu'));
+    fireEvent.click(screen.getByRole('button', { name: '1 numaralı geçmiş kaydın çalışma akışını gör' }));
 
     await waitFor(() => {
       expect(historyApi.getRecordFlow).toHaveBeenCalledWith(1);

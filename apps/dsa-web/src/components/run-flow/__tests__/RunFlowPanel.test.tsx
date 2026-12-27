@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analysisApi } from '../../../api/analysis';
 import { historyApi } from '../../../api/history';
 import type { RunFlowSnapshot } from '../../../types/runFlow';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { RunFlowPanel } from '../RunFlowPanel';
 
 vi.mock('../../../api/analysis', () => ({
@@ -58,7 +60,7 @@ const snapshot: RunFlowSnapshot = {
       durationMs: 1200,
       attempts: 2,
       recordCount: 8,
-      message: '主数据源失败后降级成功',
+      message: '新闻舆情 AkShare 成功，返回 8 条',
       metadata: {
         fallbackFrom: 'Tushare',
         fallbackTo: 'AkShare',
@@ -89,7 +91,7 @@ const snapshot: RunFlowSnapshot = {
       to: 'llm',
       kind: 'fallback',
       status: 'fallback',
-      label: '降级输入',
+      label: '降级',
     },
   ],
   events: [
@@ -99,7 +101,7 @@ const snapshot: RunFlowSnapshot = {
       severity: 'info',
       type: 'task_created',
       nodeId: 'request',
-      title: '任务创建',
+      title: '任务已创建',
     },
     {
       id: 'evt-2',
@@ -107,8 +109,8 @@ const snapshot: RunFlowSnapshot = {
       severity: 'warning',
       type: 'provider_fallback',
       nodeId: 'news',
-      title: '新闻数据源降级',
-      message: '重试后切换数据源',
+      title: '新闻舆情失败',
+      message: '新闻舆情 Tushare 失败：请求超时',
     },
   ],
 };
@@ -238,6 +240,20 @@ const contextBlockSnapshot: RunFlowSnapshot = {
 describe('RunFlowPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it.each([
+    ['tr', 'Haberler Tushare başarısız: istek zaman aşımına uğradı'],
+    ['en', 'News Tushare failed: request timed out'],
+  ])('shows no Chinese server text when the UI language is %s', async (language, message) => {
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
+    vi.mocked(historyApi.getRecordFlow).mockResolvedValue({ ...snapshot, stockName: 'THYAO' });
+
+    render(<UiLanguageProvider><RunFlowPanel source={{ type: 'history', recordId: 1 }} /></UiLanguageProvider>);
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toMatch(/[\u3400-\u9fff]/);
   });
 
   it('renders loading state while the snapshot request is pending', () => {
@@ -289,14 +305,14 @@ describe('RunFlowPanel', () => {
     expect(screen.getByTestId('run-flow-events-column')).toHaveClass('xl:max-h-[calc(100vh-18rem)]');
     expect(screen.getByTestId('run-flow-graph')).toBeInTheDocument();
     expect(screen.getByTestId('run-flow-events')).toBeInTheDocument();
-    expect(await screen.findByTestId('run-flow-node-details')).toHaveTextContent('新闻舆情');
+    expect(await screen.findByTestId('run-flow-node-details')).toHaveTextContent('Haberler');
 
-    fireEvent.click(screen.getByRole('button', { name: 'LLM 生成 düğümü, durum: Başarılı' }));
+    fireEvent.click(screen.getByRole('button', { name: 'LLM yanıtı düğümü, durum: Başarılı' }));
 
-    expect(screen.getByTestId('run-flow-node-details')).toHaveTextContent('LLM 生成');
+    expect(screen.getByTestId('run-flow-node-details')).toHaveTextContent('LLM yanıtı');
     expect(screen.getByTestId('run-flow-node-details')).toHaveTextContent('DeepSeek');
 
-    fireEvent.click(screen.getByRole('button', { name: '新闻舆情 düğümü, durum: Yedeğe geçti' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Haberler düğümü, durum: Yedeğe geçti' }));
 
     expect(screen.getByTestId('run-flow-node-details')).toHaveTextContent('fallbackFrom');
     expect(screen.getByTestId('run-flow-node-details')).toHaveTextContent('Tushare');
@@ -332,9 +348,9 @@ describe('RunFlowPanel', () => {
 
     render(<RunFlowPanel source={{ type: 'task', taskId: 'task-1' }} />);
 
-    expect(await screen.findByTestId('run-flow-node-details')).toHaveTextContent('新闻舆情');
+    expect(await screen.findByTestId('run-flow-node-details')).toHaveTextContent('Haberler');
     expect(screen.getByText('Kaydet')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '新闻舆情 düğümü, durum: Yedeğe geçti' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Haberler düğümü, durum: Yedeğe geçti' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('expands provider attempt groups from node details', async () => {
@@ -463,8 +479,8 @@ describe('RunFlowPanel', () => {
 
     expect(details).toHaveTextContent('ContextPack');
     expect(details).toHaveTextContent('Bağlam girdileri');
-    expect(details).toHaveTextContent('新闻');
-    expect(details).toHaveTextContent('基本面');
+    expect(details).toHaveTextContent('Haber');
+    expect(details).toHaveTextContent('Temel veriler');
     expect(details).not.toHaveTextContent('context_status_counts');
   });
 

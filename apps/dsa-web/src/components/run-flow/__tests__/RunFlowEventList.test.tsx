@@ -52,6 +52,17 @@ describe('RunFlowEventList', () => {
     expect(screen.getByText('Tehlike')).toBeInTheDocument();
   });
 
+  it('finds fallback events whose text is already Turkish', () => {
+    render(<RunFlowEventList events={[events[0], {
+      ...events[1], type: 'context_block_status', title: 'Fiyat girdi durumu', message: 'Bu analizde yedek veri kullanıldı',
+    }]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yedek/yeniden deneme' }));
+
+    expect(screen.getByText('Fiyat girdi durumu')).toBeInTheDocument();
+    expect(screen.queryByText('任务创建')).not.toBeInTheDocument();
+  });
+
   it('selects the event node when an event row is clicked', () => {
     const onSelectNode = vi.fn();
     render(<RunFlowEventList events={events} onSelectNode={onSelectNode} />);
