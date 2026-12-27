@@ -2,21 +2,19 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Check, ChevronDown, Copy, Workflow } from 'lucide-react';
 import { historyApi } from '../../api/history';
-import { formatUiText, UI_TEXT } from '../../i18n/uiText';
+import { useUiLanguage } from '../../contexts/UiLanguageContext';
+import { localizeServerPayload } from '../../i18n/serverText';
 import type {
-  ReportLanguage,
   RunDiagnosticComponent,
   RunDiagnosticComponentStatus,
   RunDiagnosticStatus,
   RunDiagnosticSummary,
 } from '../../types/analysis';
-import { normalizeReportLanguage } from '../../utils/reportLanguage';
 import { Badge, Button, Card, StatusDot } from '../common';
 
 interface ReportDiagnosticsProps {
   recordId?: number;
   summary?: RunDiagnosticSummary;
-  language?: ReportLanguage;
   onOpenRunFlow?: (recordId: number) => void;
 }
 
@@ -63,36 +61,6 @@ const TEXT = {
       skipped: 'Atlandı',
     },
   },
-  zh: {
-    eyebrow: '运行诊断',
-    title: '运行状态',
-    loading: '诊断加载中...',
-    unavailable: '运行诊断暂不可用',
-    noComponents: '暂无组件诊断',
-    components: '关键链路',
-    advanced: '高级字段',
-    copy: '复制排障信息',
-    copied: '已复制',
-    scope: '抓取 / LLM / 保存 / 通知链路',
-    trace: 'Trace',
-    task: 'Task',
-    query: 'Query',
-    trigger: '触发来源',
-    overall: {
-      normal: '正常',
-      degraded: '部分降级',
-      failed: '失败',
-      unknown: '未知',
-    },
-    component: {
-      ok: '正常',
-      degraded: '最近失败后已降级',
-      failed: '失败',
-      unknown: '未知',
-      not_configured: '未配置',
-      skipped: '已跳过',
-    },
-  },
   en: {
     eyebrow: 'RUN DIAGNOSTICS',
     title: 'Run Status',
@@ -121,36 +89,6 @@ const TEXT = {
       unknown: 'Unknown',
       not_configured: 'Not configured',
       skipped: 'Skipped',
-    },
-  },
-  ko: {
-    eyebrow: '실행 진단',
-    title: '실행 상태',
-    loading: '진단 불러오는 중...',
-    unavailable: '실행 진단을 사용할 수 없음',
-    noComponents: '컴포넌트 진단 없음',
-    components: '핵심 경로',
-    advanced: '고급 필드',
-    copy: '진단 정보 복사',
-    copied: '복사됨',
-    scope: '수집 / LLM / 저장 / 알림 경로',
-    trace: 'Trace',
-    task: 'Task',
-    query: 'Query',
-    trigger: '트리거',
-    overall: {
-      normal: '정상',
-      degraded: '부분 강등',
-      failed: '실패',
-      unknown: '알 수 없음',
-    },
-    component: {
-      ok: '정상',
-      degraded: '최근 실패 후 강등',
-      failed: '실패',
-      unknown: '알 수 없음',
-      not_configured: '미설정',
-      skipped: '건너뜀',
     },
   },
 } as const;
@@ -195,12 +133,10 @@ const getOrderedComponents = (
 export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
   recordId,
   summary,
-  language = 'tr',
   onOpenRunFlow,
 }) => {
-  const reportLanguage = normalizeReportLanguage(language);
-  const text = TEXT[reportLanguage];
-  const runFlowText = UI_TEXT[reportLanguage === 'ko' ? 'en' : reportLanguage];
+  const { language, t } = useUiLanguage();
+  const text = TEXT[language === 'en' ? 'en' : 'tr'];
   const [fetchState, setFetchState] = useState<{
     recordId?: number;
     summary: RunDiagnosticSummary | null;
@@ -258,7 +194,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
 
   const visibleSummary = useMemo<RunDiagnosticSummary | null>(() => {
     if (loadedSummary) {
-      return loadedSummary;
+      return localizeServerPayload(loadedSummary, language);
     }
     if (!recordId && !summary) {
       return null;
@@ -273,7 +209,7 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
       components: {},
       copyText: '',
     };
-  }, [isLoading, loadFailed, loadedSummary, recordId, summary, text]);
+  }, [isLoading, language, loadFailed, loadedSummary, recordId, summary, text]);
 
   if (!visibleSummary) {
     return null;
@@ -395,10 +331,10 @@ export const ReportDiagnostics: React.FC<ReportDiagnosticsProps> = ({
                   variant="ghost"
                   size="xsm"
                   onClick={() => onOpenRunFlow(recordId)}
-                  aria-label={formatUiText(runFlowText['runFlow.openHistoryAria'], { recordId })}
+                  aria-label={t('runFlow.openHistoryAria', { recordId })}
                 >
                   <Workflow className="h-3.5 w-3.5" aria-hidden="true" />
-                  {runFlowText['runFlow.open']}
+                  {t('runFlow.open')}
                 </Button>
               ) : null}
               <Button

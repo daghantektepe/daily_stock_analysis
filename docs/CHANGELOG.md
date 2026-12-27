@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [改进] Web 报告运行诊断面板与运行流页面中由服务端生成的文案按界面语言显示土耳其语或英语（`apps/dsa-web/src/i18n/serverText.ts`），历史记录同样生效；诊断面板改随界面语言而非报告语言，API 返回内容不变；新增测试拦截 `run_diagnostics.py` / `run_flow.py` 中未翻译的文案
 - [修复] 桌面侧边栏在较矮屏幕上可收缩滚动，主题与语言切换按钮不再被遮挡
 - [改进] Web 界面剩余文案全部提供土耳其语与英语两种版本，语言切换后整页生效；新增测试拦截缺失的翻译
 - [新功能] 新增 `PORTFOLIO_BASE_CURRENCY`（默认 `CNY`）：组合总额、集中度与回撤按所选货币计价，Web 金额中的 `TRY` 显示为 `TL`；每小时 `midas_portfolio_watch` 任务自动刷新汇率

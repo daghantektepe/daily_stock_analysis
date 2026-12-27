@@ -2,7 +2,9 @@ import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyApi } from '../../../api/history';
+import { UiLanguageProvider } from '../../../contexts/UiLanguageContext';
 import type { RunDiagnosticSummary } from '../../../types/analysis';
+import { UI_LANGUAGE_STORAGE_KEY } from '../../../utils/uiLanguage';
 import { ReportDiagnostics } from '../ReportDiagnostics';
 
 vi.mock('../../../api/history', () => ({
@@ -20,7 +22,7 @@ const diagnosticSummary: RunDiagnosticSummary = {
   status: 'degraded',
   statusLabel: '部分降级',
   reason: '实时行情 baostock 成功，前置数据源失败后已继续',
-  copyText: 'trace_id: trace-1234567890abcdef\ndata_status: degraded',
+  copyText: 'trace_id: trace-1234567890abcdef\ndata_status: degraded\nnotification: not_configured - 通知未配置或本次跳过',
   components: {
     realtimeQuote: {
       key: 'realtime_quote',
@@ -44,6 +46,7 @@ const diagnosticSummary: RunDiagnosticSummary = {
 describe('ReportDiagnostics', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: {
@@ -68,11 +71,16 @@ describe('ReportDiagnostics', () => {
     expect(panel).toHaveAttribute('open');
     expect(screen.getByText('Yakın zamanda hata')).toBeInTheDocument();
     expect(screen.getByText('Ayarlanmamış')).toBeInTheDocument();
+    expect(screen.getByText('Anlık fiyat')).toBeInTheDocument();
+    expect(screen.getByText('Bildirim ayarlanmamış veya bu kez atlandı')).toBeInTheDocument();
+    expect(panel.textContent).not.toMatch(/[\u3400-\u9fff]/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Tanı bilgilerini kopyala' }));
 
     await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(diagnosticSummary.copyText);
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        'trace_id: trace-1234567890abcdef\ndata_status: degraded\nnotification: not_configured - bildirim ayarlanmamış veya bu kez atlandı',
+      );
     });
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Kopyalandı' })).toBeInTheDocument();
@@ -80,12 +88,15 @@ describe('ReportDiagnostics', () => {
   });
 
   it('uses the provided summary without fetching history diagnostics', () => {
-    render(<ReportDiagnostics summary={diagnosticSummary} language="en" />);
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, 'en');
+    render(<UiLanguageProvider><ReportDiagnostics summary={diagnosticSummary} /></UiLanguageProvider>);
 
     expect(historyApi.getDiagnostics).not.toHaveBeenCalled();
     expect(screen.getByText('Run Status')).toBeInTheDocument();
     expect(screen.getByText('Degraded')).toBeInTheDocument();
     expect(screen.getByText('Fetch / LLM / save / notification path')).toBeInTheDocument();
+    expect(screen.getByText('Live quote')).toBeInTheDocument();
+    expect(screen.getByTestId('run-diagnostics').textContent).not.toMatch(/[\u3400-\u9fff]/);
   });
 
   it('opens historical run flow from the diagnostics body', async () => {
