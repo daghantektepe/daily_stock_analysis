@@ -561,7 +561,8 @@ class PortfolioRiskService:
             for pos in account.get("positions", []):
                 avg_cost = float(pos.get("avg_cost", 0.0) or 0.0)
                 last_price = float(pos.get("last_price", 0.0) or 0.0)
-                if avg_cost <= 0:
+                # A missing price is reported as 0; that is not a 100 % loss.
+                if avg_cost <= 0 or last_price <= 0:
                     continue
                 loss_pct = max(0.0, (avg_cost - last_price) / avg_cost * 100.0)
                 if loss_pct < near_threshold:

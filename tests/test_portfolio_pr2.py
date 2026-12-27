@@ -24,6 +24,7 @@ import src.auth as auth
 from api.app import create_app
 from src.config import Config
 from src.services.decision_signal_service import DecisionSignalService
+from src.services.midas_portfolio_service import MidasPortfolioService
 from src.services.portfolio_import_service import PortfolioImportService
 from src.services.portfolio_risk_service import PortfolioRiskService
 from src.services.portfolio_service import PortfolioBusyError, PortfolioService
@@ -383,6 +384,47 @@ class PortfolioPr2TestCase(unittest.TestCase):
         self.assertTrue(report["stop_loss"]["near_alert"])
         self.assertGreaterEqual(report["stop_loss"]["triggered_count"], 1)
         self.assertAlmostEqual(report["thresholds"]["drawdown_alert_pct"], 10.0, places=6)
+
+    def test_midas_accounts_do_not_invent_negative_cash(self) -> None:
+        midas = MidasPortfolioService(db_path=str(self.db_path), portfolio_service=self.service)
+        aid = midas.ensure_midas_accounts()["BIST"]
+
+        def cash() -> float:
+            return self.service.get_portfolio_snapshot(account_id=aid, include_realtime=False)["total_cash"]
+
+        # A screenshot states what is held; it is not a purchase.
+        midas.sync_position(raw_symbol="THYAO", quantity=100, avg_cost=300, market_hint="BIST")
+        self._save_close("THYAO.IS", date.today(), 310.0)
+        snapshot = self.service.get_portfolio_snapshot(account_id=aid, include_realtime=False)
+        self.assertEqual((snapshot["total_cash"], snapshot["total_equity"]), (0.0, 31000.0))
+
+        midas.record_quick_trade(side="sell", raw_symbol="THYAO", quantity=10, price=310, market_hint="BIST")
+        self.assertEqual(cash(), 3100.0)
+        midas.record_quick_trade(side="buy", raw_symbol="ASELS", quantity=10, price=100, market_hint="BIST")
+        self.assertEqual(cash(), 2100.0)
+        # Paid with money the program was never told about.
+        midas.record_quick_trade(side="buy", raw_symbol="ASELS", quantity=100, price=100, market_hint="BIST")
+        self.assertEqual(cash(), 0.0)
+
+    def test_midas_cash_is_exact_once_the_user_enters_it(self) -> None:
+        midas = MidasPortfolioService(db_path=str(self.db_path), portfolio_service=self.service)
+        aid = midas.ensure_midas_accounts()["BIST"]
+        self.service.record_cash_ledger(
+            account_id=aid, event_date=date.today(), direction="in", amount=5000, currency="TRY")
+        midas.sync_position(raw_symbol="THYAO", quantity=100, avg_cost=300, market_hint="BIST")
+        midas.record_quick_trade(side="buy", raw_symbol="ASELS", quantity=60, price=100, market_hint="BIST")
+        snapshot = self.service.get_portfolio_snapshot(account_id=aid, include_realtime=False)
+        self.assertEqual(snapshot["total_cash"], -1000.0)
+
+    def test_stop_loss_ignores_positions_without_a_price(self) -> None:
+        aid = self.service.create_account(name="Main", broker="Demo", market="tr", base_currency="TRY")["id"]
+        for symbol in ("THYAO.IS", "ASELS.IS"):
+            self.service.record_trade(account_id=aid, symbol=symbol, trade_date=date(2026, 1, 1), side="buy",
+                                      quantity=10, price=100, market="tr", currency="TRY")
+        self._save_close("ASELS.IS", date(2026, 1, 2), 70.0)
+        stop_loss = self.risk_service.get_risk_report(account_id=aid, as_of=date(2026, 1, 2))["stop_loss"]
+        self.assertEqual([item["symbol"] for item in stop_loss["items"]], ["ASELS.IS"])
+        self.assertEqual(stop_loss["triggered_count"], 1)
 
     def test_risk_drawdown_backfills_snapshot_window_on_first_call(self) -> None:
         account = self.service.create_account(name="Main", broker="Demo", market="cn", base_currency="CNY")

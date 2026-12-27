@@ -38,6 +38,8 @@ VALID_CASH_DIRECTIONS = {"in", "out"}
 VALID_CORPORATE_ACTIONS = {"cash_dividend", "split_adjustment"}
 PORTFOLIO_FX_REFRESH_DISABLED_REASON = "portfolio_fx_update_disabled"
 PORTFOLIO_REALTIME_QUOTE_MAX_WORKERS = 4
+# Note on a Midas trade row that states a holding (screenshot sync), not a purchase.
+OPENING_POSITION_NOTE = "midas_snapshot_sync"
 
 
 def _portfolio_limitations_for_market(market: str) -> List[str]:
@@ -801,6 +803,11 @@ class PortfolioService:
         events.sort(key=lambda item: (item[1], event_priority[item[0]], item[2]))
 
         cash_balances: Dict[str, float] = defaultdict(float)
+        # Midas accounts are fed with holdings and trades only. Until the user
+        # enters a cash movement, buys beyond the known cash were paid with money
+        # we were never told about, so they must not push the balance below zero.
+        is_midas = (account.broker or "").strip().lower().startswith("midas")
+        cash_unknown = is_midas
         fees_total_base = 0.0
         taxes_total_base = 0.0
         realized_pnl_base = 0.0
@@ -811,6 +818,7 @@ class PortfolioService:
 
         for event_type, event_date, _, event in events:
             if event_type == "cash":
+                cash_unknown = False
                 currency = self._normalize_currency(event.currency)
                 amount = float(event.amount or 0.0)
                 if event.direction == "in":
@@ -837,7 +845,10 @@ class PortfolioService:
                 gross = qty * price
                 side = (event.side or "").lower().strip()
                 if side == "buy":
-                    cash_balances[key[2]] -= (gross + fee + tax)
+                    if not (is_midas and event.note == OPENING_POSITION_NOTE):
+                        cash_balances[key[2]] -= (gross + fee + tax)
+                        if cash_unknown:
+                            cash_balances[key[2]] = max(0.0, cash_balances[key[2]])
                     if cost_method == "fifo":
                         unit_cost = (gross + fee + tax) / qty
                         fifo_lots[key].append(

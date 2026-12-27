@@ -30,7 +30,7 @@ from src.config import get_config
 from src.repositories.portfolio_repo import PortfolioRepository
 from src.services.crypto_signal_service import UNPROVEN_SIGNAL_NOTE, _signal_emoji
 from src.services.portfolio_import_service import PortfolioImportService
-from src.services.portfolio_service import PortfolioConflictError, PortfolioService
+from src.services.portfolio_service import OPENING_POSITION_NOTE, PortfolioConflictError, PortfolioService
 from src.services.telegram_report_service import (
     AnalysisRow,
     MARKET_LABELS,
@@ -689,7 +689,7 @@ class MidasPortfolioService:
             price=float(avg_cost),
             market=p_market,
             currency=p_curr,
-            note="midas_snapshot_sync",
+            note=OPENING_POSITION_NOTE,
         )
         return {
             "symbol": sym,

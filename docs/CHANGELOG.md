@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- [修复] Midas 账户的持仓截图同步不再当作买入扣减现金；用户录入现金流水前，超出已知现金的买入视为外部入金，总现金与总权益不再虚假为负（其他账户口径不变）
+- [修复] 组合止损预警跳过缺少价格的持仓，不再把缺价当作亏损 100%
 - [修复] 欧洲后缀补齐 `.HE`/`.ST`/`.OL`/`.BR`/`.VI`/`.LS`/`.IR`：`NOKIA.HE` 等欧股不再被当作 A 股请求（如 `NOKIA.HE.SZ`）而缺失行情，后端各处统一引用 `market_symbol_utils` 的后缀列表
 - [修复] Linux/macOS 上重启服务时，旧连接处于 TIME_WAIT 不再被误判为端口占用，避免 Web 未启动而仅剩定时任务运行；端口确被占用时仍会报错
 - [改进] Web 报告运行诊断面板与运行流页面中由服务端生成的文案按界面语言显示土耳其语或英语（`apps/dsa-web/src/i18n/serverText.ts`），历史记录同样生效；诊断面板改随界面语言而非报告语言，API 返回内容不变；新增测试拦截 `run_diagnostics.py` / `run_flow.py` 中未翻译的文案
