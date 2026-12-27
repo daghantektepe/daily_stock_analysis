@@ -1528,6 +1528,11 @@ def start_api_server(host: str, port: int, config: Config) -> None:
 
     probe = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
     try:
+        # Match asyncio/uvicorn: on POSIX, connections left in TIME_WAIT after a
+        # restart must not count as a busy port. On Windows this option would
+        # allow binding to a port that is really in use, so leave it off there.
+        if os.name == "posix":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind((host, port))
     except OSError as exc:
         raise RuntimeError(f"FastAPI port is not available: {host}:{port}") from exc

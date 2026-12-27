@@ -269,6 +269,9 @@ class MainScheduleModeTestCase(unittest.TestCase):
         config = self._make_config(log_level="INFO")
 
         class BusySocket:
+            def setsockopt(self, *args):
+                pass
+
             def bind(self, address):
                 raise OSError("address already in use")
 
@@ -283,6 +286,34 @@ class MainScheduleModeTestCase(unittest.TestCase):
         socket_factory.assert_called_once_with(socket.AF_INET, socket.SOCK_STREAM)
         self.assertIn("127.0.0.1:8000", str(caught.exception))
         thread_cls.assert_not_called()
+
+    def _start_api_server_with_real_port_check(self, port: int) -> None:
+        class _StartedServer:
+            def __init__(self, config):
+                self.started = False
+
+            def run(self) -> None:
+                self.started = True
+
+        fake_uvicorn = SimpleNamespace(Config=lambda *args, **kwargs: None, Server=_StartedServer)
+        with patch.dict("sys.modules", {"uvicorn": fake_uvicorn, **_api_app_stub_modules()}):
+            main.start_api_server("127.0.0.1", port, self._make_config(log_level="INFO"))
+
+    def test_start_api_server_starts_while_old_connections_are_in_time_wait(self) -> None:
+        # Server side closes first, so its port keeps a TIME_WAIT entry, as after a restart.
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            port = listener.getsockname()[1]
+            with socket.create_connection(("127.0.0.1", port)) as client:
+                accepted, _ = listener.accept()
+                accepted.close()
+                client.recv(1)
+
+        self._start_api_server_with_real_port_check(port)
+
+    def test_start_api_server_rejects_port_with_active_listener(self) -> None:
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            with self.assertRaisesRegex(RuntimeError, "port is not available"):
+                self._start_api_server_with_real_port_check(listener.getsockname()[1])
 
     def test_start_api_server_fails_when_uvicorn_background_startup_fails(self) -> None:
         config = self._make_config(log_level="INFO")
@@ -305,6 +336,9 @@ class MainScheduleModeTestCase(unittest.TestCase):
             Server = _FakeUvicornServer
 
         class _UnusedSocket:
+            def setsockopt(self, *args):
+                pass
+
             def bind(self, address):
                 pass
 
@@ -346,6 +380,9 @@ class MainScheduleModeTestCase(unittest.TestCase):
                     raise TypeError("install_signal_handlers is unsupported")
 
         class _UnusedSocket:
+            def setsockopt(self, *args):
+                pass
+
             def bind(self, address):
                 pass
 
