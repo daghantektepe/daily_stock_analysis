@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from asyncio import Queue as AsyncQueue
 
 from data_provider.base import canonical_stock_code, normalize_stock_code
+from src.report_language import localize_task_message
 from src.services.run_diagnostics import (
     activate_run_diagnostic_context,
     get_current_diagnostic_context,
@@ -57,6 +58,15 @@ class TaskStatus(str, Enum):
     FAILED = "failed"          # Failed
     CANCEL_REQUESTED = "cancel_requested"  # Cancellation requested
     CANCELLED = "cancelled"    # Cancelled by user/system
+
+
+def _task_message(message: Optional[str], report_language: Optional[str]) -> Optional[str]:
+    """Progress text in the task's report language (falls back to the configured one)."""
+    if report_language is None:
+        from src.config import get_config
+
+        report_language = getattr(get_config(), "report_language", "zh")
+    return localize_task_message(message, report_language)
 
 
 @dataclass
@@ -425,7 +435,7 @@ class AnalysisTaskQueue:
                     stock_code=stock_code,
                     stock_name=stock_name,
                     status=TaskStatus.PENDING,
-                    message="任务已加入队列",
+                    message=_task_message("任务已加入队列", report_language),
                     report_type=report_type,
                     analysis_phase=analysis_phase or "auto",
                     original_query=original_query,
@@ -651,6 +661,7 @@ class AnalysisTaskQueue:
             if next_progress != task.progress:
                 task.progress = next_progress
                 changed = True
+            message = _task_message(message, task.report_language)
             if message is not None and message != task.message:
                 task.message = message
                 changed = True
@@ -698,7 +709,7 @@ class AnalysisTaskQueue:
             portfolio_context = dict(task.portfolio_context) if isinstance(task.portfolio_context, dict) else None
             task.status = TaskStatus.PROCESSING
             task.started_at = datetime.now()
-            task.message = "正在分析中..."
+            task.message = _task_message("正在分析中...", task.report_language)
             task.progress = 10
         
         self._broadcast_event("task_started", task.to_dict())
@@ -749,7 +760,7 @@ class AnalysisTaskQueue:
                         task.progress = 100
                         task.completed_at = datetime.now()
                         task.result = result
-                        task.message = "分析完成"
+                        task.message = _task_message("分析完成", task.report_language)
                         task.stock_name = result.get("stock_name", task.stock_name)
                         
                         # 从分析中集合移除
@@ -780,7 +791,7 @@ class AnalysisTaskQueue:
                     task.status = TaskStatus.FAILED
                     task.completed_at = datetime.now()
                     task.error = error_msg[:200]  # 限制错误信息长度
-                    task.message = f"分析失败: {error_msg[:50]}"
+                    task.message = _task_message(f"分析失败: {error_msg[:50]}", task.report_language)
                     
                     # 从分析中集合移除
                     dedupe_key = _dedupe_stock_code_key(task.stock_code)
@@ -817,7 +828,7 @@ class AnalysisTaskQueue:
             trace_id = task.trace_id or task_id
             task.status = TaskStatus.PROCESSING
             task.started_at = datetime.now()
-            task.message = "任务执行中"
+            task.message = _task_message("任务执行中", task.report_language)
             task.progress = 10
             self._broadcast_event("task_started", task.to_dict())
 
@@ -846,7 +857,7 @@ class AnalysisTaskQueue:
                     task.progress = 100
                     task.completed_at = datetime.now()
                     task.result = result
-                    task.message = "任务执行完成"
+                    task.message = _task_message("任务执行完成", task.report_language)
 
             self._broadcast_event("task_completed", task.to_dict())
             logger.info(f"[TaskQueue] 自定义任务完成: {task_id}")
@@ -866,7 +877,7 @@ class AnalysisTaskQueue:
                     task.status = TaskStatus.FAILED
                     task.completed_at = datetime.now()
                     task.error = error_msg[:200]
-                    task.message = f"任务失败: {error_msg[:80]}"
+                    task.message = _task_message(f"任务失败: {error_msg[:80]}", task.report_language)
 
             if task:
                 self._broadcast_event("task_failed", task.to_dict())

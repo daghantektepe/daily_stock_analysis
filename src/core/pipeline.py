@@ -1978,6 +1978,9 @@ class StockAnalysisPipeline:
         target_date: Optional[date] = None,
     ) -> Optional[DailyMarketContext]:
         """Load/generate today's market context when market review is explicitly enabled."""
+        if not market:
+            # Unrecognized market (e.g. EU tickers): the service would default to the A-share review.
+            return None
         if getattr(self, "daily_market_context_enabled", True) is not True:
             return None
         if getattr(self.config, "daily_market_context_enabled", True) is not True:

@@ -1728,6 +1728,54 @@ def sanitize_turkish_report_text(text: Any) -> str:
     return "\n".join(line.rstrip() for line in value.splitlines())
 
 
+# Task progress lines are written in Chinese by the pipeline and shown as-is in the web task panel.
+_TASK_MESSAGE_TR = (
+    ("正在准备分析任务", "analiz hazırlanıyor"),
+    ("行情数据准备完成", "fiyat verisi hazır"),
+    ("正在获取行情与筹码数据", "fiyat verisi alınıyor"),
+    ("正在聚合基本面与趋势数据", "temel veriler ve trend toplanıyor"),
+    ("正在切换 Agent 分析链路", "ajan analizine geçiliyor"),
+    ("正在检索新闻与舆情", "haberler aranıyor"),
+    ("正在整理分析上下文", "analiz verileri düzenleniyor"),
+    ("正在请求 LLM 生成报告", "yapay zekâdan rapor isteniyor"),
+    ("LLM 正在生成分析结果", "yapay zekâ analizi yazıyor"),
+    ("正在校验并整理分析结果", "sonuç kontrol ediliyor"),
+    ("正在保存分析报告", "rapor kaydediliyor"),
+    ("LLM 请求前等待", "yapay zekâ isteği öncesi bekleme"),
+    ("LLM 已接收请求，等待响应", "yapay zekâ isteği aldı, yanıt bekleniyor"),
+    ("LLM 返回完成，正在解析 JSON", "yanıt geldi, işleniyor"),
+    ("报告字段不完整，正在补全重试", "rapor eksik, tamamlanıyor"),
+    ("正在读取全市场快照", "Piyasa verisi okunuyor"),
+    ("快照筛选完成，保留", "Ön eleme bitti, kalan"),
+    ("正在补充候选行情与基本面", "Adayların fiyat ve temel verileri tamamlanıyor"),
+    ("正在执行 LLM 候选重排", "Adaylar yapay zekâ ile sıralanıyor"),
+    ("正在执行最终评分与风险校验", "Son puanlama ve risk kontrolü yapılıyor"),
+    ("选股核心流程完成", "Hisse taraması tamamlandı"),
+    ("任务已加入队列", "Görev sıraya alındı"),
+    ("正在分析中", "Analiz ediliyor"),
+    ("分析返回空结果", "analiz boş sonuç döndürdü"),
+    ("分析完成", "Analiz tamamlandı"),
+    ("分析失败", "Analiz başarısız"),
+    ("任务执行完成", "Görev tamamlandı"),
+    ("任务执行中", "Görev çalışıyor"),
+    ("任务失败", "Görev başarısız"),
+    ("（", " ("),
+    ("已接收", "alınan"),
+    ("字符", "karakter"),
+    ("条候选", "aday"),
+    ("秒", "sn"),
+)
+
+
+def localize_task_message(message: Optional[str], language: Optional[str]) -> Optional[str]:
+    """Translate known Chinese progress lines for Turkish installs; other languages are unchanged."""
+    if not message or normalize_report_language(language) != "tr" or not _CJK_RUN_RE.search(message):
+        return message
+    for src, dst in _TASK_MESSAGE_TR:
+        message = message.replace(src, dst)
+    return sanitize_turkish_report_text(message).strip()
+
+
 def sanitize_turkish_payload(obj: Any) -> Any:
     """Recursively sanitize nested dicts/lists from LLM JSON responses for Turkish output."""
     if isinstance(obj, str):
